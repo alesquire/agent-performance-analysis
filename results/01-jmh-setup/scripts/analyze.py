@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Summarize a run-matrix directory into summary.json / summary.csv and markdown comparison tables.
+
+Usage: analyze.py <matrix_dir> [out_dir]
+
+Metrics are taken for the *measure* window only: [load_start + warmup, load_end].
+CPU comes from the app cgroup (cpu.stat usage_usec) so it is identical for JFR and non-JFR variants.
+"""
+import csv
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+
+VARIANTS = {
+    (0, 0): "baseline",
+    (1, 0): "agent",
+    (0, 1): "jfr",
+    (1, 1): "agent+jfr",
+}
+
+GC_PAUSE = re.compile(r"^\[(\d+\.\d+)s\]\[info\]\[gc\s*\] GC\(\d+\) (Pause \w+).* (\d+\.\d+)ms$")
+SAFEPOINT = re.compile(r"^\[(\d+\.\d+)s\]\[info\]\[safepoint\s*\].*Total: (\d+) ns")
+METASPACE_USED = re.compile(r"^\s+Both:.*?committed,\s+([\d.]+) (KB|MB|GB) .*used")
+METASPACE_CLASSES = re.compile(r"^Total Usage - \d+ loaders, (\d+) classes")
+
+
+def mb(v, unit):
+    return float(v) * {"KB": 1 / 1024, "MB": 1, "GB": 1024}[unit]
+
+
+def load_samples(path):
+    with open(path) as f:
+        rows = []
+        for r in csv.DictReader(f):
+            rows.append({k: (float(v) if v not in ("", None) else None) for k, v in r.items()})
+        return rows
+
+
+def delta_rate(rows, key, t0, t1):
+    """Average rate of a cumulative counter between the first/last samples inside [t0, t1]."""
+    w = [r for r in rows if t0 <= r["ts_ms"] <= t1 and r[key] is not None]
+    if len(w) < 2:
+        return None
+    return (w[-1][key] - w[0][key]) / (w[-1]["ts_ms"] - w[0]["ts_ms"]) / 1000.0  # usec/ms/1000 = cores
+
+
+def window_stats(rows, key, t0, t1, scale=1.0):
+    v = [r[key] * scale for r in rows if t0 <= r["ts_ms"] <= t1 and r[key] is not None]
+    if not v:
+        return None, None
+    return statistics.mean(v), max(v)
+
+
+def gc_stats(gc_log, u0, u1):
+    pauses, sp_total_ns = [], 0
+    for line in Path(gc_log).read_text(errors="replace").splitlines():
+        m = GC_PAUSE.match(line)
+        if m and u0 <= float(m.group(1)) <= u1:
+            pauses.append(float(m.group(3)))
+            continue
+        m = SAFEPOINT.match(line)
+        if m and u0 <= float(m.group(1)) <= u1:
+            sp_total_ns += int(m.group(2))
+    return {
+        "gc_pauses": len(pauses),
+        "gc_pause_total_ms": round(sum(pauses), 2),
+        "gc_pause_max_ms": round(max(pauses), 2) if pauses else 0.0,
+        "safepoint_total_ms": round(sp_total_ns / 1e6, 2),
+    }
+
+
+def metaspace(path):
+    used, classes = None, None
+    if Path(path).exists():
+        for line in Path(path).read_text(errors="replace").splitlines():
+            m = METASPACE_CLASSES.match(line)
+            if m and classes is None:
+                classes = int(m.group(1))
+            m = METASPACE_USED.match(line)
+            if m and used is None:
+                used = round(mb(m.group(1), m.group(2)), 1)
+    return used, classes
+
+
+def analyze_run(d: Path):
+    run = json.loads((d / "run.json").read_text())
+    k6 = json.loads((d / "k6-summary.json").read_text())["metrics"]
+    rows = load_samples(d / "samples.csv")
+
+    t0 = run["load_start_ms"] + run["warmup_s"] * 1000
+    t1 = run["load_end_ms"]
+    measure_s = (t1 - t0) / 1000.0
+    u0 = (t0 - run["start_epoch_ms"]) / 1000.0  # JVM uptime ~ seconds since launch
+    u1 = (t1 - run["start_epoch_ms"]) / 1000.0
+
+    dur = k6["http_req_duration{scenario:measure}"]["values"]
+    reqs = k6["http_reqs{scenario:measure}"]["values"]["count"]
+    app_cores = delta_rate(rows, "app_cpu_usec", t0, t1)
+    rss_avg, rss_max = window_stats(rows, "app_rss_kb", t0, t1, 1 / 1024)
+    anon_avg, anon_max = window_stats(rows, "app_mem_anon", t0, t1, 1 / 1048576)
+    host_busy = None
+    w = [r for r in rows if t0 <= r["ts_ms"] <= t1]
+    if len(w) >= 2:
+        host_busy = (w[-1]["host_busy_jiffies"] - w[0]["host_busy_jiffies"]) / (
+            w[-1]["host_total_jiffies"] - w[0]["host_total_jiffies"])
+    meta_used, meta_classes = metaspace(d / "metaspace.txt")
+
+    out = {
+        "run": d.name,
+        "variant": VARIANTS[(run["agent"], run["jfr"])],
+        "agent": run["agent"],
+        "jfr": run["jfr"],
+        "target_rps": run["rate"],
+        "achieved_rps": round(reqs / run["measure_s"], 1),
+        "failed_rate": k6["http_req_failed{scenario:measure}"]["values"]["rate"],
+        "dropped": k6["dropped_iterations{scenario:measure}"]["values"]["count"],
+        "lat_p50_ms": round(dur["med"], 3),
+        "lat_p90_ms": round(dur["p(90)"], 3),
+        "lat_p99_ms": round(dur["p(99)"], 3),
+        "lat_p999_ms": round(dur["p(99.9)"], 3),
+        "lat_max_ms": round(dur["max"], 3),
+        "lat_avg_ms": round(dur["avg"], 3),
+        "app_cpu_cores": round(app_cores, 3) if app_cores is not None else None,
+        "cpu_ms_per_req": round(app_cores * 1000 / (reqs / run["measure_s"]), 4) if app_cores else None,
+        "rss_avg_mb": round(rss_avg, 1) if rss_avg else None,
+        "rss_max_mb": round(rss_max, 1) if rss_max else None,
+        "anon_avg_mb": round(anon_avg, 1) if anon_avg else None,
+        "metaspace_used_mb": meta_used,
+        "classes_loaded_end": meta_classes,
+        "k6_cpu_cores": round(delta_rate(rows, "k6_cpu_usec", t0, t1) or 0, 3),
+        "col_cpu_cores": round(delta_rate(rows, "col_cpu_usec", t0, t1) or 0, 3),
+        "host_busy_pct": round(host_busy * 100, 1) if host_busy is not None else None,
+        "startup_ready_ms": run["ready_ms"],
+        "startup_cpu_s": round(run["startup_cpu_usec"] / 1e6, 2),
+        "startup_rss_mb": round(run["startup_rss_kb"] / 1024, 1),
+        "startup_classes": run["startup_loaded_classes"],
+        "spans_accepted": run["spans_accepted"],
+        "measure_window_s": round(measure_s, 1),
+    }
+    out.update(gc_stats(d / "gc.log", u0, u1))
+    return out
+
+
+def pct(a, b):
+    if a is None or b in (None, 0):
+        return "n/a"
+    return f"{(a - b) / b * 100:+.1f}%"
+
+
+def comparison_md(results):
+    by_rate = {}
+    for r in results:
+        by_rate.setdefault(r["target_rps"], {})[r["variant"]] = r
+    metrics = [
+        ("achieved_rps", "Achieved req/s"),
+        ("lat_p50_ms", "Latency p50, ms"),
+        ("lat_p90_ms", "Latency p90, ms"),
+        ("lat_p99_ms", "Latency p99, ms"),
+        ("lat_p999_ms", "Latency p99.9, ms"),
+        ("app_cpu_cores", "App CPU, cores"),
+        ("cpu_ms_per_req", "CPU per request, ms"),
+        ("rss_avg_mb", "RSS avg, MB"),
+        ("anon_avg_mb", "Anon memory avg, MB"),
+        ("metaspace_used_mb", "Metaspace used, MB"),
+        ("gc_pauses", "GC pauses"),
+        ("gc_pause_total_ms", "GC pause total, ms"),
+        ("startup_ready_ms", "Startup to ready, ms"),
+        ("startup_cpu_s", "Startup CPU, s"),
+        ("startup_classes", "Classes at ready"),
+    ]
+    lines = []
+    for rate in sorted(by_rate):
+        v = by_rate[rate]
+        base = v.get("baseline")
+        lines.append(f"\n### {rate} req/s\n")
+        lines.append("| Metric | baseline | agent | Δ agent | jfr | Δ jfr | agent+jfr | Δ agent+jfr |")
+        lines.append("|---|---|---|---|---|---|---|---|")
+        for key, label in metrics:
+            cells = [label, str(base[key]) if base else "n/a"]
+            for name in ("agent", "jfr", "agent+jfr"):
+                r = v.get(name)
+                cells += [str(r[key]) if r else "n/a", pct(r[key] if r else None, base[key] if base else None)]
+            lines.append("| " + " | ".join(cells) + " |")
+        checks = []
+        for name, r in v.items():
+            if r["failed_rate"] or r["dropped"]:
+                checks.append(f"{name}: failed_rate={r['failed_rate']} dropped={r['dropped']}")
+            if r["agent"] and not r["spans_accepted"]:
+                checks.append(f"{name}: NO SPANS RECEIVED")
+        lines.append("\nValidity: " + ("; ".join(checks) if checks else "no failed or dropped requests; agent runs exported spans."))
+    return "\n".join(lines)
+
+
+def main():
+    src = Path(sys.argv[1])
+    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else src
+    dst.mkdir(parents=True, exist_ok=True)
+    results = [analyze_run(d) for d in sorted(src.iterdir()) if (d / "run.json").exists() and (d / "k6-summary.json").exists()]
+    (dst / "summary.json").write_text(json.dumps(results, indent=1))
+    with open(dst / "summary.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(results[0].keys()))
+        w.writeheader()
+        w.writerows(results)
+    md = comparison_md(results)
+    (dst / "comparison.md").write_text(md)
+    print(md)
+
+
+if __name__ == "__main__":
+    main()
