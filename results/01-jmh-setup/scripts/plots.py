@@ -110,7 +110,8 @@ def fig_timeline(matrix, results, rate, out):
             rows = [x for x in csv.DictReader(f) if x["app_cpu_usec"]]
         ts, cores = [], []
         for a, b in zip(rows, rows[1:]):
-            dt = (float(b["ts_ms"]) - float(a["ts_ms"])) / 1000
+            tk = "raw_ms" if a.get("raw_ms") else "ts_ms"  # raw clock: WSL wall clock is stepped/slewed
+            dt = (float(b[tk]) - float(a[tk])) / 1000
             if dt <= 0:
                 continue
             ts.append((float(b["ts_ms"]) - run["start_epoch_ms"]) / 1000)

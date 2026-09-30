@@ -43,7 +43,8 @@ def delta_rate(rows, key, t0, t1):
     w = [r for r in rows if t0 <= r["ts_ms"] <= t1 and r[key] is not None]
     if len(w) < 2:
         return None
-    return (w[-1][key] - w[0][key]) / (w[-1]["ts_ms"] - w[0]["ts_ms"]) / 1000.0  # usec/ms/1000 = cores
+    tk = "raw_ms" if w[0].get("raw_ms") is not None else "ts_ms"  # raw clock: WSL wall clock is stepped/slewed
+    return (w[-1][key] - w[0][key]) / (w[-1][tk] - w[0][tk]) / 1000.0  # usec/ms/1000 = cores
 
 
 def window_stats(rows, key, t0, t1, scale=1.0):
@@ -84,6 +85,11 @@ def metaspace(path):
     return used, classes
 
 
+def m(k6, name):
+    """Measure-phase sub-metric; runs before the per-window k6 script used {scenario:measure}."""
+    return k6.get(f"{name}{{phase:measure}}") or k6[f"{name}{{scenario:measure}}"]
+
+
 def analyze_run(d: Path):
     run = json.loads((d / "run.json").read_text())
     k6 = json.loads((d / "k6-summary.json").read_text())["metrics"]
@@ -95,8 +101,8 @@ def analyze_run(d: Path):
     u0 = (t0 - run["start_epoch_ms"]) / 1000.0  # JVM uptime ~ seconds since launch
     u1 = (t1 - run["start_epoch_ms"]) / 1000.0
 
-    dur = k6["http_req_duration{scenario:measure}"]["values"]
-    reqs = k6["http_reqs{scenario:measure}"]["values"]["count"]
+    dur = m(k6, "http_req_duration")["values"]
+    reqs = m(k6, "http_reqs")["values"]["count"]
     app_cores = delta_rate(rows, "app_cpu_usec", t0, t1)
     rss_avg, rss_max = window_stats(rows, "app_rss_kb", t0, t1, 1 / 1024)
     anon_avg, anon_max = window_stats(rows, "app_mem_anon", t0, t1, 1 / 1048576)
@@ -114,8 +120,8 @@ def analyze_run(d: Path):
         "jfr": run["jfr"],
         "target_rps": run["rate"],
         "achieved_rps": round(reqs / run["measure_s"], 1),
-        "failed_rate": k6["http_req_failed{scenario:measure}"]["values"]["rate"],
-        "dropped": k6["dropped_iterations{scenario:measure}"]["values"]["count"],
+        "failed_rate": m(k6, "http_req_failed")["values"]["rate"],
+        "dropped": m(k6, "dropped_iterations")["values"]["count"],
         "lat_p50_ms": round(dur["med"], 3),
         "lat_p90_ms": round(dur["p(90)"], 3),
         "lat_p99_ms": round(dur["p(99)"], 3),

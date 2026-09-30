@@ -71,7 +71,7 @@ else
   for d in "$dir"/*/; do
     [[ -f $d/k6-summary.json ]] || continue
     jq -r --arg n "$(basename "$d")" --argjson m "$(jq .measure_s "$d/run.json" 2>/dev/null || echo 60)" \
-      '.metrics as $x | "  \($n): \(($x["http_reqs{scenario:measure}"].values.count / $m) | floor) req/s, p99 \($x["http_req_duration{scenario:measure}"].values["p(99)"] * 100 | floor / 100) ms"' \
+      '.metrics as $x | "  \($n): \(($x["http_reqs{phase:measure}"].values.count / $m) | floor) req/s, p99 \($x["http_req_duration{phase:measure}"].values["p(99)"] * 100 | floor / 100) ms"' \
       "$d/k6-summary.json"
   done
 fi

@@ -14,6 +14,7 @@ Contents:
 8. [Debug findings](#8-debug-findings)
 9. [The Spring Boot nested-jar lock explained](#9-the-spring-boot-nested-jar-lock-explained)
 10. [Possible follow-ups](#10-possible-follow-ups)
+11. [CPU flatness: what breaks it, how it is measured, success criterion](#11-cpu-flatness-what-breaks-it-how-it-is-measured-success-criterion)
 
 ---
 
@@ -338,3 +339,95 @@ Note that the extracted layout removes the **lock**, not the **lookups**. The mi
 Not part of the agreed plan; listed for discussion.
 - **CPU-limited scenario.** The app currently gets 4 vCPUs with no quota, which measures pure overhead. One extra scenario with `CPUQuota=100%` (1 core) would show how the agent's startup cost (P2) and per-request cost (P6) turn into throttling and latency (P3–P5).
 - **JMH B1** (§1.5) for a clean per-request cost with error bars, if the load-test numbers need a finer breakdown.
+
+---
+
+## 11. CPU flatness: what breaks it, how it is measured, success criterion
+
+**Expectation.** After burn-in the load is constant, so app CPU and latency should be **flat**. Earlier attempts at similar measurements showed CPU graphs with up to **5× dispersion**.
+Flatness is therefore both a **success criterion** and a **validity check**: an overhead number taken from a non-flat window measures noise or drift, not the agent.
+
+### 11.1 What we saw in the debug runs
+
+Applying the flatness analysis ([`scripts/flatness.py`](scripts/flatness.py)) to the first debug campaigns showed two very different pictures of the *same* data:
+
+| Resolution | Typical worst deviation from the mean | Worst max/min ratio |
+|---|---|---|
+| 1 s samples | 30–90%, up to 331% | **up to 11.5×** |
+| 10 s buckets | 1–12% (except JFR `profile` runs) | 1.0–1.3× |
+
+Looking at the raw series explained the 1-second chaos: **the sampler's clock jumped backwards by 0.6–2.4 s about every 30 s**. It was a measurement artifact, not CPU behaviour (§11.2, source A1).
+
+It also showed one **real** effect: burn-in. At 3,800 req/s the app ran at 3.7–3.8 cores (its 4-vCPU ceiling) for the first ~35 s while the JIT compiled, then fell to ~2.3 and was still at 1.4–1.8 after one minute. A 60 s warmup is far too short; the trend inside the measure window reached −15%.
+
+### 11.2 What can prevent CPU from being flat
+
+| # | Source | Type | How it shows | How we detect it | Mitigation in this setup |
+|---|---|---|---|---|---|
+| **A1** | **WSL clock stepping and slewing** | Measurement artifact | Fake spikes and dips at 1 s resolution, ratios of 5–11× | Negative or uneven `dt` between samples; `clock_skew_ppm` in `run.json` | `systemd-timesyncd` disabled; sampler timestamps with `CLOCK_MONOTONIC_RAW` (§11.3) |
+| A2 | Too-fine resolution | Measurement artifact | Every GC, scheduler slice or batch export becomes a spike | Compare 1 s with 10 s statistics | Criterion is judged on 10 s buckets; 1 s is reported for information |
+| A3 | Wrong normalisation | Measurement artifact | JFR `jdk.CPULoad` is normalised by *host* CPUs, and `ThreadCPULoad` is clamped at 1.0 (see jfr-analysis §2) | — | CPU comes from cgroup `cpu.stat`, not from JFR |
+| B1 | Load not constant | Load | CPU follows the load | k6 bytes received per second (`k6_rchar`), dropped iterations | Open-model k6 (constant arrival rate) |
+| B2 | Closed-loop generator | Load | Throughput follows latency, so CPU and latency drift together | — | Not used: k6 open model |
+| B3 | Starved load generator | Load | Load dips when k6 itself pauses (k6 CPU spikes about every 7 s were observed) | k6 CPU vs its 6 vCPUs, dropped iterations | k6 has 6 dedicated vCPUs and uses ≤ 1.7 |
+| **C1** | **JIT burn-in** | JVM | High CPU after start, decaying for minutes; downward trend | `jstat -compiler` timeline (`jit.txt`): compile time should stop growing before the measure window | 15 min warmup in the final campaign |
+| C2 | Deoptimization and recompilation | JVM | Occasional humps after warmup | `Invalid` count in `jit.txt` | — |
+| C3 | GC cycles | JVM | Young GCs (several per second) average out; G1 concurrent/mixed cycles give periodic humps | `gc.log` | Fixed heap, `AlwaysPreTouch` |
+| C4 | Caches and pools still filling | JVM/app | Slow drift (Hibernate/Thymeleaf caches, thread pools growing) | Thread count and RSS in `samples.csv` | Part of burn-in |
+| C5 | Periodic background work | JVM/agent | Regular small humps: span exports (every ≤ 5 s or 512 spans), JFR periodic events and chunk rotation, pool housekeeping | Periodicity in 1 s data | Averaged out by 10 s buckets |
+| D1 | Lock contention | App | CPU not proportional to load: spinning and parking; can tip into collapse | Context switches in `samples.csv`; JFR `JavaMonitorEnter` | Fat-jar lock removed (§9) |
+| D2 | Near saturation | App | Queueing makes CPU and latency unstable | Latency per window, p99 | Top level is 75% of the maximum |
+| **E1** | **CPU frequency boost** | Host | CPU time per request changes with the clock speed. A Ryzen boosts differently depending on how many cores are busy and on temperature | Host `% Processor Performance` (`host.csv`) | Recorded per run; host kept quiet |
+| E2 | SMT siblings and vCPU placement | Host | A vCPU sharing a physical core with another busy vCPU runs ~30–40% slower | Not visible from WSL | Only 16 of 32 threads used; quiet host |
+| E3 | Windows background activity | Host | Random humps (Defender scans, updates, browser) | Host `% Processor Time` vs WSL busy | Keep the host quiet during runs |
+| E4 | CPU quota throttling | Container | CPU clipped at the limit, bursty freezes (jfr-analysis §5–6) | `throttled_usec` in `samples.csv` | No quota in this setup |
+
+### 11.3 The WSL clock problem (A1) in detail
+
+Measured over 60 s against the Windows host's performance counter (QPC):
+
+| WSL clock | Error vs host | Who uses it |
+|---|---|---|
+| `CLOCK_MONOTONIC_RAW` (TSC) | **+0.01%** | cgroup CPU accounting |
+| `CLOCK_MONOTONIC` | **+5.33%**, varying | k6 latency timers, JVM `System.nanoTime`, `sleep` |
+| `CLOCK_REALTIME` (wall clock) | **+2.55%**, plus backward steps of 1.5–2.4 s every ~32 s | `date`, the old sampler |
+
+Cause: Ubuntu's `systemd-timesyncd` (NTP) was active inside WSL. It fought WSL's own host time sync: the NTP client slewed the kernel clock while the host periodically stepped it back.
+Consequences if left unfixed:
+- CPU rates computed per wall-clock second were wrong by up to ±100% for single samples.
+- k6 latencies and JVM timers were inflated by ~5%, **by an amount that changes over time**. That is itself a source of non-flat latency.
+
+Fix:
+- `systemd-timesyncd` disabled (WSL syncs the clock from Windows).
+- WSL restarted to clear the kernel's frequency correction.
+- The sampler now timestamps with `CLOCK_MONOTONIC_RAW`.
+- Every run records `clock_skew_ppm` (MONOTONIC vs RAW), so a regression shows up in the data.
+
+### 11.4 Measurements taken for the flatness check
+
+Per run (all at 1 Hz unless stated):
+
+| File | Content | Used for |
+|---|---|---|
+| `samples.csv` | App cgroup CPU (user/system), memory, RSS, threads, **voluntary/involuntary context switches**; collector and k6 CPU; **k6 bytes received** (`k6_rchar`); whole-VM busy time; raw-clock timestamp | CPU series (primary), load series (B1), contention (D1), noise (E3) |
+| `host.csv` | Windows host: **`% Processor Performance`** (clock speed relative to base), `% Processor Utility`, `% Processor Time` | Frequency (E1), host noise (E3) |
+| `jit.txt` | `jstat -compiler` every 5 s: methods compiled, invalidated, total compile time | Burn-in (C1), deoptimization (C2) |
+| `gc.log` | GC pauses, concurrent cycles, safepoints | C3 |
+| `k6-summary.json` | Latency percentiles per measure window (`m000`, `m001`, …; 60 s in the final campaign) | Latency flatness |
+| `run.json` | `clock_skew_ppm` | A1 regression check |
+
+### 11.5 Success criterion
+
+A run passes when, **over its measure window**:
+
+| Check | Rule | Role |
+|---|---|---|
+| **CPU flat** | Every **10 s bucket** of app CPU is within **±10%** of the window mean, **and** the linear trend across the window is within **±5%** | **Primary success criterion** |
+| Load flat | k6 bytes received per 10 s within ±2% of the mean; 0 dropped iterations | Prerequisite: if the load wobbles, the CPU check is not meaningful |
+| Latency flat | Per-window p50 within ±10% of the mean; p99 reported | Secondary; p99 naturally varies more |
+| Burn-in over | Compile time in `jit.txt` grows by < 1% of its total during the measure window | Explains a failing trend |
+| Clock healthy | \|`clock_skew_ppm`\| < 100 | Measurement validity |
+
+Why 10 s buckets rather than 1 s: at 1 s, real but irrelevant events (a mixed GC, a span export batch, a scheduler hiccup) move single samples by 10–30%. They don't change the average overhead, which is what this research measures. 1 s statistics are still reported, so any large short-term effect stays visible.
+
+If a run fails the criterion, the signals above tell why (trend + compile time → burn-in; frequency change → host; context switches → contention). The run is then repeated or the finding reported, rather than averaged over.

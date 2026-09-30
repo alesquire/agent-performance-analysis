@@ -1,0 +1,26 @@
+2026-09-30 23:48:57 matrix start: max_rps=7600 levels=25 50 75 warmup=60s measure=60s
+2026-09-30 23:48:57 run rate25pct-1900rps-agent0-jfr0
+done: /opt/perf/runs/debug/matrix/rate25pct-1900rps-agent0-jfr0 (ready 4215 ms, spans 0)
+2026-09-30 23:50:57 run rate25pct-1900rps-agent1-jfr0
+done: /opt/perf/runs/debug/matrix/rate25pct-1900rps-agent1-jfr0 (ready 5974 ms, spans 1380433)
+2026-09-30 23:53:00 run rate25pct-1900rps-agent0-jfr1
+done: /opt/perf/runs/debug/matrix/rate25pct-1900rps-agent0-jfr1 (ready 4265 ms, spans 0)
+2026-09-30 23:55:00 run rate25pct-1900rps-agent1-jfr1
+done: /opt/perf/runs/debug/matrix/rate25pct-1900rps-agent1-jfr1 (ready 6216 ms, spans 1395273)
+2026-09-30 23:57:03 run rate50pct-3800rps-agent0-jfr0
+done: /opt/perf/runs/debug/matrix/rate50pct-3800rps-agent0-jfr0 (ready 4079 ms, spans 0)
+2026-09-30 23:59:03 run rate50pct-3800rps-agent1-jfr0
+done: /opt/perf/runs/debug/matrix/rate50pct-3800rps-agent1-jfr0 (ready 6339 ms, spans 2314825)
+2026-10-01 00:01:05 run rate50pct-3800rps-agent0-jfr1
+done: /opt/perf/runs/debug/matrix/rate50pct-3800rps-agent0-jfr1 (ready 4398 ms, spans 0)
+2026-10-01 00:03:06 run rate50pct-3800rps-agent1-jfr1
+done: /opt/perf/runs/debug/matrix/rate50pct-3800rps-agent1-jfr1 (ready 6359 ms, spans 2398281)
+2026-10-01 00:05:08 run rate75pct-5700rps-agent0-jfr0
+done: /opt/perf/runs/debug/matrix/rate75pct-5700rps-agent0-jfr0 (ready 3442 ms, spans 0)
+2026-10-01 00:07:08 run rate75pct-5700rps-agent1-jfr0
+done: /opt/perf/runs/debug/matrix/rate75pct-5700rps-agent1-jfr0 (ready 6735 ms, spans 1486313)
+2026-10-01 00:09:11 run rate75pct-5700rps-agent0-jfr1
+done: /opt/perf/runs/debug/matrix/rate75pct-5700rps-agent0-jfr1 (ready 3791 ms, spans 0)
+2026-10-01 00:11:11 run rate75pct-5700rps-agent1-jfr1
+done: /opt/perf/runs/debug/matrix/rate75pct-5700rps-agent1-jfr1 (ready 5534 ms, spans 1647661)
+2026-10-01 00:13:14 matrix done
