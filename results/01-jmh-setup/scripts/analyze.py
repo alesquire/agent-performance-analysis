@@ -85,6 +85,42 @@ def metaspace(path):
     return used, classes
 
 
+METASPACE_COMMITTED = re.compile(r"^\s+Both:\s+[\d.]+ (?:KB|MB|GB) reserved,\s+([\d.]+) (KB|MB|GB) .*committed")
+GC_HEAP_AFTER = re.compile(r"^\[(\d+\.\d+)s\]\[info\]\[gc\s*\] GC\(\d+\) Pause Young.* (\d+)M->(\d+)M\((\d+)M\)")
+NMT_LINE = re.compile(r"^-\s+(.+?) \(reserved=(\d+)KB, committed=(\d+)KB\)")
+
+
+def metaspace_committed(path):
+    """'Virtual space: Both: ... reserved, X MB committed' from jcmd VM.metaspace."""
+    if Path(path).exists():
+        for line in Path(path).read_text(errors="replace").splitlines():
+            m_ = METASPACE_COMMITTED.match(line)
+            if m_:
+                return round(mb(m_.group(1), m_.group(2)), 1)
+    return None
+
+
+def live_heap(gc_log, u0, u1):
+    """Mean heap occupancy right after young GCs in [u0, u1] = live data (old gen + survivors), MB."""
+    vals = []
+    for line in Path(gc_log).read_text(errors="replace").splitlines():
+        m_ = GC_HEAP_AFTER.match(line)
+        if m_ and u0 <= float(m_.group(1)) <= u1:
+            vals.append(int(m_.group(3)))
+    return round(statistics.mean(vals), 1) if vals else None
+
+
+def nmt(path):
+    """Committed MB per category from 'jcmd VM.native_memory summary' (only in NMT memory runs)."""
+    out = {}
+    if Path(path).exists():
+        for line in Path(path).read_text(errors="replace").splitlines():
+            m_ = NMT_LINE.match(line.strip())
+            if m_:
+                out[m_.group(1).strip()] = round(int(m_.group(3)) / 1024, 1)
+    return out
+
+
 def m(k6, name):
     """Measure-phase sub-metric; runs before the per-window k6 script used {scenario:measure}."""
     return k6.get(f"{name}{{phase:measure}}") or k6[f"{name}{{scenario:measure}}"]
@@ -170,7 +206,6 @@ def analyze_run(d: Path):
         "lat_p50_ms": round(dur["med"], 3),
         "lat_p90_ms": round(dur["p(90)"], 3),
         "lat_p99_ms": round(dur["p(99)"], 3),
-        "lat_p999_ms": round(dur["p(99.9)"], 3),
         "lat_max_ms": round(dur["max"], 3),
         "lat_avg_ms": round(dur["avg"], 3),
         "app_cpu_cores": round(app_cores, 3) if app_cores is not None else None,
@@ -191,6 +226,13 @@ def analyze_run(d: Path):
         "measure_window_s": round(measure_s, 1),
     }
     out.update(gc_stats(d / "gc.log", u0, u1))
+    threads = [r["app_threads"] for r in rows if t0 <= r["ts_ms"] <= t1 and r.get("app_threads")]
+    out.update({
+        "metaspace_committed_mb": metaspace_committed(d / "metaspace.txt"),
+        "live_heap_mb": live_heap(d / "gc.log", u0, u1),
+        "threads_avg": round(statistics.mean(threads), 1) if threads else None,
+        "nmt_committed_mb": nmt(d / "nmt.txt"),
+    })
 
     # Noise inside the run: SD over 60 s slices (CPU), over samples (memory), over k6 windows (latency).
     cores_sl = slice_values(rows, "app_cpu_usec", t0, t1)
@@ -205,10 +247,9 @@ def analyze_run(d: Path):
         "lat_p50_ms_sd": sd(window_latency(k6, "med"), 3),
         "lat_p90_ms_sd": sd(window_latency(k6, "p(90)"), 3),
         "lat_p99_ms_sd": sd(window_latency(k6, "p(99)"), 3),
-        "lat_p999_ms_sd": sd(window_latency(k6, "p(99.9)"), 3),
     })
     # Latency is skewed (occasional bad windows): also keep the best/worst window for asymmetric whiskers.
-    for key, stat in (("lat_p50_ms", "med"), ("lat_p90_ms", "p(90)"), ("lat_p99_ms", "p(99)"), ("lat_p999_ms", "p(99.9)")):
+    for key, stat in (("lat_p50_ms", "med"), ("lat_p90_ms", "p(90)"), ("lat_p99_ms", "p(99)")):
         vals = window_latency(k6, stat)
         out[f"{key}_lo"] = round(min(vals), 3) if vals else None
         out[f"{key}_hi"] = round(max(vals), 3) if vals else None
@@ -229,11 +270,19 @@ def fmt_val(r, key):
     return f"{r[key]} ± {s}" if s is not None else str(r[key])
 
 
+# Memory rows show the absolute increase first ("+75.0 MB (+5.4%)"), as the user asked for absolute numbers.
+ABS_UNITS = {"rss_avg_mb": "MB", "anon_avg_mb": "MB", "live_heap_mb": "MB", "metaspace_committed_mb": "MB",
+             "metaspace_used_mb": "MB", "startup_classes": "", "threads_avg": ""}
+
+
 def delta(r, base, key):
-    """Δ % vs baseline, marked '≈ noise' when the difference is smaller than the combined within-run SD."""
+    """Δ vs baseline (absolute + % for memory rows, % otherwise), '≈ noise' when within the combined SD."""
     if r is None or base is None:
         return "n/a"
     d = pct(r.get(key), base.get(key))
+    if key in ABS_UNITS and d != "n/a":
+        unit = f" {ABS_UNITS[key]}" if ABS_UNITS[key] else ""
+        d = f"{r[key] - base[key]:+,.1f}{unit} ({d})"
     sa, sb = r.get(f"{key}_sd"), base.get(f"{key}_sd")
     if d != "n/a" and sa is not None and sb is not None and abs(r[key] - base[key]) < (sa ** 2 + sb ** 2) ** 0.5:
         d += " (≈ noise)"
@@ -249,12 +298,14 @@ def comparison_md(results):
         ("lat_p50_ms", "Latency p50, ms"),
         ("lat_p90_ms", "Latency p90, ms"),
         ("lat_p99_ms", "Latency p99, ms"),
-        ("lat_p999_ms", "Latency p99.9, ms"),
         ("app_cpu_cores", "App CPU, cores"),
         ("cpu_ms_per_req", "CPU per request, ms"),
-        ("rss_avg_mb", "RSS avg, MB"),
-        ("anon_avg_mb", "Anon memory avg, MB"),
-        ("metaspace_used_mb", "Metaspace used, MB"),
+        ("rss_avg_mb", "Memory: RSS whole process, MB"),
+        ("anon_avg_mb", "Memory: anonymous (heap, metaspace, stacks, malloc), MB"),
+        ("live_heap_mb", "Memory: Java heap live data after GC, MB (heap committed fixed at 1,024)"),
+        ("metaspace_committed_mb", "Memory: metaspace + class space committed, MB"),
+        ("metaspace_used_mb", "Memory: metaspace + class space used, MB"),
+        ("threads_avg", "JVM threads"),
         ("gc_pauses", "GC pauses"),
         ("gc_pause_total_ms", "GC pause total, ms"),
         ("startup_ready_ms", "Startup to ready, ms"),
@@ -274,6 +325,16 @@ def comparison_md(results):
                 r = v.get(name)
                 cells += [fmt_val(r, key), delta(r, base, key)]
             lines.append("| " + " | ".join(cells) + " |")
+        # Native Memory Tracking categories (only present in NMT memory runs), absolute Δ in MB
+        cats = sorted(set().union(*[set((r or {}).get("nmt_committed_mb") or {}) for r in v.values()]))
+        for c in cats:
+            b = (base or {}).get("nmt_committed_mb", {}).get(c)
+            cells = [f"Memory (NMT): {c}, committed MB", "n/a" if b is None else f"{b:,.1f}"]
+            for name in ("agent", "jfr", "agent+jfr"):
+                x = ((v.get(name) or {}).get("nmt_committed_mb") or {}).get(c)
+                cells += ["n/a" if x is None else f"{x:,.1f}",
+                          "n/a" if x is None or b is None else f"{x - b:+,.1f} MB"]
+            lines.append("| " + " | ".join(cells) + " |")
         checks = []
         for name, r in v.items():
             if r["failed_rate"] or (r["dropped"] or 0) > 0.005 * r["target_rps"] * r["measure_window_s"]:
@@ -284,6 +345,8 @@ def comparison_md(results):
         lines.append(f"\n± = standard deviation inside the run: CPU over {SLICE_S} s slices, RSS over 1 s samples, "
                      "latency over k6 windows. \"≈ noise\" = difference smaller than the combined SD of the two runs.")
     return "\n".join(lines)
+
+
 
 
 def main():
