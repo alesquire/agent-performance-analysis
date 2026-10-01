@@ -220,6 +220,10 @@ That corrupted per-second CPU rates, k6 latencies and JVM timers. With it masked
 WSL2 runs in a Hyper-V utility VM. Its 16 vCPUs are **not pinned to specific host cores**. The Windows hypervisor schedules them on any free host thread, across both CCDs. The topology Linux reports (8 cores × 2 threads) is synthetic.
 On an idle host, Windows fills idle physical cores before SMT siblings, so 16 busy vCPUs normally land on distinct physical cores.
 
+**Host-side tuning (applied 2026-10-01, before the final measurements):**
+- **Windows power plan "High performance"** instead of "Balanced", so no core parking. Under "Balanced", runs at 60% load intermittently switched between two CPU levels (tests.md §11.9). The previous plan is saved in `raw/host-powerplan-before.txt`; restore with `powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e`.
+- **WSL VM restricted to one logical CPU per physical core:** in an *administrator* PowerShell, `(Get-Process vmmemWSL).ProcessorAffinity = 0x55555555` (even logical CPUs 0, 2, …, 30; Windows numbers SMT siblings as 2k / 2k+1, see `raw/host-cpu-topology.txt`). Verified: with all 16 vCPUs busy, the even CPUs ran at 100% and the odd ones at 1–26% (ordinary Windows activity). So two vCPUs never share a physical core. The setting is **lost when the WSL VM restarts**: re-apply it as administrator after every `wsl --shutdown` or idle shutdown. A keep-alive unit (`systemd-run --unit=wsl-keepalive sleep infinity`) stops WSL from idling out between campaigns; stop it with `systemctl stop wsl-keepalive`.
+
 Consequences for the measurements:
 - CPU pinning inside WSL (section 5) isolates the benchmark components **from each other**. It does not fix their physical placement.
 - Windows host activity adds noise, and it adds it equally to all variants. Runs are interleaved (see [tests.md](tests.md)) so that slow drift affects every variant alike.

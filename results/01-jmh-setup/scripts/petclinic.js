@@ -82,7 +82,8 @@ export const options = {
   discardResponseBodies: true,
   scenarios: { load },
   thresholds,
-  summaryTrendStats: ['min', 'avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'p(99.9)', 'max'],
+  // p50 / p90 / p99 are reported; p99.9 was dropped as not meaningful for this study (user decision).
+  summaryTrendStats: ['min', 'avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
 
 export default function () {

@@ -53,14 +53,23 @@ eta=$(( left + (total - started) * (warmup + measure + 20) ))
 note=""; [[ $kind == calibration ]] && note=" (+ ~$(( 12 * (warmup + measure + 20) / 60 )) min matrix afterwards)"
 printf 'ETA:      ~%dh %02dm, around %s%s\n' $((eta / 3600)) $((eta % 3600 / 60)) "$(date -d "@$((now + eta))" '+%H:%M')" "$note"
 
+# Live app view. Display only: the recorded data comes from sampler.py. The app's cgroup disappears when a run
+# ends, so every read tolerates the unit vanishing between the two samples (previously printed an awk error).
 cg=/sys/fs/cgroup/system.slice/bench-app.service
-if [[ -f $cg/cpu.stat ]]; then
-  u1=$(awk '$1=="usage_usec" {print $2}' $cg/cpu.stat); sleep 1
-  u2=$(awk '$1=="usage_usec" {print $2}' $cg/cpu.stat)
-  pid=$(systemctl show -p MainPID --value bench-app)
-  rss=$(awk '/^VmRSS/ {print int($2/1024)}' /proc/"$pid"/status 2>/dev/null)
-  spans=$(curl -s -m 1 http://127.0.0.1:8888/metrics | awk '/^otelcol_receiver_accepted_spans/ {s+=$2} END {print s+0}')
-  printf 'app now:  CPU %.2f cores (of 4), RSS %s MB, spans received %s\n' "$(awk -v a="$u1" -v b="$u2" 'BEGIN {print (b-a)/1e6}')" "$rss" "$spans"
+usage() { awk '$1=="usage_usec" {print $2}' "$cg/cpu.stat" 2>/dev/null; }
+u1=$(usage)
+if [[ -n $u1 ]]; then
+  sleep 1
+  u2=$(usage)
+  if [[ -n $u2 ]]; then
+    pid=$(systemctl show -p MainPID --value bench-app 2>/dev/null)
+    rss=$(awk '/^VmRSS/ {print int($2/1024)}' /proc/"$pid"/status 2>/dev/null)
+    spans=$(curl -s -m 1 http://127.0.0.1:8888/metrics 2>/dev/null | awk '/^otelcol_receiver_accepted_spans/ {s+=$2} END {print s+0}')
+    printf 'app now:  CPU %.2f cores (of 4), RSS %s MB, spans received %s\n' \
+      "$(awk -v a="$u1" -v b="$u2" 'BEGIN {print (b-a)/1e6}')" "${rss:-?}" "${spans:-?}"
+  else
+    echo "app now:  run just ended (switching to the next run)"
+  fi
 fi
 
 echo

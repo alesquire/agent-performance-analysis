@@ -4,6 +4,7 @@ Goal: quantify how much **CPU, RAM and latency** the OpenTelemetry Java agent ad
 The environment is described in [setup.md](setup.md), and the results are in [results.md](results.md).
 
 Contents:
+0. [How the measurement works (at a glance)](#0-how-the-measurement-works-at-a-glance)
 1. [Choosing the method: what JMH can and cannot give us](#1-choosing-the-method-what-jmh-can-and-cannot-give-us)
 2. [Variants](#2-variants)
 3. [Workload](#3-workload)
@@ -15,6 +16,41 @@ Contents:
 9. [The Spring Boot nested-jar lock explained](#9-the-spring-boot-nested-jar-lock-explained)
 10. [Possible follow-ups](#10-possible-follow-ups)
 11. [CPU flatness: what breaks it, how it is measured, success criterion](#11-cpu-flatness-what-breaks-it-how-it-is-measured-success-criterion)
+
+---
+
+## 0. How the measurement works (at a glance)
+
+**One run** = one variant at one fixed request rate:
+1. A fresh collector and a fresh JVM start.
+2. Startup is measured.
+3. k6 sends requests at a **constant arrival rate** (open model): 15 min warmup (discarded), then a **15 min measure window** (reported).
+4. Several samplers record the whole time.
+
+Variants are compared **at the same request rate**, so any difference in CPU, memory or latency is the cost of what the variant adds.
+
+**Where every number comes from:**
+
+| Reported metric | Source of truth | How |
+|---|---|---|
+| **CPU** (cores, CPU ms per request) | **Linux cgroup counter** `cpu.stat usage_usec` of the app's systemd unit | The kernel's exact accounting of CPU time used by *every* thread of the app process: request threads, GC, JIT compiler, agent exporter, JFR threads. Sampled every second with a hardware-clock timestamp (`sampler.py`). CPU per request = cores ÷ request rate. |
+| **Memory**: RSS, anonymous memory | `/proc/<pid>/status`, cgroup `memory.stat` | Every second during the measure window |
+| Memory: metaspace, code cache | `jcmd VM.metaspace`, `jcmd Compiler.codecache` | Snapshot at the end of the run |
+| Memory: live Java heap | GC log (`-Xlog:gc`) | Heap occupancy right after each young GC |
+| **Latency** p50 / p90 / p99 | **k6, client side** | Time from sending a request to receiving the full response, per 60 s window and for the whole window; includes queueing |
+| Startup | Readiness probe in `run-one.sh` | Time and cgroup CPU until the first HTTP 200 |
+| Traces written | Collector's counter `otelcol_receiver_accepted_spans` | Proves the agent really exported spans |
+| JIT activity, host clock, scheduling | `jstat`, Windows WMI, `/proc/schedstat` | Explaining non-flat runs (§11) |
+
+**JFR is not the source of truth for any reported number.** Four reasons:
+1. **JFR is absent in half of the variants.** `baseline` and `agent` run without JFR, so all four variants need a ruler that works the same way in each. The cgroup counter does; JFR doesn't.
+2. **JFR is one of the things being measured.** It costs CPU and memory itself (the `jfr` variant quantifies exactly that), so it can't also be the ruler.
+3. **JFR's CPU events need careful interpretation.** `jdk.CPULoad` is a fraction of *all* CPUs the OS reports, not of the app's own 4 vCPUs, and `jdk.ThreadCPULoad` is clamped. Cross-check on the diagnostic run (agent + JFR, 60%): `jdk.CPULoad` jvmUser + jvmSystem = 0.1615 → × 16 VM vCPUs = **2.58 cores**, versus **2.50 cores** from the cgroup counter. They agree within 3% once the normalization is known, which confirms the cgroup numbers, but the cgroup counter needs no such interpretation.
+4. **The cgroup counter is exact and complete.** It is kernel accounting of every thread, not a sample.
+
+**What JFR *is* used for:**
+- **As a test variant:** what does always-on JFR (`settings=default`) cost, and how does it interact with the agent? See §2.
+- **As a diagnostic tool:** the recordings (`app.jfr`, kept for every JFR run) found the Spring Boot nested-jar lock (§9) and the `JFR Periodic Tasks` safepoint stall (§11). For root-cause work JFR remains the main instrument; for the headline numbers it is not used.
 
 ---
 
@@ -406,7 +442,7 @@ Evidence comes from the debug runs, the diagnosis runs, final campaign #1 (defau
 | **D1** | **Lock contention**: CPU not proportional to load; possible collapse | ✅ **Confirmed in debug #1** (fat jar), ❌ **absent in the final setup** | Fat jar: global `UrlJarFiles$Cache` lock, 1.4 M contended monitor events, collapse with JFR `profile` (§9). Extracted layout: throughput ×3, no collapse. | Extracted jar layout |
 | D2 | Near saturation: queueing makes CPU and latency unstable | ✅ **Confirmed at 75%** (mainly latency) | 75% probe: agent + JFR at ~94% of the effective capacity, p50 11.5 ms, p99 507 ms, 0.8% of requests not delivered; CPU itself still within ±7.5%. At 60% latency per window still varies more (p50 spread ±15–25%) than at 20–40%. | Top level lowered to 60% |
 | **E1** | **CPU frequency boost**: CPU time per request follows the clock | ❌ **Ruled out** | Host clock **120–125% of base** (SD 0.6–0.9%) in all 40/60% runs; 112–125% (SD 3.6–4.0%) in the 20% runs, which were nonetheless the flattest (SD 1.0–1.7%). | Recorded per run (`host.csv`) |
-| E2 | SMT siblings / vCPU placement by the hypervisor | ❔ **Not observable** | WSL can't see which physical core runs a vCPU. Steal time was **0%** throughout, so vCPUs were never withheld, but SMT sharing can't be excluded as part of the residual 2–5% SD. | 16 of 32 host threads used; quiet host |
+| **E2** | **SMT siblings / vCPU placement by the hypervisor, core parking by the Windows power plan** | ✅ **Likely cause of the remaining 60% drift under the "Balanced" plan** (supported, not proven) | Under "Balanced", 4 of 5 afternoon runs switched between two CPU levels: +12% CPU for the same work, k6 slower too, 4× preemption, no change in JVM signals. One identical run under "High performance" (no core parking; per-CPU host data recorded) was flat: SD 1.7% vs 3.9–4.4%, worst bucket 5.1% vs 11–14%, 0 parked CPUs (§11.9). Steal time stays 0% (Hyper-V doesn't report it to WSL). | **Windows power plan "High performance"**; per-CPU host data recorded (`DIAG=1`) |
 | E3 | Windows background activity | ❔ **No evidence found, not proven absent** | Host busy 8–20% on average (mostly WSL itself), peaks 29–50%. The host was low on memory during final #1 (4 GB free at 07:05), but no CPU step lines up with it. Not systematically correlated. | Keep the host quiet |
 | E4 | CPU quota throttling | 🛡️ **Prevented by design** | No CPU quota on the app unit (`throttled_usec` empty). | Only `AllowedCPUs` |
 | **N1** | **Ephemeral port exhaustion** | ✅ **Confirmed** (debug #2) | `cannot assign requested address`: 22% of requests failed at 3,800 req/s, 100% at 5,700 req/s; mirrored networking allowed only 4,096 ports. | NAT (28k ports), `--local-ips` ×16, `maxVUs` ≤ 1000 |
@@ -548,4 +584,47 @@ The final campaign was repeated with the fixed pool ([`raw/final2/`](raw/final2/
 - The one matched pair where the pool was still growing shows the predicted 2.6× reduction, and the pair where it wasn't shows none.
 - The statistical evidence is still weak (n = 1 run per side).
 
-**Decisive test, pending.** Final campaign #2 (fixed pool, all 12 runs) repeats the **40% level, where all four default-pool runs failed** on +5 … +12% trends. If the fixed-pool 40% runs are flat (trend ≤ 5%, SD clearly below the default runs'), the hypothesis is confirmed exactly where the effect was measured. `compare_pool.py` will be rerun with all 12 pairs when the campaign ends (≈ 15:30), and this section updated.
+**Decisive test, pending.** Final campaign #2 (fixed pool, all 12 runs) repeats the **40% level, where all four default-pool runs failed** on +5 … +12% trends. If the fixed-pool 40% runs are flat (trend ≤ 5%, SD clearly below the default runs'), the hypothesis is confirmed exactly where the effect was measured.
+
+**Result of the decisive test (final campaign #2, 40% level):**
+
+| 40% run | Default pool (final #1): trend / SD / flat | Fixed pool (final #2): trend / SD / flat |
+|---|---|---|
+| baseline | +5.2% / 3.5% / no | **+1.3% / 2.4% / yes** |
+| jfr | +10.3% / 4.3% / no | **−0.4% / 2.8% / yes** |
+| agent | +5.2% / 3.1% / no | **+0.8% / 3.1% / yes** |
+| agent + jfr | +11.6% / 5.0% / no | +12.2% / 7.2% / no |
+
+**Three of four runs went from failing to flat**, and their drifts (+5 … +10%) disappeared, at the level where the default pool was still growing during measurement. **The hypothesis is confirmed for the ratchet-driven drift.** The fourth run (agent + jfr) started at 12:55, the first of a series of afternoon runs that drifted for a *different* reason, which affected the fixed-pool runs too. See §11.9.
+
+### 11.9 The remaining instability at 60%: Windows power plan
+
+**Observation (final campaign #2, fixed pool, Windows "Balanced" power plan):**
+- From 12:55 on, 4 of 5 runs drifted upward by 7–13% at constant thread count, constant load, constant JIT/GC activity and a constant host clock: 40% agent + jfr, and 60% baseline / jfr / agent.
+- CPU switched between **two levels** (e.g. baseline 2.22 vs 2.48 cores). In the high state the app needed +12% CPU for the same work, **k6 also needed more CPU**, and the app's threads were preempted **4× more often** (124 → 527 involuntary context switches/s).
+- Something outside the JVM was intermittently slowing the vCPUs down.
+
+**Hypothesis:** core parking / core packing by the Windows "Balanced" power plan. Windows parks idle cores and packs busy threads (here: the WSL VM's vCPU threads) onto fewer physical cores, so vCPUs end up sharing a core with an SMT sibling and run slower.
+
+**Diagnostic test** ([`raw/diag-60pct/`](raw/diag-60pct/)): one agent + JFR run at 60% (5,160 req/s), 5 min warmup + 15 min measure, **identical configuration except the power plan switched to "High performance"** (no core parking). Additional data per run (`DIAG=1`):
+- per vCPU: run-queue wait (`/proc/schedstat`), busy and steal time, network softirqs;
+- app CPU per thread group (Tomcat workers, GC, JIT, JFR, agent exporter);
+- **per Windows logical CPU:** parking status, clock and utilization, plus which physical cores had both SMT threads busy (`host-cpus.ps1`; topology from the Windows API: logical CPUs 2k and 2k+1 share core k).
+
+| Same variant, same load (agent + jfr, 60%) | Balanced (gate probe) | Balanced (final #2) | **High performance (diag)** |
+|---|---|---|---|
+| CPU SD over 10 s buckets | 3.9% | 4.4% | **1.7%** |
+| Worst 10 s bucket | 11.2% | 13.9% | **5.1%** |
+| Buckets within ±10% | 98.9% | 98.9% | **100%** (strict rule also passes) |
+| Trend | +2.2% | −1.1% | +3.0% |
+| Parked logical CPUs | (not recorded) | (not recorded) | **0 throughout** |
+| Host clock, % of base | ~123% | ~122% | ~103% (more cores awake, less single-core boost) |
+
+![Diagnostic run: CPU per request and candidate causes](raw/diag-60pct/diag-timeline.png)
+
+**Result:**
+- **The instability did not appear.** CPU per request stayed within 0.47–0.51 ms, with no two-level switching, and core parking was 0 throughout.
+- The remaining ±2% wobble correlates with run-queue wait (+0.44), involuntary context switches (+0.53) and host busy (+0.68): ordinary scheduling interference of harmless size.
+- Side observation: k6's own CPU creeps up from 1.29 to 1.40 cores over 15 min (accumulating latency samples), while the delivered load stays flat (±0.2%).
+
+**Verdict: the power-plan hypothesis is supported, not proven.** In "Balanced" the drift was intermittent (some runs at 60% were flat even then), so one flat run under "High performance" is consistent with the hypothesis but could also be luck. A proof needs an A/B series alternating the two plans (e.g. 2 × 2 runs at 60%, ~80 min). Either way, **all further runs use "High performance"** and record the per-CPU host data, so a recurrence would be visible and attributable. In §11.2 this resolves row E2/E3 ("not observable") towards **"✅ likely cause under the Balanced plan; prevented by the High performance plan"**.

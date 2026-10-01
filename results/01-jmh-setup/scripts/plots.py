@@ -68,8 +68,8 @@ def note(fig, text=NOISE_NOTE):
 
 def fig_latency(results, rates, out):
     fig, axes = plt.subplots(1, 3, figsize=(13, 4))
-    for ax, (key, title) in zip(axes, [("lat_p50_ms", "Latency p50, ms"), ("lat_p99_ms", "Latency p99, ms"),
-                                       ("lat_p999_ms", "Latency p99.9, ms")]):
+    for ax, (key, title) in zip(axes, [("lat_p50_ms", "Latency p50, ms"), ("lat_p90_ms", "Latency p90, ms"),
+                                       ("lat_p99_ms", "Latency p99, ms")]):
         grouped_bars(ax, results, key, rates, "{:.2f}")
         ax.set_title(title)
     axes[0].legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.1))
