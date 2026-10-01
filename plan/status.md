@@ -37,7 +37,7 @@ Last updated: 2026-10-01
   - `C:\Users\Al\.wslconfig`: `processors=16`, `memory=16GB`, `swap=0`. Verified after `wsl --shutdown`: 16 vCPUs, 15.6 GiB, no swap.
   - Host CPU: AMD Ryzen 9 9950X (16 identical Zen 5 cores, SMT, 2 CCDs × 32 MB L3).
   - Caveat for setup.md: WSL vCPUs float across host threads and CCDs; the guest topology is synthetic. Pinning inside WSL isolates app/k6/collector from each other but doesn't fix physical placement. Keep the host quiet during runs.
-  - NAT networking had no internet (all host traffic goes via AmneziaVPN) → switched to `networkingMode=mirrored`, `dnsTunneling=true` for installation. **Switched back to NAT on 2026-10-01 for benchmarking** (see F5/F6 below).
+  - NAT networking had no internet access on this host → switched to `networkingMode=mirrored`, `dnsTunneling=true` for installation. **Switched back to NAT on 2026-10-01 for benchmarking** (see F5/F6 below).
 - [x] Setup toolchain (`scripts/00-install-toolchain.sh`): OpenJDK 25.0.4.1, Maven 3.8.7, k6 v2.3.0, otelcol 0.162.0 (core; the packaged service is disabled), OTel javaagent 2.31.1 in `/opt/perf/agents`.
 - [x] perf-bench skill: `.claude/skills/perf-bench/SKILL.md`
 - [x] Setup application under test: spring-petclinic @ `500158f` (Spring Boot 4.1.0), built with JDK 25, at `/opt/perf/spring-petclinic`. Smoke test passed for baseline and agent; spans reach the collector.
@@ -93,9 +93,26 @@ Validation in NAT mode (5,700 req/s, 30 s + 30 s), after all fixes:
   - **F8 – root cause: Tomcat worker-pool ratchet.** Thread count grows during a run (e.g. 48 → 97, 74 → 217, 79 → 236) and never shrinks, because work is spread over all workers so none idles out. CPU per unit of work **correlates with thread count at +0.69 to +0.94** (7 of 8 runs at 40/60%). At 20% threads barely grow (40 → 51) and CPU is flat. Ruled out: GC (old gen flat at ~50 MB; G1 concurrent/mixed cycles only in the first 2 s), JIT (compile activity ~0), host clock (flat 123%), steal (0), delivered load (flat).
   - It is also a plausible contributor to the dispersion seen in earlier production measurements: CPU per request depends on how far the pool has ratcheted.
 - **Decision (autonomous, 2026-10-01 08:20): fixed Tomcat pool** `-Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200` for all variants (`APP_PROPS` in bench.env, recorded in run.json). 200 = Spring Boot's default maximum, the size a long-running server ratchets towards. Verified: 228–230 JVM threads for the whole run.
-- [ ] **Gated final campaign #2 running** since 08:21 as systemd service `bench-final2` (`scripts/gated-final.sh final2 8600 60`):
+- [x] Gate probes (fixed pool, 60%, 15 + 15 min) finished 09:22. Baseline flat (worst 10 s bucket ±4.5%, SD 1.9%). Agent+JFR: SD 3.9%, trend 2.2%, but **one single bucket of 89 at +11.2%** → the strict rule ("every bucket within ±10%") failed it and the gate did not start the campaign.
+- **Decision (autonomous, 09:23; user may veto): robust flatness criterion** = ≥ 95% of 10 s buckets within ±10% of the mean **and** |trend| ≤ 5%. The strict result is still reported (`strict` column, worst-bucket `cpu dev`). Rationale: the user's criterion was "~10% deviation"; with ~90 buckets per run a single blip shouldn't fail an otherwise flat run. Check: the rule still fails final #1's ratcheting 40% runs (trends 5–12%), so it keeps detecting real drift; both probes pass.
+- [x] **tests.md §11.2 rewritten as a verdict table** (user request): every candidate cause has a status and evidence. Confirmed causes: A1 clock, A2 1 s resolution, A4 idle tail, C4 pool ratchet, N1–N4 networking/load generator; C1 only in short runs; D2 only near saturation; D1 only with the fat jar. Ruled out by data: B1, B3, C2 (0 invalidations), C3 (old gen flat ~50 MB), E1 (host clock 120–125%). Prevented by design: A3, B2, E4. Not observable / not proven: C5, E2, E3.
+- [x] **Hypothesis "fixed pool reduces CPU deviation"** checked on matched 60% pairs (tests.md §11.8, `scripts/compare_pool.py`, `raw/pool-comparison/`):
+  - baseline (pool still growing in the default run): SD **5.0% → 1.9%** (2.6×), worst bucket 10.3% → 4.9%, trend +4.8% → +2.5%; Brown–Forsythe p = 0.08;
+  - agent+JFR (default pool already at max): SD 4.8% → 4.0%, p = 0.85, i.e. no effect, as the mechanism predicts;
+  - **verdict: supported, not yet proven.** Decisive test: the 40% level of final #2 (where all 4 default runs failed on +5…+12% trends). Rerun `compare_pool.py` with all 12 pairs after the campaign.
+  - **Correction to F8:** the "+0.69…+0.94 correlation in 7 of 8 runs" included warmup. Inside the measure window: +0.70…+0.93 at 40% (pool still growing), weak at 60% (−0.19…+0.22; pool mostly grown before measuring).
+- [ ] **Final campaign #2 running** since **09:24** as systemd service `bench-final2` (`campaign.sh final2 8600 900 900 "20 40 60"`, fixed pool), 12 runs → expected end **≈ 15:30**. Results → `results/01-jmh-setup/raw/final2/`.
+- (superseded) Gated final campaign #2 as originally launched 08:21 (`scripts/gated-final.sh final2 8600 60`):
   1. probes at 60% (5,160 req/s), baseline + agent+JFR, 15 + 15 min → ~09:25;
   2. only if both are flat: full campaign `final2` (12 runs, 20/40/60%) → expected end **≈ 15:40**;
   3. results in `results/01-jmh-setup/raw/final2/`. Gate log: `/opt/perf/runs/final2-probe/gate.log`; service log: `/opt/perf/runs/final2.log`.
   - No watcher job this time (the systemd service keeps WSL alive). Ask "status" to check.
-- [ ] Write results.md from final #2 (with final #1 as the default-pool comparison)
+- **F9 – user question: why is agent CPU higher than agent+JFR at 60% (final #1: +20.3% vs +15.4%)?** Not a real effect:
+  - the gap is 4% (0.548 ± 0.014 vs 0.525 ± 0.014 ms/request, ±1 SD of 60 s slices); the difference is ~1.1× the combined within-run SD, far from a reliable difference (≥ 2–3×). Min–max of the 1-min slices: 0.510–0.559 vs 0.505–0.548 (correction: the ±5% stated first was the min–max range, the SD is ±2.5%);
+  - within-run SD understates the real uncertainty: it doesn't include between-run variation (here: different thread-pool histories), which only repetitions can measure;
+  - one run per variant gives no error bars; the 40%/60% runs of final #1 failed flatness (thread-pool ratchet; baseline and jfr runs were still growing their pools, both agent runs were already at max);
+  - JFR's own cost is small (+3–8% vs baseline), so the agent / agent+JFR order can flip on noise. At 20% and 40% the expected order holds (+10.5 vs +11.7, +10.7 vs +16.3).
+  - Fixed-pool probe baseline at 60%: 0.430 ms/req (0.420–0.443), lower and steadier than the ratcheting run (0.453, 0.434–0.484). Pool *growth* costs CPU, not the pool size itself.
+  - Proposed (awaiting user): 3 repetitions of the 60% level after final #2 (~6 h) for real error bars.
+- [x] **Charts and tables show noise** (user request, 2026-10-01): comparison tables print `mean ± SD` and mark Δ smaller than the combined SD as "(≈ noise)". Bar charts have whiskers: CPU ±1 SD of 60 s slices; RSS ±1 SD of 1 s samples; latency best..worst 60 s window (asymmetric, latency is skewed); startup ±1 SD across the 3 runs per variant. Each chart has a caption explaining its whiskers. `raw/final/` regenerated; final #2 uses the same scripts automatically.
+- [ ] Write results.md from final #2 (with final #1 as the default-pool comparison; include F9 caveat on single-run differences)

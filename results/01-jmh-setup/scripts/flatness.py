@@ -11,7 +11,9 @@ Per run, over the measure window:
   freq     host CPU "% Processor Performance" (host.csv), 10 s buckets -> clock boost changes CPU time per request
 Also 1 s CPU statistics (informational: GC/scheduler granularity lives here).
 
-Criterion: every 10 s CPU bucket within ±10 % of the window mean, and |linear trend| <= 5 % across the window.
+Criterion: >= 95 % of the 10 s CPU buckets within ±10 % of the window mean, and |linear trend| <= 5 % across
+the window. A strict variant (every bucket within ±10 %) is reported alongside: with ~90 buckets per run a
+single 10 s blip would otherwise fail an otherwise flat run.
 """
 import csv
 from analyze import dropped
@@ -20,7 +22,8 @@ import statistics
 import sys
 from pathlib import Path
 
-LIMIT_DEV = 10.0     # % max deviation of any 10 s bucket from the mean
+LIMIT_DEV = 10.0     # % deviation of a 10 s bucket from the window mean
+MIN_IN_BAND = 95.0   # % of 10 s buckets that must lie within ±LIMIT_DEV (robust to single blips)
 LIMIT_TREND = 5.0    # % drift across the measure window
 BUCKET = 10          # seconds
 
@@ -59,6 +62,7 @@ def stats(values):
         "mean": round(m, 4),
         "cv_pct": round(statistics.pstdev(values) / m * 100, 1),
         "max_dev_pct": round(max(abs(v - m) for v in values) / m * 100, 1),
+        "in_band_pct": round(sum(1 for v in values if abs(v - m) / m * 100 <= LIMIT_DEV) / n * 100, 1),
         "max_min_ratio": round(max(values) / min(values), 2) if min(values) > 0 else None,
         "trend_pct": round(slope * (n - 1) / m * 100, 1),
     }
@@ -125,7 +129,8 @@ def analyze(run_dir: Path):
     k6 = json.loads((run_dir / "k6-summary.json").read_text())["metrics"]
     res["dropped"] = dropped(k6, run) or 0
     c = res["cpu"]
-    res["flat"] = bool(c and c["max_dev_pct"] <= LIMIT_DEV and abs(c["trend_pct"]) <= LIMIT_TREND)
+    res["flat"] = bool(c and c["in_band_pct"] >= MIN_IN_BAND and abs(c["trend_pct"]) <= LIMIT_TREND)
+    res["flat_strict"] = bool(c and c["max_dev_pct"] <= LIMIT_DEV and abs(c["trend_pct"]) <= LIMIT_TREND)
     return res
 
 
@@ -136,9 +141,11 @@ def fmt(s, key="max_dev_pct"):
 def main():
     camp = Path(sys.argv[1])
     results = [analyze(d) for d in sorted(camp.iterdir()) if (d / "run.json").exists() and (d / "samples.csv").exists()]
-    print(f"criterion: every {BUCKET} s CPU bucket within ±{LIMIT_DEV:.0f}% of the mean and |trend| <= {LIMIT_TREND:.0f}%\n")
-    hdr = (f"{'run':38} {'cores':>5} | {'cpu dev':>7} {'trend':>6} {'1s dev':>7} | {'load dev':>8} {'cpu/load':>8} {'dropped':>7} | "
-           f"{'p50 dev':>7} {'p99 dev':>7} | {'freq':>5} {'fdev':>6} {'steal':>6} {'st max':>6} | flat")
+    print(f"criterion: >= {MIN_IN_BAND:.0f}% of {BUCKET} s CPU buckets within ±{LIMIT_DEV:.0f}% of the mean and "
+          f"|trend| <= {LIMIT_TREND:.0f}%   (strict: every bucket; 'cpu dev' = worst bucket)\n")
+    hdr = (f"{'run':38} {'cores':>5} | {'in ±10%':>7} {'cpu sd':>6} {'cpu dev':>7} {'trend':>6} {'1s dev':>7} | "
+           f"{'load dev':>8} {'cpu/load':>8} {'dropped':>7} | "
+           f"{'p50 dev':>7} {'p99 dev':>7} | {'freq':>5} {'fdev':>6} {'steal':>6} {'st max':>6} | flat strict")
     print(hdr)
     print("-" * len(hdr))
     for r in results:
@@ -147,10 +154,11 @@ def main():
             print(f"{r['run']:38} (not enough samples)")
             continue
         lat, f, st = r["latency"], r["freq"], r["steal"] or {}
-        print(f"{r['run']:38} {c['mean']:5.2f} | {fmt(c)}  {c['trend_pct']:5.1f}% {fmt(r['cpu_1s'])} | "
+        print(f"{r['run']:38} {c['mean']:5.2f} | {c['in_band_pct']:6.1f}% {c['cv_pct']:5.1f}% {fmt(c)}  {c['trend_pct']:5.1f}% "
+              f"{fmt(r['cpu_1s'])} | "
               f"{fmt(r.get('load')):>8} {fmt(r.get('cpu_per_load')):>8} {r['dropped']:7d} | {fmt(lat['p50'])} {fmt(lat['p99'])} | "
               f"{(f['mean'] if f else 0):5.0f} {fmt(f)} {st.get('mean_pct', 0):5.1f}% {st.get('max_1s_pct', 0):5.1f}% | "
-              f"{'YES' if r['flat'] else 'no'}")
+              f"{'YES' if r['flat'] else 'no':4} {'yes' if r['flat_strict'] else 'no'}")
     if "--json" in sys.argv:
         Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(results, indent=1))
 

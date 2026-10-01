@@ -5,6 +5,7 @@ Usage: plots.py <matrix_dir> <charts_out_dir>
 """
 import csv
 import json
+import statistics
 import sys
 from pathlib import Path
 
@@ -28,22 +29,41 @@ plt.rcParams.update({
 })
 
 
+NOISE_NOTE = ("Bars = mean over the 15-min measure window; whiskers = ±1 SD inside the run "
+              "(CPU: 60 s slices, RSS: 1 s samples, latency: 60 s k6 windows). "
+              "Bars whose whiskers overlap differ by less than the run's own noise.")
+
+
 def grouped_bars(ax, results, key, rates, fmt="{:.1f}", label_variants=("baseline", "agent")):
+    """Grouped bars per load level; whiskers from the '<key>_sd' field when the run has one."""
     width = 0.8 / len(VARIANTS)
     for i, v in enumerate(VARIANTS):
-        xs, ys = [], []
+        xs, ys, lo, hi = [], [], [], []
         for j, rate in enumerate(rates):
             r = next((r for r in results if r["target_rps"] == rate and r["variant"] == v), None)
             if r and r.get(key) is not None:
                 xs.append(j + (i - 1.5) * width)
                 ys.append(r[key])
+                if r.get(f"{key}_lo") is not None:            # asymmetric: best .. worst window
+                    lo.append(max(0.0, r[key] - r[f"{key}_lo"]))
+                    hi.append(max(0.0, r[f"{key}_hi"] - r[key]))
+                else:                                          # symmetric: ±1 SD
+                    e = r.get(f"{key}_sd") or 0
+                    lo.append(min(e, r[key]))
+                    hi.append(e)
         bars = ax.bar(xs, ys, width * 0.9, color=COLORS[v], label=v, edgecolor=SURFACE, linewidth=1)
+        if any(lo) or any(hi):
+            ax.errorbar(xs, ys, yerr=[lo, hi], fmt="none", ecolor=INK, elinewidth=1, capsize=2.5, capthick=1, zorder=3)
         if v in label_variants:
-            for b, y in zip(bars, ys):
-                ax.annotate(fmt.format(y), (b.get_x() + b.get_width() / 2, y), xytext=(0, 2),
+            for b, y, e in zip(bars, ys, hi):
+                ax.annotate(fmt.format(y), (b.get_x() + b.get_width() / 2, y + e), xytext=(0, 2),
                             textcoords="offset points", ha="center", va="bottom", fontsize=7, color=INK2)
     ax.set_xticks(range(len(rates)), [f"{r} req/s" for r in rates])
     ax.set_axisbelow(True)
+
+
+def note(fig, text=NOISE_NOTE):
+    fig.text(0.01, 0.01, text, fontsize=7.5, color=INK2, ha="left", va="bottom", wrap=True)
 
 
 def fig_latency(results, rates, out):
@@ -54,6 +74,9 @@ def fig_latency(results, rates, out):
         ax.set_title(title)
     axes[0].legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.1))
     fig.tight_layout()
+    note(fig, "Bars = latency percentile over the whole 15-min measure window; whiskers = best .. worst 60 s k6 window "
+              "(latency is skewed, so a range is shown instead of ±SD).")
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(out / "01-latency.png", dpi=130)
 
 
@@ -65,6 +88,8 @@ def fig_cpu(results, rates, out):
     axes[1].set_title("CPU time per request, ms")
     axes[0].legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.1))
     fig.tight_layout()
+    note(fig)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(out / "02-cpu.png", dpi=130)
 
 
@@ -76,6 +101,8 @@ def fig_memory(results, rates, out):
     axes[1].set_title("Metaspace used, MB")
     axes[0].legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.1))
     fig.tight_layout()
+    note(fig, "Bars = mean over the measure window; RSS whiskers = ±1 SD of 1 s samples inside the run. Metaspace is a single end-of-run reading (no whisker).")
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(out / "03-memory.png", dpi=130)
 
 
@@ -84,17 +111,21 @@ def fig_startup(results, out):
     for ax, (key, title, scale) in zip(axes, [("startup_ready_ms", "Time to first request, s", 1e-3),
                                               ("startup_cpu_s", "CPU used during startup, s", 1),
                                               ("startup_classes", "Classes loaded at ready", 1)]):
-        vals = []
+        vals, errs = [], []
         for v in VARIANTS:
             xs = [r[key] * scale for r in results if r["variant"] == v and r.get(key) is not None]
             vals.append(sum(xs) / len(xs) if xs else 0)
+            errs.append(statistics.pstdev(xs) if len(xs) >= 2 else 0)
         bars = ax.bar(VARIANTS, vals, 0.6, color=[COLORS[v] for v in VARIANTS], edgecolor=SURFACE)
-        for b, y in zip(bars, vals):
-            ax.annotate(f"{y:,.1f}" if y < 1000 else f"{y:,.0f}", (b.get_x() + b.get_width() / 2, y),
+        ax.errorbar(range(len(VARIANTS)), vals, yerr=errs, fmt="none", ecolor=INK, elinewidth=1, capsize=3, zorder=3)
+        for b, y, e in zip(bars, vals, errs):
+            ax.annotate(f"{y:,.1f}" if y < 1000 else f"{y:,.0f}", (b.get_x() + b.get_width() / 2, y + e),
                         xytext=(0, 2), textcoords="offset points", ha="center", fontsize=8, color=INK2)
         ax.set_title(title)
         ax.set_axisbelow(True)
-    fig.tight_layout()
+    n = max(sum(1 for r in results if r["variant"] == v) for v in VARIANTS)
+    note(fig, f"Bars = mean of the {n} startups per variant (one per run); whiskers = ±1 SD across those runs.")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(out / "04-startup.png", dpi=130)
 
 

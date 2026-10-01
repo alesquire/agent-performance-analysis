@@ -8,7 +8,7 @@ I have a local Windows PC with 16-core CPU and 32GB RAM., half of this capacity 
 A suggested approach is to use:
 * WSL2 to setup a test environment and to perform tests.
 * collect JFR data from the application under test.
-* produce a report similar to the one we did earlier [results.md](../jfr-analysis.md)
+* produce a report similar to the one we did earlier [results.md](../jfr-analysis-sample.md)
 
 As a result, I expect to get a report with the following metrics compared sample java application and the same application with instrumentation applied:
 - CPU usage increase

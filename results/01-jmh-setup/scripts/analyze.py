@@ -107,6 +107,33 @@ def dropped(k6, run):
     return legacy["values"]["count"] if legacy else None
 
 
+SLICE_S = 60  # noise is reported as the standard deviation over 60 s slices of the measure window
+
+
+def slice_values(rows, key, t0, t1, scale=1e-6, seconds=SLICE_S):
+    """Rate of a cumulative counter in consecutive `seconds`-long slices of [t0, t1] (raw clock for dt)."""
+    w = [r for r in rows if t0 <= r["ts_ms"] <= t1 and r.get(key) is not None]
+    out, start = [], 0
+    for i in range(1, len(w)):
+        if (w[i]["ts_ms"] - w[start]["ts_ms"]) / 1000 >= seconds:
+            tk = "raw_ms" if w[start].get("raw_ms") is not None else "ts_ms"
+            dt = (w[i][tk] - w[start][tk]) / 1000
+            if dt > 0:
+                out.append((w[i][key] - w[start][key]) * scale / dt)
+            start = i
+    return out
+
+
+def sd(values, digits=4):
+    return round(statistics.pstdev(values), digits) if len(values) >= 2 else None
+
+
+def window_latency(k6, stat):
+    """Latency statistic per k6 measure window (win=m000, m001, ...)."""
+    keys = sorted(k for k in k6 if k.startswith("http_req_duration{win:m"))
+    return [k6[k]["values"][stat] for k in keys]
+
+
 def analyze_run(d: Path):
     run = json.loads((d / "run.json").read_text())
     k6 = json.loads((d / "k6-summary.json").read_text())["metrics"]
@@ -164,6 +191,27 @@ def analyze_run(d: Path):
         "measure_window_s": round(measure_s, 1),
     }
     out.update(gc_stats(d / "gc.log", u0, u1))
+
+    # Noise inside the run: SD over 60 s slices (CPU), over samples (memory), over k6 windows (latency).
+    cores_sl = slice_values(rows, "app_cpu_usec", t0, t1)
+    rate = reqs / run["measure_s"]
+    rss = [r["app_rss_kb"] / 1024 for r in rows if t0 <= r["ts_ms"] <= t1 and r.get("app_rss_kb")]
+    out.update({
+        "slices": len(cores_sl),
+        "app_cpu_cores_sd": sd(cores_sl, 3),
+        "cpu_ms_per_req_sd": sd([c * 1000 / rate for c in cores_sl]) if rate else None,
+        "rss_avg_mb_sd": sd(rss, 1),
+        "lat_windows": len(window_latency(k6, "med")),
+        "lat_p50_ms_sd": sd(window_latency(k6, "med"), 3),
+        "lat_p90_ms_sd": sd(window_latency(k6, "p(90)"), 3),
+        "lat_p99_ms_sd": sd(window_latency(k6, "p(99)"), 3),
+        "lat_p999_ms_sd": sd(window_latency(k6, "p(99.9)"), 3),
+    })
+    # Latency is skewed (occasional bad windows): also keep the best/worst window for asymmetric whiskers.
+    for key, stat in (("lat_p50_ms", "med"), ("lat_p90_ms", "p(90)"), ("lat_p99_ms", "p(99)"), ("lat_p999_ms", "p(99.9)")):
+        vals = window_latency(k6, stat)
+        out[f"{key}_lo"] = round(min(vals), 3) if vals else None
+        out[f"{key}_hi"] = round(max(vals), 3) if vals else None
     return out
 
 
@@ -171,6 +219,25 @@ def pct(a, b):
     if a is None or b in (None, 0):
         return "n/a"
     return f"{(a - b) / b * 100:+.1f}%"
+
+
+def fmt_val(r, key):
+    """'value ± sd' when the run has a within-run SD for this metric."""
+    if r is None or r.get(key) is None:
+        return "n/a"
+    s = r.get(f"{key}_sd")
+    return f"{r[key]} ± {s}" if s is not None else str(r[key])
+
+
+def delta(r, base, key):
+    """Δ % vs baseline, marked '≈ noise' when the difference is smaller than the combined within-run SD."""
+    if r is None or base is None:
+        return "n/a"
+    d = pct(r.get(key), base.get(key))
+    sa, sb = r.get(f"{key}_sd"), base.get(f"{key}_sd")
+    if d != "n/a" and sa is not None and sb is not None and abs(r[key] - base[key]) < (sa ** 2 + sb ** 2) ** 0.5:
+        d += " (≈ noise)"
+    return d
 
 
 def comparison_md(results):
@@ -202,10 +269,10 @@ def comparison_md(results):
         lines.append("| Metric | baseline | agent | Δ agent | jfr | Δ jfr | agent+jfr | Δ agent+jfr |")
         lines.append("|---|---|---|---|---|---|---|---|")
         for key, label in metrics:
-            cells = [label, str(base[key]) if base else "n/a"]
+            cells = [label, fmt_val(base, key)]
             for name in ("agent", "jfr", "agent+jfr"):
                 r = v.get(name)
-                cells += [str(r[key]) if r else "n/a", pct(r[key] if r else None, base[key] if base else None)]
+                cells += [fmt_val(r, key), delta(r, base, key)]
             lines.append("| " + " | ".join(cells) + " |")
         checks = []
         for name, r in v.items():
@@ -214,6 +281,8 @@ def comparison_md(results):
             if r["agent"] and not r["spans_accepted"]:
                 checks.append(f"{name}: NO SPANS RECEIVED")
         lines.append("\nValidity: " + ("; ".join(checks) if checks else "no failed or dropped requests; agent runs exported spans."))
+        lines.append(f"\n± = standard deviation inside the run: CPU over {SLICE_S} s slices, RSS over 1 s samples, "
+                     "latency over k6 windows. \"≈ noise\" = difference smaller than the combined SD of the two runs.")
     return "\n".join(lines)
 
 

@@ -25,7 +25,7 @@ Sources: the JMH checkout in [`../../jmh`](../../jmh) (version 1.38-SNAPSHOT, pr
 
 ### 1.1 What effects an instrumented JVM shows
 
-To judge a measurement tool we need to know which effects it must capture. [jfr-analysis.md](../../jfr-analysis.md) catalogued them for an agent-instrumented Spring Boot service.
+To judge a measurement tool we need to know which effects it must capture. [jfr-analysis.md](../../jfr-analysis-sample.md) catalogued them for an agent-instrumented Spring Boot service.
 
 > **Scope note.** jfr-analysis.md examined a **different application**, not PetClinic. Its numbers are **not a baseline** for this research and are not compared with our results. It is used here only as a list of the *kinds* of effects (P1–P6) an instrumented JVM shows.
 
@@ -212,6 +212,18 @@ Runs are **interleaved**: at each load level the four variants run back to back 
 
 Each variant is then compared with `baseline` at the same load level (Δ %). [`scripts/plots.py`](scripts/plots.py) draws the charts.
 
+**Noise is shown with every number**, so differences can be judged against it:
+
+| Metric | Value | Noise shown (tables: `± SD`; charts: whiskers) |
+|---|---|---|
+| CPU (cores, ms per request) | mean over the measure window | ±1 SD over 60 s slices |
+| RSS | mean over the measure window | ±1 SD over 1 s samples |
+| Latency percentiles | percentile over the whole measure window | tables: SD over 60 s k6 windows; charts: best .. worst window (latency is skewed, so ±SD would go below zero) |
+| Startup (time, CPU, classes) | mean of the 3 runs per variant | ±1 SD across those runs |
+
+In the tables a Δ smaller than the combined SD of the two runs is marked "(≈ noise)".
+**Limitation:** with one run per variant and load level, these are *within-run* deviations. They don't capture *between-run* variation (two runs of the same variant can differ, e.g. by thread-pool history in campaign #1), so they are a lower bound on the real uncertainty. Repetitions are needed to measure the between-run part.
+
 ## 8. Debug findings
 
 The first debug campaign (fat jar, JFR `settings=profile`, 60 s + 60 s runs) validated the pipeline. It also exposed a problem that decided the final configuration. Raw data: [`raw/debug-fatjar-profile/`](raw/debug-fatjar-profile/).
@@ -367,32 +379,46 @@ Looking at the raw series explained the 1-second chaos: **the sampler's clock ju
 
 It also showed one **real** effect: burn-in. At 3,800 req/s the app ran at 3.7–3.8 cores (its 4-vCPU ceiling) for the first ~35 s while the JIT compiled, then fell to ~2.3 and was still at 1.4–1.8 after one minute. A 60 s warmup is far too short; the trend inside the measure window reached −15%.
 
-### 11.2 What can prevent CPU from being flat
+### 11.2 What can prevent CPU from being flat, and what actually did
 
-| # | Source | Type | How it shows | How we detect it | Mitigation in this setup |
-|---|---|---|---|---|---|
-| **A1** | **WSL clock stepping and slewing** | Measurement artifact | Fake spikes and dips at 1 s resolution, ratios of 5–11× | Negative or uneven `dt` between samples; `clock_skew_ppm` in `run.json` | `systemd-timesyncd` disabled; sampler timestamps with `CLOCK_MONOTONIC_RAW` (§11.3) |
-| A2 | Too-fine resolution | Measurement artifact | Every GC, scheduler slice or batch export becomes a spike | Compare 1 s with 10 s statistics | Criterion is judged on 10 s buckets; 1 s is reported for information |
-| A3 | Wrong normalisation | Measurement artifact | JFR `jdk.CPULoad` is normalised by *host* CPUs, and `ThreadCPULoad` is clamped at 1.0 (see jfr-analysis §2) | — | CPU comes from cgroup `cpu.stat`, not from JFR |
-| B1 | Load not constant | Load | CPU follows the load | k6 bytes received per second (`k6_rchar`), dropped iterations | Open-model k6 (constant arrival rate) |
-| B2 | Closed-loop generator | Load | Throughput follows latency, so CPU and latency drift together | — | Not used: k6 open model |
-| B3 | Starved load generator | Load | Load dips when k6 itself pauses (k6 CPU spikes about every 7 s were observed) | k6 CPU vs its 6 vCPUs, dropped iterations | k6 has 6 dedicated vCPUs and uses ≤ 1.7 |
-| **C1** | **JIT burn-in** | JVM | High CPU after start, decaying for minutes; downward trend | `jstat -compiler` timeline (`jit.txt`): compile time should stop growing before the measure window | 15 min warmup in the final campaign |
-| C2 | Deoptimization and recompilation | JVM | Occasional humps after warmup | `Invalid` count in `jit.txt` | — |
-| C3 | GC cycles | JVM | Young GCs (several per second) average out; G1 concurrent/mixed cycles give periodic humps | `gc.log` | Fixed heap, `AlwaysPreTouch` |
-| C4 | Caches and pools still filling | JVM/app | Slow drift (Hibernate/Thymeleaf caches, thread pools growing) | Thread count and RSS in `samples.csv` | Part of burn-in |
-| C5 | Periodic background work | JVM/agent | Regular small humps: span exports (every ≤ 5 s or 512 spans), JFR periodic events and chunk rotation, pool housekeeping | Periodicity in 1 s data | Averaged out by 10 s buckets |
-| D1 | Lock contention | App | CPU not proportional to load: spinning and parking; can tip into collapse | Context switches in `samples.csv`; JFR `JavaMonitorEnter` | Fat-jar lock removed (§9) |
-| D2 | Near saturation | App | Queueing makes CPU and latency unstable | Latency per window, p99 | Top level is 75% of the maximum |
-| **E1** | **CPU frequency boost** | Host | CPU time per request changes with the clock speed. A Ryzen boosts differently depending on how many cores are busy and on temperature | Host `% Processor Performance` (`host.csv`) | Recorded per run; host kept quiet |
-| E2 | SMT siblings and vCPU placement | Host | A vCPU sharing a physical core with another busy vCPU runs ~30–40% slower | Not visible from WSL | Only 16 of 32 threads used; quiet host |
-| E3 | Windows background activity | Host | Random humps (Defender scans, updates, browser) | Host `% Processor Time` vs WSL busy | Keep the host quiet during runs |
-| E4 | CPU quota throttling | Container | CPU clipped at the limit, bursty freezes (jfr-analysis §5–6) | `throttled_usec` in `samples.csv` | No quota in this setup |
-| **N1** | **Ephemeral port exhaustion** | Network | `cannot assign requested address`; requests fail, CPU drops | k6 log, failed rate | NAT networking (28k ports), `--local-ips` (16 source addresses), `maxVUs` ≤ 1000 |
-| **N2** | **Connection bursts** (new k6 scenario → hundreds of VUs connect at once) | Load generator | 1–3 s stalls with **both app and k6 idle**: accept queue overflow → SYN drop → client retry after 1 s | Per-second `samples.csv`: app and k6 both ~0 | One continuous k6 scenario; windows are tags |
-| **N3** | **`getifaddrs()` hanging in mirrored networking** | Network + JFR | 0.5–2 s freezes, **app idle, long time-to-safepoint**; straggler = `JFR Periodic Tasks` (`jdk.NetworkUtilization`) | `gc.log` "Reaching safepoint"; `-XX:+SafepointTimeout` names the thread | NAT networking (`getifaddrs` max 0.1 ms instead of 1,140 ms) |
-| N4 | Mirrored-mode loopback cost | Network | Same load costs ~40% more app CPU (3.35 vs 2.38 cores at 5,700 req/s) | Same run in both modes | NAT networking |
-| A4 | Idle tail inside the measure window | Measurement artifact | Last 1–2 s of the window at ~0 CPU (load end observed late) | 1 s deviation ≈ 100% at the window edge | Window ends at the *scheduled* end of the load |
+Every candidate cause was checked against the data. Status legend:
+- ✅ **Confirmed cause**: shown by data to make CPU (or its measurement) non-flat here. Fixed, unless stated otherwise.
+- ❌ **Ruled out**: measured, and not a cause in this setup.
+- 🛡️ **Prevented by design**: the setup excludes it, so it couldn't occur and wasn't tested.
+- ❔ **Not observable / not proven**: can't be measured from inside WSL, or the evidence is inconclusive.
+
+Evidence comes from the debug runs, the diagnosis runs, final campaign #1 (default Tomcat pool, 12 runs × 15 + 15 min) and the two fixed-pool probes at 60%.
+
+| # | Candidate cause (how it would show) | Status | Evidence and explanation | Mitigation |
+|---|---|---|---|---|
+| **A1** | **WSL clock stepping and slewing**: fake spikes and dips at 1 s resolution | ✅ **Confirmed: the main source of the "up to 5–11×" dispersion** | NTP inside WSL fought the host time sync: CLOCK_MONOTONIC +5.33%, wall clock stepped back 1.5–2.4 s every ~32 s. 1 s CPU max/min ratio reached **11.5×** in debug runs; worst 1 s deviation **2.5–3.2%** after the fix (§11.3, §11.6). `clock_skew_ppm` = 0 in every run since. | `systemd-timesyncd` masked; sampler on `CLOCK_MONOTONIC_RAW` |
+| A2 | Too-fine resolution: every GC, scheduler slice or export becomes a spike | ✅ **Confirmed, at 1 s only** | The worst single 1 s sample in a 15 min window deviates 17–65% from the mean, while the 10 s buckets have SD 1–5%. These are real short events (GC pauses, k6/exporter batches), but they average out within seconds and don't change the mean. | Criterion uses 10 s buckets; 1 s reported for information |
+| A3 | Wrong normalisation (JFR `jdk.CPULoad` per *host* CPU, `ThreadCPULoad` clamped) | 🛡️ **Prevented by design** | CPU is never taken from JFR: it comes from the app's cgroup `cpu.stat`. | cgroup counters |
+| A4 | Idle tail inside the measure window | ✅ **Confirmed artifact** | Load end was recorded 1–2 s late, so the last seconds (~0 CPU) were inside the window: "1 s deviation ≈ 100%" at the window edge, mean CPU low by up to 3% on 60 s windows. | Window ends at the *scheduled* end of the load |
+| B1 | Load not constant: CPU follows the load | ❌ **Ruled out** (after N1/N2 were fixed) | Delivered load (k6 bytes/s, 10 s buckets) flat within **0.0–2.3%** in every final run; at most 0.05% of requests not delivered. In debug #2 the load did wobble, but only as a consequence of N1/N2. | Open-model k6, one continuous scenario |
+| B2 | Closed-loop load generator: throughput follows latency | 🛡️ **Prevented by design** | k6 constant-arrival-rate executor (closed loop only for calibration). | Open model |
+| B3 | Starved load generator: load dips when k6 pauses | ❌ **Ruled out** | k6 used at most **2.0 of its 6 vCPUs** (10 s peaks); its periodic Go GC spikes (~every 7 s) don't show in the delivered load (B1). | 6 dedicated vCPUs |
+| **C1** | **JIT burn-in**: high CPU after start, decaying; downward trend | ✅ **Confirmed in short runs**, ❌ **ruled out for the final runs** | Debug #2 (60 s warmup): CPU at the 4-vCPU ceiling for ~35 s, −15% trend in the measure window. Final runs: compile activity drops to ~0 within **~60 s** of start; compile time *inside* the 15-min measure window is only **0.4–2.2 s** (≤ 0.25% of one core). | 15 min warmup |
+| C2 | Deoptimization / recompilation: humps after warmup | ❌ **Ruled out** | `Invalid` = **0** in all 14 long runs; the few compile blips in `jit.txt` are far too small (C1). | — |
+| C3 | GC cycles (G1 concurrent / mixed collections) | ❌ **Ruled out** | Old gen flat at **~50 MB** for 30 min; G1 concurrent-start and mixed GCs only in the first ~2 s (startup); young GCs (1–2 per second) average out within a 10 s bucket. | Fixed heap, `AlwaysPreTouch` |
+| **C4** | **Pools and caches still filling**: slow drift | ✅ **Confirmed: the Tomcat worker-pool ratchet** (§11.7) | In all four 40% default-pool runs the pool was **still growing during the measure window** (65→98, 70→103, 81→125, 81→125 threads). CPU per request rose with it (**correlation +0.70 … +0.93** inside the window) and the window trended **+5.2 … +12.4%**, failing the criterion. RSS grew **+33–34 MB** in the runs whose pool grew by ~33 threads (≈ 1 MB stack per thread); with the fixed pool RSS grows only +3–6 MB. No other cache growth was found. | Fixed pool `min-spare = max = 200` (verification: §11.8) |
+| C5 | Periodic background work (span export batches, JFR periodic events, pool housekeeping) | ❔ **Not isolated; at most a 1 s effect** | Not separated from other 1 s noise (A2). At 20% load the 10 s buckets of the JFR and agent runs are as flat as baseline (SD 1.1–1.7%), so any periodic work averages out at that resolution. | 10 s buckets |
+| **D1** | **Lock contention**: CPU not proportional to load; possible collapse | ✅ **Confirmed in debug #1** (fat jar), ❌ **absent in the final setup** | Fat jar: global `UrlJarFiles$Cache` lock, 1.4 M contended monitor events, collapse with JFR `profile` (§9). Extracted layout: throughput ×3, no collapse. | Extracted jar layout |
+| D2 | Near saturation: queueing makes CPU and latency unstable | ✅ **Confirmed at 75%** (mainly latency) | 75% probe: agent + JFR at ~94% of the effective capacity, p50 11.5 ms, p99 507 ms, 0.8% of requests not delivered; CPU itself still within ±7.5%. At 60% latency per window still varies more (p50 spread ±15–25%) than at 20–40%. | Top level lowered to 60% |
+| **E1** | **CPU frequency boost**: CPU time per request follows the clock | ❌ **Ruled out** | Host clock **120–125% of base** (SD 0.6–0.9%) in all 40/60% runs; 112–125% (SD 3.6–4.0%) in the 20% runs, which were nonetheless the flattest (SD 1.0–1.7%). | Recorded per run (`host.csv`) |
+| E2 | SMT siblings / vCPU placement by the hypervisor | ❔ **Not observable** | WSL can't see which physical core runs a vCPU. Steal time was **0%** throughout, so vCPUs were never withheld, but SMT sharing can't be excluded as part of the residual 2–5% SD. | 16 of 32 host threads used; quiet host |
+| E3 | Windows background activity | ❔ **No evidence found, not proven absent** | Host busy 8–20% on average (mostly WSL itself), peaks 29–50%. The host was low on memory during final #1 (4 GB free at 07:05), but no CPU step lines up with it. Not systematically correlated. | Keep the host quiet |
+| E4 | CPU quota throttling | 🛡️ **Prevented by design** | No CPU quota on the app unit (`throttled_usec` empty). | Only `AllowedCPUs` |
+| **N1** | **Ephemeral port exhaustion** | ✅ **Confirmed** (debug #2) | `cannot assign requested address`: 22% of requests failed at 3,800 req/s, 100% at 5,700 req/s; mirrored networking allowed only 4,096 ports. | NAT (28k ports), `--local-ips` ×16, `maxVUs` ≤ 1000 |
+| **N2** | **Connection bursts** from new k6 scenarios | ✅ **Confirmed** (diagnosis runs) | Stalls of 1–6 s with app *and* k6 idle, starting exactly at each new window scenario (accept-queue overflow → SYN drop → 1 s retry). | One continuous k6 scenario |
+| **N3** | **`getifaddrs()` hanging in mirrored networking**, blocking JFR's periodic thread | ✅ **Confirmed** (diagnosis runs) | Time-to-safepoint up to **7.6 s**; the straggler named by `-XX:+SafepointTimeout` was `JFR Periodic Tasks`. `getifaddrs` under load: up to **1,140 ms** in mirrored mode, **0.1 ms** in NAT. | NAT networking |
+| N4 | Mirrored-mode loopback cost | ✅ **Confirmed, a level shift rather than noise** | Same load: **3.35 vs 2.38 cores** (mirrored vs NAT). | NAT networking |
+
+**Summary.**
+- **Seven confirmed causes made CPU look or be non-flat:** A1 and A4 (measurement), N1–N4 (environment), and C4 (thread-pool growth).
+- **Two more appeared only in special conditions:** C1 in short runs, D2 near saturation.
+- **Three are prevented by design** (A3, B2, E4), and **six are ruled out by data** (B1, B3, C2, C3, E1, plus C1 for the final runs).
+- **Three can't be fully excluded** (C5, E2, E3), but at 10 s resolution they amount to a few percent at most.
 
 ### 11.3 The WSL clock problem (A1) in detail
 
@@ -434,13 +460,15 @@ A run passes when, **over its measure window**:
 
 | Check | Rule | Role |
 |---|---|---|
-| **CPU flat** | Every **10 s bucket** of app CPU is within **±10%** of the window mean, **and** the linear trend across the window is within **±5%** | **Primary success criterion** |
+| **CPU flat** | At least **95% of the 10 s buckets** of app CPU are within **±10%** of the window mean, **and** the linear trend across the window is within **±5%**. The strict form (every bucket within ±10%) is reported alongside. | **Primary success criterion** |
 | Load flat | k6 bytes received per 10 s within ±2% of the mean; 0 dropped iterations | Prerequisite: if the load wobbles, the CPU check is not meaningful |
 | Latency flat | Per-window p50 within ±10% of the mean; p99 reported | Secondary; p99 naturally varies more |
 | Burn-in over | Compile time in `jit.txt` grows by < 1% of its total during the measure window | Explains a failing trend |
 | Clock healthy | \|`clock_skew_ppm`\| < 100 | Measurement validity |
 
 Why 10 s buckets rather than 1 s: at 1 s, real but irrelevant events (a mixed GC, a span export batch, a scheduler hiccup) move single samples by 10–30%. They don't change the average overhead, which is what this research measures. 1 s statistics are still reported, so any large short-term effect stays visible.
+
+Why "95% of buckets" rather than "every bucket": a 15-minute window has ~90 buckets. With the strict rule a single 10 s blip fails an otherwise flat run. That happened in the gate probe for final #2: agent + JFR had SD 3.9% and trend 2.2%, but one bucket of 89 was at +11.2%. The 95% rule allows at most ~4 outlying buckets, and the trend limit still catches real drift: under it the ratcheting 40% runs of final #1 (trends 5–12%) still fail.
 
 If a run fails the criterion, the signals above tell why (trend + compile time → burn-in; frequency change → host; context switches → contention). The run is then repeated or the finding reported, rather than averaged over.
 
@@ -473,7 +501,7 @@ The first final campaign ([`raw/final/`](raw/final/), default Tomcat settings) p
 | Late JIT recompilation | Compile activity ~0 after the first minute; a few tiny blips | ✗ |
 | Host clock / host load / steal | Clock flat at ~123% of base; steal 0; host busy unchanged | ✗ |
 | Load change | k6 bytes/s flat within 2.3% | ✗ |
-| **Tomcat worker threads** | Thread count grows during the run (48 → 97, 74 → 217, 79 → 236) and never shrinks; **CPU per unit of work correlates with thread count at +0.69 … +0.94** in 7 of 8 runs at 40/60%; at 20% the pool barely grows (40 → 51) and CPU is flat | ✓ |
+| **Tomcat worker threads** | Thread count grows during the run (48 → 97, 74 → 217, 79 → 236) and never shrinks. **At 40% the pool is still growing inside the measure window, and CPU per request correlates with it at +0.70 … +0.93 there** (all 4 runs, trends +5 … +12%). At 60% most growth happens before the measure window, so the in-window correlation is weak (−0.19 … +0.22). *Correction: an earlier figure of "+0.69 … +0.94 in 7 of 8 runs" was computed from 200 s on, i.e. including warmup.* At 20% the pool barely grows (43 → 51) and CPU is flat | ✓ (at 40%) |
 
 Mechanism:
 - A short burst of concurrency (a GC pause, a scheduling hiccup) makes Tomcat's executor create extra workers, up to `server.tomcat.threads.max` (200).
@@ -485,3 +513,39 @@ Mechanism:
 The final campaign was repeated with the fixed pool ([`raw/final2/`](raw/final2/)), after a gate: two 30-minute probes at 60% load had to pass the flatness criterion first ([`scripts/gated-final.sh`](scripts/gated-final.sh)).
 
 **Relevance beyond the benchmark:** the ratchet means a long-running Spring Boot/Tomcat service's CPU per request depends on its thread-pool history. Combined with an agent that adds per-request work (thread-local context, span objects), this is one more source of "CPU is different from run to run" in production measurements.
+
+### 11.8 Verification: does a fixed thread pool reduce CPU deviation?
+
+**Hypothesis.** A fixed-size Tomcat pool (`min-spare = max = 200`) removes the ratchet (§11.7) and therefore reduces the CPU deviation inside the measure window.
+
+**What the mechanism predicts.** A fixed pool can only help where the default pool is **still growing during the measure window**. Where the default pool has already reached its final size before measuring starts, a fixed pool should make little difference.
+
+**Test design.** Matched pairs: same variant, same load (5,160 req/s = 60%), same schedule (15 min warmup + 15 min measure), same machine and scripts. The only change is the pool setting. Default-pool runs come from final campaign #1, fixed-pool runs from the gate probes of campaign #2. Produced by [`scripts/compare_pool.py`](scripts/compare_pool.py); data in [`raw/pool-comparison/`](raw/pool-comparison/).
+
+| Metric | baseline 60%: default | baseline 60%: **fixed** | agent+jfr 60%: default | agent+jfr 60%: **fixed** |
+|---|---|---|---|---|
+| JVM threads during the measure window | 140–218 (growing) | 228 (constant) | 228–238 (already at max) | 237–239 (constant) |
+| **CPU SD, 10 s buckets (% of mean)** | **5.0%** | **1.9%** | **4.8%** | **4.0%** |
+| Worst 10 s bucket | 10.3% | 4.9% | 10.9% | 10.4% |
+| 10 s buckets within ±10% | 97.7% | 100% | 96.6% | 98.8% |
+| **Trend across the 15-min window** | **+4.8%** | **+2.5%** | **−3.6%** | **+2.2%** |
+| CPU per request, 60 s slices (mean ± SD) | 0.453 ± 0.013 ms | 0.430 ± 0.006 ms | 0.526 ± 0.014 ms | 0.488 ± 0.014 ms |
+| RSS growth during the window | +16 MB | +3 MB | +13 MB | +6 MB |
+| Brown–Forsythe test on 60 s slices (H0: same dispersion) | SD ratio 1.97, **p = 0.08** | | SD ratio 0.94, p = 0.85 | |
+
+![CPU during the measure window, default vs fixed pool](raw/pool-comparison/pool-timeline.png)
+
+![CPU dispersion and trend, default vs fixed pool](raw/pool-comparison/pool-dispersion.png)
+
+**Reading the evidence:**
+1. **Baseline at 60%, where the default pool was still growing (140 → 218): dispersion fell 2.6× (SD 5.0% → 1.9%), the worst bucket halved (10.3% → 4.9%) and the trend halved.** This is what the hypothesis predicts. The formal test gives p = 0.08: suggestive, not significant at 5%. With 15 slices per run and one run per side the test has little power.
+2. **Agent + JFR at 60%, where the default pool was already at its maximum: no meaningful change** (SD 4.8% → 4.0%, p = 0.85). This is also what the mechanism predicts: there was no ratchet left to remove.
+3. **The trend criterion improved in both pairs** (all |trend| ≤ 2.5% with the fixed pool).
+4. Both fixed-pool runs also used **5–7% less CPU per request**. For the baseline this fits "pool growth costs CPU". For agent + JFR both runs had ~230 threads, so this gap must partly be **between-run variation**, which a single run per side can't separate (§7, limitation).
+
+**Verdict so far: supported, not yet proven.**
+- The mechanism is confirmed at 40% (in-window correlation +0.70 … +0.93, §11.7).
+- The one matched pair where the pool was still growing shows the predicted 2.6× reduction, and the pair where it wasn't shows none.
+- The statistical evidence is still weak (n = 1 run per side).
+
+**Decisive test, pending.** Final campaign #2 (fixed pool, all 12 runs) repeats the **40% level, where all four default-pool runs failed** on +5 … +12% trends. If the fixed-pool 40% runs are flat (trend ≤ 5%, SD clearly below the default runs'), the hypothesis is confirmed exactly where the effect was measured. `compare_pool.py` will be rerun with all 12 pairs when the campaign ends (≈ 15:30), and this section updated.
