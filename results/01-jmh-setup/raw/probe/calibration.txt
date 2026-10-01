@@ -1,0 +1,6 @@
+vus=4    rps=  5927.9 p50=   0.55ms p99=   1.47ms failed=0
+vus=8    rps=  7888.9 p50=   0.82ms p99=   4.46ms failed=0
+vus=16   rps=  8627.3 p50=   1.30ms p99=  10.96ms failed=0
+vus=32   rps=  8078.1 p50=   1.67ms p99=  34.95ms failed=0
+vus=64   rps=  7965.4 p50=   1.50ms p99=  86.17ms failed=0
+max_rps=8627.266666666666

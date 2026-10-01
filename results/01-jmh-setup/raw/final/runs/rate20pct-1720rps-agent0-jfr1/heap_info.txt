@@ -1,0 +1,3 @@
+10759:
+garbage-first heap   total reserved 1048576K, committed 1048576K, used 295388K [0x00000000c0000000, 0x0000000100000000)
+ region size 1024K, 241 young (246784K), 2 survivors (2048K)

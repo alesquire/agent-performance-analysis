@@ -1,0 +1,3 @@
+44723:
+garbage-first heap   total reserved 1048576K, committed 1048576K, used 525528K [0x00000000c0000000, 0x0000000100000000)
+ region size 1024K, 452 young (462848K), 6 survivors (6144K)

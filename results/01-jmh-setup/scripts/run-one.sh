@@ -52,6 +52,9 @@ for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8888/metrics && br
 
 # --- app ---------------------------------------------------------------------------------
 JVM=(-Xms$APP_HEAP -Xmx$APP_HEAP -XX:+AlwaysPreTouch "-Xlog:gc*,safepoint:file=$OUT/gc.log:uptime,level,tags")
+# JVM_EXTRA (env): additional JVM flags for diagnostic runs, e.g. "-XX:+SafepointTimeout -XX:SafepointTimeoutDelay=500"
+[[ -n ${APP_PROPS:-} ]] && read -r -a _props <<< "$APP_PROPS" && JVM+=("${_props[@]}")
+[[ -n ${JVM_EXTRA:-} ]] && read -r -a _extra <<< "$JVM_EXTRA" && JVM+=("${_extra[@]}")
 if [[ $AGENT == 1 ]]; then
   JVM+=(-javaagent:"$AGENT_JAR" -Dotel.service.name=petclinic
         -Dotel.exporter.otlp.protocol=http/protobuf -Dotel.exporter.otlp.endpoint=http://127.0.0.1:4318
@@ -109,7 +112,7 @@ cat > "$OUT/run.json" <<EOF
 {
   "agent": $AGENT, "jfr": $JFR, "rate": $RATE, "closed_vus": "${CLOSED_VUS}",
   "warmup_s": $WARMUP, "measure_s": $MEASURE, "window_s": $WINDOW,
-  "app_cpus": "$APP_CPUS", "heap": "$APP_HEAP", "jfr_settings": "$JFR_SETTINGS",
+  "app_cpus": "$APP_CPUS", "heap": "$APP_HEAP", "jfr_settings": "$JFR_SETTINGS", "app_props": "${APP_PROPS:-}",
   "start_epoch_ms": $((T0 / 1000000)), "ready_ms": $READY_MS,
   "startup_cpu_usec": $STARTUP_CPU_USEC, "startup_rss_kb": $STARTUP_RSS_KB, "startup_loaded_classes": ${CLASSES:-null},
   "load_start_ms": $LOAD_START_MS, "load_end_ms": $LOAD_END_MS,

@@ -14,6 +14,7 @@ Also 1 s CPU statistics (informational: GC/scheduler granularity lives here).
 Criterion: every 10 s CPU bucket within ±10 % of the window mean, and |linear trend| <= 5 % across the window.
 """
 import csv
+from analyze import dropped
 import json
 import statistics
 import sys
@@ -63,29 +64,43 @@ def stats(values):
     }
 
 
-def host_freq(run_dir, t0, t1):
-    """typeperf CSV: "time","% Processor Performance","% Processor Utility","% Processor Time" (host clock)."""
+def host_series(run_dir, t0, t1, col):
+    """host.csv from host-sampler.ps1: unix_ms,perf_pct,utility_pct,busy_pct,base_mhz (aligned by unix_ms)."""
     p = run_dir / "host.csv"
     if not p.exists():
-        return None
-    vals = []
-    for row in csv.reader(p.read_text(errors="replace").splitlines()[1:]):
+        return []
+    out = []
+    for row in csv.DictReader(p.read_text(errors="replace").splitlines()):
         try:
-            vals.append(float(row[1]))
-        except (ValueError, IndexError):
+            t = float(row["unix_ms"])
+            if t0 <= t <= t1:
+                out.append((t / 1000, float(row[col])))
+        except (KeyError, ValueError, TypeError):
             pass
-    # host.csv has no wall-clock alignment with WSL; the measure window is the tail of the run
-    run = json.loads((run_dir / "run.json").read_text())
-    tail = int(run["measure_s"])
-    return stats(bucket([(i, v) for i, v in enumerate(vals[-tail - 5:-5])], BUCKET)) if len(vals) > tail else None
+    return out
+
+
+def steal(rows, t0, t1):
+    """% of the app vCPUs' time stolen by the hypervisor: over the window and the worst single second."""
+    w = [r for r in rows if t0 <= float(r["ts_ms"]) <= t1 and r.get("appcpus_steal_jiffies")]
+    if len(w) < 2:
+        return None
+    per_s = []
+    for a, b in zip(w, w[1:]):
+        tot = float(b["appcpus_total_jiffies"]) - float(a["appcpus_total_jiffies"])
+        if tot > 0:
+            per_s.append((float(b["appcpus_steal_jiffies"]) - float(a["appcpus_steal_jiffies"])) / tot * 100)
+    tot = float(w[-1]["appcpus_total_jiffies"]) - float(w[0]["appcpus_total_jiffies"])
+    mean = (float(w[-1]["appcpus_steal_jiffies"]) - float(w[0]["appcpus_steal_jiffies"])) / tot * 100 if tot else 0
+    return {"mean_pct": round(mean, 2), "max_1s_pct": round(max(per_s), 1) if per_s else 0}
 
 
 def latency_windows(run_dir):
     k6 = json.loads((run_dir / "k6-summary.json").read_text())["metrics"]
-    wins = sorted(k[len("http_req_duration{scenario:"):-1] for k in k6
-                  if k.startswith("http_req_duration{scenario:m") and k[len("http_req_duration{scenario:m")].isdigit())
-    p50 = [k6[f"http_req_duration{{scenario:{w}}}"]["values"]["med"] for w in wins]
-    p99 = [k6[f"http_req_duration{{scenario:{w}}}"]["values"]["p(99)"] for w in wins]
+    wins = sorted(k[len("http_req_duration{win:"):-1] for k in k6
+                  if k.startswith("http_req_duration{win:m"))
+    p50 = [k6[f"http_req_duration{{win:{w}}}"]["values"]["med"] for w in wins]
+    p99 = [k6[f"http_req_duration{{win:{w}}}"]["values"]["p(99)"] for w in wins]
     return {"windows": len(wins), "p50": stats(p50), "p99": stats(p99),
             "p50_ms": [round(v, 3) for v in p50], "p99_ms": [round(v, 3) for v in p99]}
 
@@ -95,7 +110,7 @@ def analyze(run_dir: Path):
     with open(run_dir / "samples.csv") as f:
         rows = list(csv.DictReader(f))
     t0 = run["load_start_ms"] + run["warmup_s"] * 1000
-    t1 = run["load_end_ms"]
+    t1 = min(run["load_end_ms"], run["load_start_ms"] + (run["warmup_s"] + run["measure_s"]) * 1000)  # scheduled end
     cpu = rate_series(rows, "app_cpu_usec", t0, t1)
     load = rate_series(rows, "k6_rchar", t0, t1, scale=1 / 1048576)  # MB/s received by k6
     res = {"run": run_dir.name, "cpu_1s": stats([v for _, v in cpu]), "cpu": stats(bucket(cpu, BUCKET))}
@@ -104,7 +119,11 @@ def analyze(run_dir: Path):
         res["load"] = stats(lb)
         res["cpu_per_load"] = stats([c / l for c, l in zip(cb, lb) if l > 0])
     res["latency"] = latency_windows(run_dir)
-    res["freq"] = host_freq(run_dir, t0, t1)
+    res["freq"] = stats(bucket(host_series(run_dir, t0, t1, "perf_pct"), BUCKET))
+    res["host_busy"] = stats(bucket(host_series(run_dir, t0, t1, "busy_pct"), BUCKET))
+    res["steal"] = steal(rows, t0, t1)
+    k6 = json.loads((run_dir / "k6-summary.json").read_text())["metrics"]
+    res["dropped"] = dropped(k6, run) or 0
     c = res["cpu"]
     res["flat"] = bool(c and c["max_dev_pct"] <= LIMIT_DEV and abs(c["trend_pct"]) <= LIMIT_TREND)
     return res
@@ -118,8 +137,8 @@ def main():
     camp = Path(sys.argv[1])
     results = [analyze(d) for d in sorted(camp.iterdir()) if (d / "run.json").exists() and (d / "samples.csv").exists()]
     print(f"criterion: every {BUCKET} s CPU bucket within ±{LIMIT_DEV:.0f}% of the mean and |trend| <= {LIMIT_TREND:.0f}%\n")
-    hdr = (f"{'run':38} {'cores':>5} | {'cpu dev':>7} {'trend':>6} {'1s dev':>7} | {'load dev':>8} {'cpu/load':>8} | "
-           f"{'p50 dev':>7} {'p99 dev':>7} | {'freq':>5} {'fdev':>6} | flat")
+    hdr = (f"{'run':38} {'cores':>5} | {'cpu dev':>7} {'trend':>6} {'1s dev':>7} | {'load dev':>8} {'cpu/load':>8} {'dropped':>7} | "
+           f"{'p50 dev':>7} {'p99 dev':>7} | {'freq':>5} {'fdev':>6} {'steal':>6} {'st max':>6} | flat")
     print(hdr)
     print("-" * len(hdr))
     for r in results:
@@ -127,10 +146,11 @@ def main():
         if not c:
             print(f"{r['run']:38} (not enough samples)")
             continue
-        lat, f = r["latency"], r["freq"]
+        lat, f, st = r["latency"], r["freq"], r["steal"] or {}
         print(f"{r['run']:38} {c['mean']:5.2f} | {fmt(c)}  {c['trend_pct']:5.1f}% {fmt(r['cpu_1s'])} | "
-              f"{fmt(r.get('load')):>8} {fmt(r.get('cpu_per_load')):>8} | {fmt(lat['p50'])} {fmt(lat['p99'])} | "
-              f"{(f['mean'] if f else 0):5.0f} {fmt(f)} | {'YES' if r['flat'] else 'no'}")
+              f"{fmt(r.get('load')):>8} {fmt(r.get('cpu_per_load')):>8} {r['dropped']:7d} | {fmt(lat['p50'])} {fmt(lat['p99'])} | "
+              f"{(f['mean'] if f else 0):5.0f} {fmt(f)} {st.get('mean_pct', 0):5.1f}% {st.get('max_1s_pct', 0):5.1f}% | "
+              f"{'YES' if r['flat'] else 'no'}")
     if "--json" in sys.argv:
         Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(results, indent=1))
 

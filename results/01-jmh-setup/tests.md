@@ -167,30 +167,37 @@ Validity checks for every run: 0 failed requests, 0 dropped iterations (k6 kept 
 
 ## 5. Load levels (calibration)
 
-[`scripts/calibrate.sh`](scripts/calibrate.sh) finds the baseline's maximum throughput using a closed loop with 4 → 64 VUs, a fresh JVM for each step, 60 s warmup and 60 s measure.
+[`scripts/calibrate.sh`](scripts/calibrate.sh) finds the baseline's maximum throughput using a closed loop with 4 → 64 VUs, a fresh JVM for each step, 120 s warmup and 60 s measure.
 
-**Current configuration** (extracted jar, see [§9](#9-the-spring-boot-nested-jar-lock-explained)):
+**Final configuration** (extracted jar, NAT networking, clock fixed; raw data in [`raw/probe/calibration.txt`](raw/probe/calibration.txt)):
 
 | VUs | req/s | p50, ms | p99, ms | App CPU, cores of 4 | CPU per request, ms | k6 CPU, cores |
 |---|---|---|---|---|---|---|
-| 4 | 4,417 | 0.78 | 1.93 | 2.24 | 0.51 | 0.99 |
-| 8 | 6,107 | 1.12 | 3.50 | 2.84 | 0.46 | 1.35 |
-| 16 | 7,072 | 1.58 | 11.62 | 3.38 | 0.48 | 1.55 |
-| 32 | 7,597 | 1.97 | 32.37 | 3.39 | 0.45 | 1.63 |
-| 64 | 7,645 | 2.22 | 85.94 | 3.45 | 0.45 | 1.66 |
+| 4 | 5,928 | 0.55 | 1.47 | 2.41 | 0.41 | 1.20 |
+| 8 | 7,889 | 0.82 | 4.46 | 3.08 | 0.39 | 1.49 |
+| 16 | **8,627** | 1.30 | 10.96 | 3.38 | 0.39 | 1.58 |
+| 32 | 8,078 | 1.67 | 34.95 | 3.37 | 0.42 | 1.52 |
+| 64 | 7,965 | 1.50 | 86.17 | 3.39 | 0.43 | 1.51 |
 
-Throughput levels off at about **7,600 req/s** from 32 VUs on, while p99 keeps rising, which marks saturation. The test levels are **25 / 50 / 75 %** of it: **1,900, 3,800 and 5,700 req/s**.
-k6 needs at most 1.7 of its 6 vCPUs, so it has ample headroom.
+Throughput peaks at about **8,600 req/s** at 16 VUs. With more concurrency throughput drops slightly while p99 keeps rising, which marks saturation. The app never uses more than **~3.4 of its 4 vCPUs**: the rest is lost to contention and waiting, so ~3.4 cores is its *effective* capacity.
+k6 needs at most 1.6 of its 6 vCPUs, so it has ample headroom.
 
-For comparison, with the fat jar (debug run #1) the same calibration saturated at **~2,500 req/s** with 3.3 cores busy and **1.2–1.3 ms CPU per request**. [§9](#9-the-spring-boot-nested-jar-lock-explained) explains why.
+**Test levels: 20 / 40 / 60 % of the maximum = 1,720, 3,440 and 5,160 req/s.**
+The plan originally said 25 / 50 / 75 %. A 20-minute probe at 75% (6,450 req/s) showed that the heaviest variant (agent + JFR) is then **saturated**: 3.21 cores (≈ 94% of the effective 3.4), p50 11.5 ms, p99 507 ms, 0.8% of requests not delivered. Its latency then measures queueing rather than agent overhead. At 60% the heaviest variant needs ≈ 2.6 cores (≈ 76%). Raw probe data: [`raw/probe/`](raw/probe/).
+
+History: debug #2 (extracted jar, *mirrored* networking) calibrated at ~7,600 req/s. Mirrored-mode loopback cost extra app CPU (§11, N4). Debug #1 (fat jar) saturated at **~2,500 req/s** with **1.2–1.3 ms CPU per request**; [§9](#9-the-spring-boot-nested-jar-lock-explained) explains why.
 
 ## 6. Test campaigns
 
 | Campaign | App layout | JFR settings | Warmup | Measure | Runs | Duration | Purpose |
 |---|---|---|---|---|---|---|---|
 | Debug #1 | fat jar | `profile` | 60 s | 60 s | 12 | ~25 min | Validate the pipeline. Found the jar lock ([§8](#8-debug-findings)). |
-| Debug #2 | extracted | `default` | 60 s | 60 s | 12 | ~25 min | Validate the final configuration |
-| Final | extracted | `default` | 15 min | 15 min | 12 | ~6 h | Reported results; 15 min warmup lets JIT compilation finish |
+| Debug #2 | extracted | `default` | 60 s | 60 s | 12 | ~25 min | Validate the configuration. Exposed the load-generator and networking problems (§11). |
+| Smoke / diagnosis | extracted | `default` | 30 s | 30 s | ~10 | — | Clock, networking and safepoint diagnosis (§11) |
+| Burn-in probes | extracted | `default` | 15 min | 5 min | 2 (baseline, agent+jfr at 75%) | 40 min | How long burn-in lasts; flatness over 20 min; found saturation at 75% |
+| **Final** | extracted | `default` | 15 min (ramp ≤ 2 min) | 15 min (60 s latency windows) | 12 (4 variants × 20/40/60%) | ~6.2 h | Reported results |
+
+The final campaign runs as a systemd service (`bench-campaign`) inside WSL via [`scripts/campaign.sh`](scripts/campaign.sh), which runs the matrix and then all analysis.
 
 Runs are **interleaved**: at each load level the four variants run back to back (baseline → agent → jfr → agent+jfr) before moving to the next level. This way slow drift of the host affects all variants roughly equally.
 
@@ -381,6 +388,11 @@ It also showed one **real** effect: burn-in. At 3,800 req/s the app ran at 3.7�
 | E2 | SMT siblings and vCPU placement | Host | A vCPU sharing a physical core with another busy vCPU runs ~30–40% slower | Not visible from WSL | Only 16 of 32 threads used; quiet host |
 | E3 | Windows background activity | Host | Random humps (Defender scans, updates, browser) | Host `% Processor Time` vs WSL busy | Keep the host quiet during runs |
 | E4 | CPU quota throttling | Container | CPU clipped at the limit, bursty freezes (jfr-analysis §5–6) | `throttled_usec` in `samples.csv` | No quota in this setup |
+| **N1** | **Ephemeral port exhaustion** | Network | `cannot assign requested address`; requests fail, CPU drops | k6 log, failed rate | NAT networking (28k ports), `--local-ips` (16 source addresses), `maxVUs` ≤ 1000 |
+| **N2** | **Connection bursts** (new k6 scenario → hundreds of VUs connect at once) | Load generator | 1–3 s stalls with **both app and k6 idle**: accept queue overflow → SYN drop → client retry after 1 s | Per-second `samples.csv`: app and k6 both ~0 | One continuous k6 scenario; windows are tags |
+| **N3** | **`getifaddrs()` hanging in mirrored networking** | Network + JFR | 0.5–2 s freezes, **app idle, long time-to-safepoint**; straggler = `JFR Periodic Tasks` (`jdk.NetworkUtilization`) | `gc.log` "Reaching safepoint"; `-XX:+SafepointTimeout` names the thread | NAT networking (`getifaddrs` max 0.1 ms instead of 1,140 ms) |
+| N4 | Mirrored-mode loopback cost | Network | Same load costs ~40% more app CPU (3.35 vs 2.38 cores at 5,700 req/s) | Same run in both modes | NAT networking |
+| A4 | Idle tail inside the measure window | Measurement artifact | Last 1–2 s of the window at ~0 CPU (load end observed late) | 1 s deviation ≈ 100% at the window edge | Window ends at the *scheduled* end of the load |
 
 ### 11.3 The WSL clock problem (A1) in detail
 
@@ -431,3 +443,45 @@ A run passes when, **over its measure window**:
 Why 10 s buckets rather than 1 s: at 1 s, real but irrelevant events (a mixed GC, a span export batch, a scheduler hiccup) move single samples by 10–30%. They don't change the average overhead, which is what this research measures. 1 s statistics are still reported, so any large short-term effect stays visible.
 
 If a run fails the criterion, the signals above tell why (trend + compile time → burn-in; frequency change → host; context switches → contention). The run is then repeated or the finding reported, rather than averaged over.
+
+### 11.6 Result of the fixes: before and after
+
+The same 5,700 req/s test (30 s warmup + 30 s measure), before and after fixing A1, A4, N1–N4:
+
+| | Before (mirrored networking, NTP active, per-window scenarios) | After (NAT, NTP masked, one scenario) |
+|---|---|---|
+| Worst **1 s** CPU deviation from the mean | 96–3,105% (max/min up to **11.5×**) | **2.5–3.2%** |
+| Worst **10 s** CPU deviation | 9–54% | **0.9–1.0%** |
+| Delivered load deviation (10 s) | 11–46% | **0.0–0.1%** |
+| Requests not delivered (shortfall) | 3,000–94,000 | 0–1 |
+| Latency p50 deviation per window | 25–179% | 1.7–3.1% |
+| Time-to-safepoint stalls (JFR run) | up to 7.6 s | none |
+| App CPU for the same load (baseline) | 3.35 cores | 2.38 cores |
+
+**The "up to 5× dispersion" seen in earlier measurement attempts is reproduced and fully explained by environment and measurement artifacts, not by the JVM or the agent.** With constant load and after JIT compilation settles (under 30 s at this rate; see `jit.txt`), app CPU is flat within a few percent even at 1-second resolution.
+Long burn-in probes (15 min warmup) check whether slower effects (cache filling, G1 adaptation, late recompilation) appear over longer periods; results are in [results.md](results.md).
+
+### 11.7 A slow effect found in the 30-minute runs: the Tomcat worker-pool ratchet
+
+The first final campaign ([`raw/final/`](raw/final/), default Tomcat settings) passed the criterion at 20% load (4/4 runs, ±2.7–7.7%), but **failed it at 40% and 60% (8/8 runs, ±6–15%, trends up to +12%)**, although the delivered load was flat within 2.3%.
+
+[`timeline.py`](scripts/timeline.py) charts showed CPU stepping up during the runs, at different moments in each run. Candidate causes were checked one by one:
+
+| Candidate | Evidence | Verdict |
+|---|---|---|
+| G1 old-gen growth → concurrent/mixed cycles | Old gen flat at ~50 MB for 30 min; concurrent start and mixed GCs only during the first 2 s | ✗ |
+| Late JIT recompilation | Compile activity ~0 after the first minute; a few tiny blips | ✗ |
+| Host clock / host load / steal | Clock flat at ~123% of base; steal 0; host busy unchanged | ✗ |
+| Load change | k6 bytes/s flat within 2.3% | ✗ |
+| **Tomcat worker threads** | Thread count grows during the run (48 → 97, 74 → 217, 79 → 236) and never shrinks; **CPU per unit of work correlates with thread count at +0.69 … +0.94** in 7 of 8 runs at 40/60%; at 20% the pool barely grows (40 → 51) and CPU is flat | ✓ |
+
+Mechanism:
+- A short burst of concurrency (a GC pause, a scheduling hiccup) makes Tomcat's executor create extra workers, up to `server.tomcat.threads.max` (200).
+- The executor hands tasks to whichever worker is waiting, so the work is spread over *all* of them, and none ever idles for the 60 s it needs to be retired. The pool only grows.
+- With more threads cycling through the same 4 vCPUs, caches are colder and each request costs more CPU (+5–15% here).
+- How far the pool has grown depends on the run's random history. CPU per request therefore drifts within a run and differs between runs.
+
+**Fix for the benchmark:** a fixed-size pool, `-Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200`, for all variants (`APP_PROPS` in `bench.env`). 200 is Spring Boot's default maximum, i.e. the state a long-running server ratchets towards. With it the JVM has 228–230 threads from start to end.
+The final campaign was repeated with the fixed pool ([`raw/final2/`](raw/final2/)), after a gate: two 30-minute probes at 60% load had to pass the flatness criterion first ([`scripts/gated-final.sh`](scripts/gated-final.sh)).
+
+**Relevance beyond the benchmark:** the ratchet means a long-running Spring Boot/Tomcat service's CPU per request depends on its thread-pool history. Combined with an agent that adds per-request work (thread-local context, span objects), this is one more source of "CPU is different from run to run" in production measurements.

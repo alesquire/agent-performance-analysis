@@ -1,0 +1,9 @@
+{
+  "agent": 1, "jfr": 1, "rate": 3440, "closed_vus": "",
+  "warmup_s": 900, "measure_s": 900, "window_s": 60,
+  "app_cpus": "0-3", "heap": "1g", "jfr_settings": "default",
+  "start_epoch_ms": 1790816891266, "ready_ms": 5388,
+  "startup_cpu_usec": 15787091, "startup_rss_kb": 1371512, "startup_loaded_classes": 22344,
+  "load_start_ms": 1790816896730, "load_end_ms": 1790818701232,
+  "spans_accepted": 22348721, "clock_skew_ppm": -0
+}

@@ -8,7 +8,7 @@
 
 *Pending the final campaign.* The table will hold the agent's overhead versus the baseline at each load level:
 
-| Metric | 25% load | 50% load | 75% load |
+| Metric | 20% load (1,720 req/s) | 40% load (3,440 req/s) | 60% load (5,160 req/s) |
 |---|---|---|---|
 | CPU increase (per request) | – | – | – |
 | RAM increase (RSS) | – | – | – |
@@ -17,7 +17,7 @@
 
 ## 2. Load levels
 
-Baseline maximum with the extracted-jar layout: **~7,600 req/s** on 4 vCPUs (0.45–0.5 ms CPU per request). Test levels are **1,900 / 3,800 / 5,700 req/s** (25 / 50 / 75 %). Details are in [tests.md §5](tests.md#5-load-levels-calibration).
+Baseline maximum (extracted jar, NAT networking): **~8,600 req/s** on 4 vCPUs (0.39–0.43 ms CPU per request; effective capacity ~3.4 cores). Test levels are **1,720 / 3,440 / 5,160 req/s** (20 / 40 / 60 %). At 75% the agent + JFR variant saturates, so that level would measure queueing instead of overhead. Details are in [tests.md §5](tests.md#5-load-levels-calibration).
 
 ## 3. CPU
 

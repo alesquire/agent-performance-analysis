@@ -90,13 +90,31 @@ def m(k6, name):
     return k6.get(f"{name}{{phase:measure}}") or k6[f"{name}{{scenario:measure}}"]
 
 
+def dropped(k6, run):
+    """Requests missing from the measure phase: target rate x window length minus requests delivered, per window
+    (k6 dropped_iterations carries no phase tag). Closed-loop runs (calibration) have no target: None."""
+    if run.get("closed_vus") not in ("", None) or not run.get("rate"):
+        return None
+    win = run.get("window_s") or run["measure_s"]
+    counts = {k[len("http_reqs{win:"):-1]: v["values"]["count"] for k, v in k6.items() if k.startswith("http_reqs{win:m")}
+    if counts:
+        missing = 0
+        for i, name in enumerate(sorted(counts)):
+            length = min(win, run["measure_s"] - i * win)
+            missing += max(0, run["rate"] * length - counts[name])
+        return int(missing)
+    legacy = k6.get("dropped_iterations{scenario:measure}")
+    return legacy["values"]["count"] if legacy else None
+
+
 def analyze_run(d: Path):
     run = json.loads((d / "run.json").read_text())
     k6 = json.loads((d / "k6-summary.json").read_text())["metrics"]
     rows = load_samples(d / "samples.csv")
 
     t0 = run["load_start_ms"] + run["warmup_s"] * 1000
-    t1 = run["load_end_ms"]
+    # scheduled end of the load: load_end_ms is observed 1-2 s late (runner polls, k6 writes its summary)
+    t1 = min(run["load_end_ms"], run["load_start_ms"] + (run["warmup_s"] + run["measure_s"]) * 1000)
     measure_s = (t1 - t0) / 1000.0
     u0 = (t0 - run["start_epoch_ms"]) / 1000.0  # JVM uptime ~ seconds since launch
     u1 = (t1 - run["start_epoch_ms"]) / 1000.0
@@ -121,7 +139,7 @@ def analyze_run(d: Path):
         "target_rps": run["rate"],
         "achieved_rps": round(reqs / run["measure_s"], 1),
         "failed_rate": m(k6, "http_req_failed")["values"]["rate"],
-        "dropped": m(k6, "dropped_iterations")["values"]["count"],
+        "dropped": dropped(k6, run),
         "lat_p50_ms": round(dur["med"], 3),
         "lat_p90_ms": round(dur["p(90)"], 3),
         "lat_p99_ms": round(dur["p(99)"], 3),
@@ -191,7 +209,7 @@ def comparison_md(results):
             lines.append("| " + " | ".join(cells) + " |")
         checks = []
         for name, r in v.items():
-            if r["failed_rate"] or r["dropped"]:
+            if r["failed_rate"] or (r["dropped"] or 0) > 0.005 * r["target_rps"] * r["measure_window_s"]:
                 checks.append(f"{name}: failed_rate={r['failed_rate']} dropped={r['dropped']}")
             if r["agent"] and not r["spans_accepted"]:
                 checks.append(f"{name}: NO SPANS RECEIVED")

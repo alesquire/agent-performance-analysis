@@ -26,17 +26,24 @@ Distro: **Ubuntu 24.04.5 LTS** (`wsl --install -d Ubuntu-24.04`), systemd enable
 processors=16
 memory=16GB
 swap=0
-networkingMode=mirrored
-dnsTunneling=true
+networkingMode=nat
 ```
 
 | Setting | Why |
 |---|---|
 | `processors=16`, `memory=16GB` | Limits the VM to the agreed budget (the default was 32 vCPUs and 50% of RAM). |
 | `swap=0` | Swapping would distort both the memory and the latency numbers; a run that needs more memory should fail visibly. |
-| `networkingMode=mirrored`, `dnsTunneling=true` | In the default NAT mode WSL had no internet access, because the VPN is the host's only route out. Mirrored mode makes WSL share the Windows network stack. It is needed only for installing software; all benchmark traffic stays on `127.0.0.1`. |
+| `networkingMode=nat` (default) | **Benchmarks must run in NAT mode.** Mirrored mode (`networkingMode=mirrored`, `dnsTunneling=true`) was used only to install software: the host routes all traffic through a VPN, so NAT-mode WSL has no internet. In mirrored mode, however, (1) Linux gets only **4,096 ephemeral ports**, (2) `getifaddrs()` hangs for up to **~1.1 s** under load, which stalled JFR's periodic thread and froze the app at safepoints, and (3) loopback traffic cost the app ~40% more CPU. See [tests.md §11](tests.md#11-cpu-flatness-what-breaks-it-how-it-is-measured-success-criterion). To install something later: switch to mirrored, `wsl --shutdown`, install, switch back. |
 
-Verified after `wsl --shutdown`: `nproc` = 16, 15.6 GiB RAM visible, 0 swap.
+Verified after `wsl --shutdown`: `nproc` = 16, 15.6 GiB RAM visible, 0 swap, ephemeral ports 32768–60999.
+
+### Time synchronization
+
+Ubuntu's `systemd-timesyncd` is **masked** (`systemctl mask --now systemd-timesyncd`). Inside WSL it fought WSL's own time sync with Windows:
+- `CLOCK_MONOTONIC` ran 5.3% fast;
+- the wall clock was stepped back by 1.5–2.4 s every ~32 s.
+
+That corrupted per-second CPU rates, k6 latencies and JVM timers. With it masked, all Linux clocks agree with the Windows high-resolution counter to within 0.001%. Every run records `clock_skew_ppm` (CLOCK_MONOTONIC vs CLOCK_MONOTONIC_RAW) to catch a regression.
 
 ### What the 16 vCPUs are
 
@@ -93,6 +100,7 @@ JVM options, identical for all variants:
 | `-XX:+AlwaysPreTouch` | Heap pages are committed at start, so RSS growth reflects non-heap memory (metaspace, code cache, agent) |
 | `-Xlog:gc*,safepoint:file=gc.log` | GC pauses and safepoint time for every variant, including those without JFR |
 | G1 GC (default) | Chosen by the JVM for 4 CPUs / 1 GB heap |
+| `-Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200` | Fixed-size Tomcat worker pool (from final campaign #2). With the default pool (min-spare 10, max 200) threads ratchet up during a run and CPU per request rises with them; see [tests.md §11.7](tests.md#117-a-slow-effect-found-in-the-30-minute-runs-the-tomcat-worker-pool-ratchet) |
 
 Variant-specific options:
 
@@ -126,11 +134,16 @@ Every component runs as a separate systemd transient unit (`systemd-run`), which
 
 The app has 4 vCPUs, so G1 and the JIT size their thread pools for 4 CPUs. There is no CPU quota, so there is no CFS throttling; only the CPU set limits the app.
 
-[`scripts/sampler.sh`](scripts/sampler.sh) records once per second into `samples.csv`:
+[`scripts/sampler.py`](scripts/sampler.py) records once per second into `samples.csv`, on absolute 1 s deadlines timed with `CLOCK_MONOTONIC_RAW`:
 - app cgroup `cpu.stat` (`usage_usec`, `user_usec`, `system_usec`), which is the ground truth for CPU and works with or without JFR;
-- app cgroup `memory.current`, `memory.stat` `anon` / `file`, process `VmRSS`, thread count;
-- CPU of the collector and k6 cgroups, to check that neither is a bottleneck;
-- whole-VM busy/total jiffies from `/proc/stat`, to detect background noise.
+- app cgroup `memory.current`, `memory.stat` `anon` / `file`, process `VmRSS`, thread count, context switches summed over all threads;
+- CPU of the collector and k6 cgroups, to check that neither is a bottleneck, and **bytes received by k6**, which measures the load actually delivered;
+- whole-VM busy/total/steal jiffies, plus **busy and steal time of the app's own vCPUs**, to detect background noise and hypervisor preemption.
+
+Also per run:
+- **`host.csv`** comes from [`scripts/host-sampler.ps1`](scripts/host-sampler.ps1), which runs on the Windows side via WMI (`Win32_PerfFormattedData_Counters_ProcessorInformation`): CPU clock as % of the 4.3 GHz base (boost), utility and busy %. WMI is used because typeperf/Get-Counter counter names are localized on this Windows.
+- **`jit.txt`** is `jstat -compiler` every 5 s. It reads the JVM's shared perf-data memory without attaching, and shows when JIT compilation settles.
+- k6 is started with `--local-ips 127.0.0.2-127.0.0.17`, which spreads client connections over 16 source addresses, so ephemeral ports can't run out.
 
 ## 7. Scripts
 
@@ -143,8 +156,10 @@ The app has 4 vCPUs, so G1 and the JIT size their thread pools for 4 CPUs. There
 | [`calibrate.sh`](scripts/calibrate.sh) | Baseline maximum throughput (closed loop) |
 | [`run-matrix.sh`](scripts/run-matrix.sh) | 4 variants × 3 load levels, interleaved |
 | [`petclinic.js`](scripts/petclinic.js) | k6 workload |
-| [`sampler.sh`](scripts/sampler.sh) | 1 Hz cgroup/proc sampler |
+| [`sampler.py`](scripts/sampler.py) | 1 Hz cgroup/proc sampler (raw clock) |
+| [`host-sampler.ps1`](scripts/host-sampler.ps1) | 1 Hz Windows host sampler: CPU clock %, utility, busy |
 | [`analyze.py`](scripts/analyze.py) | Builds `summary.json/csv` and comparison tables |
+| [`flatness.py`](scripts/flatness.py) | Flatness check of every run (success criterion, tests.md §11) |
 | [`progress.sh`](scripts/progress.sh) | Live progress of a running matrix: current run, phase, ETA, app CPU/RSS/spans |
 | [`plots.py`](scripts/plots.py) | Charts for results.md |
 
