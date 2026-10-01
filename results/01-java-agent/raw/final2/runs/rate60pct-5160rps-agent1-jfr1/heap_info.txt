@@ -1,0 +1,3 @@
+216097:
+garbage-first heap   total reserved 1048576K, committed 1048576K, used 355362K [0x00000000c0000000, 0x0000000100000000)
+ region size 1024K, 259 young (265216K), 8 survivors (8192K)

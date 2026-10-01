@@ -1,0 +1,7 @@
+2026-10-01 21:23:31 matrix start: max_rps=8600 levels=40 warmup=900s measure=900s variants=0 0;1 0 reps=1 reps_by_level=none runs=2
+2026-10-01 21:23:31 run rate40pct-3440rps-agent0-jfr0
+done: /opt/perf/runs/final3-40/matrix/rate40pct-3440rps-agent0-jfr0 (ready 4985 ms, spans 0, clock skew -0 ppm)
+2026-10-01 21:53:41 run rate40pct-3440rps-agent1-jfr0
+done: /opt/perf/runs/final3-40/matrix/rate40pct-3440rps-agent1-jfr0 (ready 5148 ms, spans 36932936, clock skew -0 ppm)
+2026-10-01 22:23:52 matrix done
+2026-10-01 22:23:52 analysis

@@ -1,0 +1,21 @@
+2026-10-01 16:52:59 matrix start: max_rps=8600 levels=60 40 20 warmup=900s measure=900s variants=0 0;1 0 reps=1 reps_by_level=60=2 runs=8
+2026-10-01 16:52:59 run rate60pct-5160rps-agent0-jfr0-r1
+done: /opt/perf/runs/final3/matrix/rate60pct-5160rps-agent0-jfr0-r1 (ready 4072 ms, spans 0, clock skew -0 ppm)
+2026-10-01 17:23:11 run rate60pct-5160rps-agent1-jfr0-r1
+done: /opt/perf/runs/final3/matrix/rate60pct-5160rps-agent1-jfr0-r1 (ready 5648 ms, spans 55401127, clock skew -0 ppm)
+2026-10-01 17:53:23 run rate60pct-5160rps-agent0-jfr0-r2
+done: /opt/perf/runs/final3/matrix/rate60pct-5160rps-agent0-jfr0-r2 (ready 3134 ms, spans 0, clock skew -0 ppm)
+2026-10-01 18:23:32 run rate60pct-5160rps-agent1-jfr0-r2
+done: /opt/perf/runs/final3/matrix/rate60pct-5160rps-agent1-jfr0-r2 (ready 5663 ms, spans 55401972, clock skew -0 ppm)
+2026-10-01 18:53:44 run rate40pct-3440rps-agent0-jfr0
+done: /opt/perf/runs/final3/matrix/rate40pct-3440rps-agent0-jfr0 (ready 3387 ms, spans 0, clock skew -0 ppm)
+2026-10-01 19:23:53 run rate40pct-3440rps-agent1-jfr0
+done: /opt/perf/runs/final3/matrix/rate40pct-3440rps-agent1-jfr0 (ready 4777 ms, spans 36938577, clock skew -0 ppm)
+2026-10-01 19:54:03 run rate20pct-1720rps-agent0-jfr0
+done: /opt/perf/runs/final3/matrix/rate20pct-1720rps-agent0-jfr0 (ready 3062 ms, spans 0, clock skew -0 ppm)
+2026-10-01 20:24:11 run rate20pct-1720rps-agent1-jfr0
+done: /opt/perf/runs/final3/matrix/rate20pct-1720rps-agent1-jfr0 (ready 5007 ms, spans 18471165, clock skew -0 ppm)
+2026-10-01 20:54:21 matrix done
+2026-10-01 20:54:21 analysis
+2026-10-01 20:54:24 campaign final3 complete: /mnt/d/Puzzle/jfr/JFR/results/01-jmh-setup/raw/final3
+2026-10-01 22:25:37 40% runs replaced by the rerun (final3-40); old runs moved to /opt/perf/runs/final3-40pct-misfit

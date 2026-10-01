@@ -1,0 +1,9 @@
+{
+  "agent": 1, "jfr": 0, "rate": 1720, "closed_vus": "",
+  "warmup_s": 900, "measure_s": 900, "window_s": 60,
+  "app_cpus": "0-3", "heap": "1g", "jfr_settings": "default", "app_props": "-Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200", "agent_props": "-Dotel.bsp.max.queue.size=65536 -Dotel.bsp.max.export.batch.size=4096 -Dotel.bsp.schedule.delay=200", "nmt": 0,
+  "start_epoch_ms": 1790871851941, "ready_ms": 5007,
+  "startup_cpu_usec": 14860644, "startup_rss_kb": 1389308, "startup_loaded_classes": 22269,
+  "load_start_ms": 1790871857020, "load_end_ms": 1790873660546,
+  "spans_accepted": 18471165, "clock_skew_ppm": -0
+}

@@ -1,0 +1,121 @@
+360789:
+Metaspace        used 98893K, committed 99904K, reserved 1179648K
+ class space     used 13924K, committed 14336K, reserved 1048576K
+
+Total Usage - 407 loaders, 20781 classes (1600 shared):
+  Non-Class: 3433 chunks,     83.23 MB capacity,   83.23 MB (100%) committed,    82.98 MB (>99%) used,   263.46 KB ( <1%) free,     0 bytes (  0%) waste , deallocated: 1037 blocks with 355.43 KB
+      Class: 1135 chunks,     13.90 MB capacity,   13.84 MB (>99%) committed,    13.60 MB ( 98%) used,   244.16 KB (  2%) free,     0 bytes (  0%) waste , deallocated: 51 blocks with 11.49 KB
+       Both: 4568 chunks,     97.13 MB capacity,   97.07 MB (>99%) committed,    96.58 MB (>99%) used,   507.62 KB ( <1%) free,     0 bytes (  0%) waste , deallocated: 1088 blocks with 366.92 KB
+
+
+Virtual space:
+  Non-class space:      128.00 MB reserved,      83.56 MB ( 65%) committed,  2 nodes.
+      Class space:        1.00 GB reserved,      14.00 MB (  1%) committed,  1 nodes.
+             Both:        1.12 GB reserved,      97.56 MB (  8%) committed. 
+
+
+Chunk freelists:
+   Non-Class:
+
+ 16m: (none)
+  8m:    2, capacity=16.00 MB, committed=0 bytes (  0%)
+  4m:    2, capacity=8.00 MB, committed=0 bytes (  0%)
+  2m: (none)
+  1m: (none)
+512k: (none)
+256k:    2, capacity=512.00 KB, committed=0 bytes (  0%)
+128k:    2, capacity=256.00 KB, committed=0 bytes (  0%)
+ 64k:    2, capacity=128.00 KB, committed=0 bytes (  0%)
+ 32k:    2, capacity=64.00 KB, committed=0 bytes (  0%)
+ 16k:    2, capacity=32.00 KB, committed=0 bytes (  0%)
+  8k: (none)
+  4k:   70, capacity=280.00 KB, committed=280.00 KB (100%)
+  2k:  136, capacity=272.00 KB, committed=272.00 KB (100%)
+  1k:   24, capacity=24.00 KB, committed=24.00 KB (100%)
+Total word size: 25.53 MB, committed: 576.00 KB (  2%)
+
+       Class:
+
+ 16m: (none)
+  8m: (none)
+  4m: (none)
+  2m: (none)
+  1m:    1, capacity=1.00 MB, committed=0 bytes (  0%)
+512k:    1, capacity=512.00 KB, committed=0 bytes (  0%)
+256k:    1, capacity=256.00 KB, committed=0 bytes (  0%)
+128k:    1, capacity=128.00 KB, committed=0 bytes (  0%)
+ 64k:    1, capacity=64.00 KB, committed=0 bytes (  0%)
+ 32k: (none)
+ 16k:    1, capacity=16.00 KB, committed=0 bytes (  0%)
+  8k: (none)
+  4k:    2, capacity=8.00 KB, committed=4.00 KB ( 50%)
+  2k:   32, capacity=64.00 KB, committed=62.00 KB ( 97%)
+  1k:   79, capacity=79.00 KB, committed=78.00 KB ( 99%)
+Total word size: 2.10 MB, committed: 144.00 KB (  7%)
+
+        Both:
+
+ 16m: (none)
+  8m:    2, capacity=16.00 MB, committed=0 bytes (  0%)
+  4m:    2, capacity=8.00 MB, committed=0 bytes (  0%)
+  2m: (none)
+  1m:    1, capacity=1.00 MB, committed=0 bytes (  0%)
+512k:    1, capacity=512.00 KB, committed=0 bytes (  0%)
+256k:    3, capacity=768.00 KB, committed=0 bytes (  0%)
+128k:    3, capacity=384.00 KB, committed=0 bytes (  0%)
+ 64k:    3, capacity=192.00 KB, committed=0 bytes (  0%)
+ 32k:    2, capacity=64.00 KB, committed=0 bytes (  0%)
+ 16k:    3, capacity=48.00 KB, committed=0 bytes (  0%)
+  8k: (none)
+  4k:   72, capacity=288.00 KB, committed=284.00 KB ( 99%)
+  2k:  168, capacity=336.00 KB, committed=334.00 KB (>99%)
+  1k:  103, capacity=103.00 KB, committed=102.00 KB (>99%)
+Total word size: 27.63 MB, committed: 720.00 KB (  3%)
+
+
+
+Waste (unused committed space): (percentages refer to total committed size 97.56 MB):
+        Waste in chunks in use:      0 bytes (  0%)
+        Free in chunks in use:    507.62 KB ( <1%)
+                In free chunks:    720.00 KB ( <1%)
+Deallocated from chunks in use:    366.92 KB ( <1%) (1088 blocks)
+                       -total-:      1.56 MB (  2%)
+
+chunk header pool: 4809 items, 351.61 KB.
+
+Internal statistics:
+
+num_allocs_failed_limit: 18.
+num_arena_births: 1102.
+num_arena_deaths: 288.
+num_vsnodes_births: 3.
+num_vsnodes_deaths: 0.
+num_space_committed: 1561.
+num_space_uncommitted: 0.
+num_chunks_returned_to_freelist: 313.
+num_chunks_taken_from_freelist: 4863.
+num_chunk_merges: 87.
+num_chunk_splits: 3518.
+num_chunks_enlarged: 2850.
+num_inconsistent_stats: 0.
+
+
+Settings:
+MaxMetaspaceSize: unlimited
+CompressedClassSpaceSize: 1.00 GB
+Initial GC threshold: 21.00 MB
+Current GC threshold: 162.62 MB
+CDS: on
+ - commit_granule_bytes: 65536.
+ - commit_granule_words: 8192.
+ - virtual_space_node_default_size: 8388608.
+ - enlarge_chunks_in_place: 1.
+UseCompressedClassPointers 1, UseCompactObjectHeaders 0
+Narrow klass pointer bits 32, Max shift 3
+Narrow klass base: 0x0000000053000000, Narrow klass shift: 0
+Encoding Range: [0x0000000053000000 - 0x0000000153000000), (4294967296 bytes)
+Klass Range:    [0x0000000053001000 - 0x0000000094000000), (1090514944 bytes)
+Klass ID Range:  [4096 - 1090519033) (1090514937)
+Protection zone: [0x0000000053000000 - 0x0000000053001000), (4096 bytes)
+
+

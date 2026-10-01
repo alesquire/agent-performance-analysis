@@ -1,0 +1,3 @@
+344150:
+garbage-first heap   total reserved 1048576K, committed 1048576K, used 598406K [0x00000000c0000000, 0x0000000100000000)
+ region size 1024K, 515 young (527360K), 7 survivors (7168K)

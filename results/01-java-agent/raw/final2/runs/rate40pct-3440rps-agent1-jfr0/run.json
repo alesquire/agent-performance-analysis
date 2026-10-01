@@ -1,0 +1,9 @@
+{
+  "agent": 1, "jfr": 0, "rate": 3440, "closed_vus": "",
+  "warmup_s": 900, "measure_s": 900, "window_s": 60,
+  "app_cpus": "0-3", "heap": "1g", "jfr_settings": "default", "app_props": "-Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200",
+  "start_epoch_ms": 1790841318398, "ready_ms": 5561,
+  "startup_cpu_usec": 16492645, "startup_rss_kb": 1391160, "startup_loaded_classes": 22003,
+  "load_start_ms": 1790841324040, "load_end_ms": 1790843128019,
+  "spans_accepted": 22252454, "clock_skew_ppm": -0
+}

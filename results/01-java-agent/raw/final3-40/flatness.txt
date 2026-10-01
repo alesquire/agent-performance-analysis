@@ -1,0 +1,6 @@
+criterion: >= 95% of 10 s CPU buckets within ±10% of the mean and |trend| <= 5%   (strict: every bucket; 'cpu dev' = worst bucket)
+
+run                                    cores | in ±10% cpu sd cpu dev  trend  1s dev | load dev cpu/load dropped | p50 dev p99 dev |  freq   fdev  steal st max | flat strict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+rate40pct-3440rps-agent0-jfr0           1.44 |  100.0%   3.3%   9.1%    2.4%  29.1% |     0.2%     9.2%       1 |   0.9%   7.5% |   124   0.9%   0.0%   0.0% | YES  yes
+rate40pct-3440rps-agent1-jfr0           1.59 |  100.0%   1.6%   5.5%    2.4%  17.7% |     0.2%     5.5%       4 |   1.3%   9.1% |   124  10.5%   0.0%   0.0% | YES  yes

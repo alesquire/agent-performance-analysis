@@ -1,0 +1,96 @@
+{
+ "pairs": [
+  {
+   "label": "baseline 60%",
+   "default": {
+    "run": "rate60pct-5160rps-agent0-jfr0",
+    "rate": 5160,
+    "app_props": "",
+    "buckets": 88,
+    "cpu_cores_mean": 2.348,
+    "cpu_sd_pct": 5.01,
+    "worst_bucket_pct": 10.3,
+    "in_band_pct": 97.7,
+    "trend_pct": 4.8,
+    "req_ms_mean": 0.4528,
+    "req_ms_sd": 0.013,
+    "req_ms_min": 0.4344,
+    "req_ms_max": 0.4853,
+    "threads_min": 140,
+    "threads_max": 218,
+    "corr_threads_cpu": 0.06
+   },
+   "fixed": {
+    "run": "agent0-jfr0",
+    "rate": 5160,
+    "app_props": "-Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200",
+    "buckets": 86,
+    "cpu_cores_mean": 2.217,
+    "cpu_sd_pct": 1.85,
+    "worst_bucket_pct": 4.9,
+    "in_band_pct": 100.0,
+    "trend_pct": 2.5,
+    "req_ms_mean": 0.4296,
+    "req_ms_sd": 0.0062,
+    "req_ms_min": 0.4196,
+    "req_ms_max": 0.4447,
+    "threads_min": 228,
+    "threads_max": 228,
+    "corr_threads_cpu": 0.39
+   }
+  },
+  {
+   "label": "agent+jfr 60%",
+   "default": {
+    "run": "rate60pct-5160rps-agent1-jfr1",
+    "rate": 5160,
+    "app_props": "",
+    "buckets": 87,
+    "cpu_cores_mean": 2.711,
+    "cpu_sd_pct": 4.76,
+    "worst_bucket_pct": 10.9,
+    "in_band_pct": 96.6,
+    "trend_pct": -3.6,
+    "req_ms_mean": 0.5261,
+    "req_ms_sd": 0.014,
+    "req_ms_min": 0.5031,
+    "req_ms_max": 0.5488,
+    "threads_min": 228,
+    "threads_max": 238,
+    "corr_threads_cpu": -0.19
+   },
+   "fixed": {
+    "run": "agent1-jfr1",
+    "rate": 5160,
+    "app_props": "-Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200",
+    "buckets": 86,
+    "cpu_cores_mean": 2.519,
+    "cpu_sd_pct": 4.05,
+    "worst_bucket_pct": 10.4,
+    "in_band_pct": 98.8,
+    "trend_pct": 2.2,
+    "req_ms_mean": 0.4885,
+    "req_ms_sd": 0.0138,
+    "req_ms_min": 0.4674,
+    "req_ms_max": 0.516,
+    "threads_min": 237,
+    "threads_max": 239,
+    "corr_threads_cpu": 0.42
+   }
+  }
+ ],
+ "tests": [
+  {
+   "pair": "baseline 60%",
+   "sd_ratio": 1.97,
+   "brown_forsythe_W": 3.4,
+   "p_value": 0.0767
+  },
+  {
+   "pair": "agent+jfr 60%",
+   "sd_ratio": 0.94,
+   "brown_forsythe_W": 0.04,
+   "p_value": 0.8529
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+2026-10-01 09:24:30 matrix start: max_rps=8600 levels=20 40 60 warmup=900s measure=900s
+2026-10-01 09:24:30 run rate20pct-1720rps-agent0-jfr0
+done: /opt/perf/runs/final2/matrix/rate20pct-1720rps-agent0-jfr0 (ready 3297 ms, spans 0, clock skew -0 ppm)
+2026-10-01 09:54:38 run rate20pct-1720rps-agent1-jfr0
+done: /opt/perf/runs/final2/matrix/rate20pct-1720rps-agent1-jfr0 (ready 5012 ms, spans 18471936, clock skew -0 ppm)
+2026-10-01 10:24:49 run rate20pct-1720rps-agent0-jfr1
+done: /opt/perf/runs/final2/matrix/rate20pct-1720rps-agent0-jfr1 (ready 3306 ms, spans 0, clock skew -0 ppm)
+2026-10-01 10:54:57 run rate20pct-1720rps-agent1-jfr1
+done: /opt/perf/runs/final2/matrix/rate20pct-1720rps-agent1-jfr1 (ready 5333 ms, spans 18470255, clock skew -0 ppm)
+2026-10-01 11:25:08 run rate40pct-3440rps-agent0-jfr0
+done: /opt/perf/runs/final2/matrix/rate40pct-3440rps-agent0-jfr0 (ready 3407 ms, spans 0, clock skew -0 ppm)
+2026-10-01 11:55:18 run rate40pct-3440rps-agent1-jfr0
+done: /opt/perf/runs/final2/matrix/rate40pct-3440rps-agent1-jfr0 (ready 5561 ms, spans 22252454, clock skew -0 ppm)
+2026-10-01 12:25:29 run rate40pct-3440rps-agent0-jfr1
+done: /opt/perf/runs/final2/matrix/rate40pct-3440rps-agent0-jfr1 (ready 3397 ms, spans 0, clock skew -0 ppm)
+2026-10-01 12:55:37 run rate40pct-3440rps-agent1-jfr1
+done: /opt/perf/runs/final2/matrix/rate40pct-3440rps-agent1-jfr1 (ready 5949 ms, spans 22142158, clock skew -0 ppm)
+2026-10-01 13:25:49 run rate60pct-5160rps-agent0-jfr0
+done: /opt/perf/runs/final2/matrix/rate60pct-5160rps-agent0-jfr0 (ready 3977 ms, spans 0, clock skew -0 ppm)
+2026-10-01 13:55:59 run rate60pct-5160rps-agent1-jfr0
+done: /opt/perf/runs/final2/matrix/rate60pct-5160rps-agent1-jfr0 (ready 6507 ms, spans 21794889, clock skew -0 ppm)
+2026-10-01 14:26:12 run rate60pct-5160rps-agent0-jfr1
+done: /opt/perf/runs/final2/matrix/rate60pct-5160rps-agent0-jfr1 (ready 4279 ms, spans 0, clock skew -0 ppm)
+2026-10-01 14:56:24 run rate60pct-5160rps-agent1-jfr1
+done: /opt/perf/runs/final2/matrix/rate60pct-5160rps-agent1-jfr1 (ready 6216 ms, spans 21301520, clock skew -0 ppm)
+2026-10-01 15:26:39 matrix done
+2026-10-01 15:26:39 analysis

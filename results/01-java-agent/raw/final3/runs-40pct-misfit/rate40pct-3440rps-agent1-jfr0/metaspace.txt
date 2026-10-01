@@ -1,0 +1,121 @@
+344150:
+Metaspace        used 123596K, committed 124480K, reserved 1179648K
+ class space     used 17121K, committed 17536K, reserved 1048576K
+
+Total Usage - 642 loaders, 25830 classes (1603 shared):
+  Non-Class: 4478 chunks,    104.73 MB capacity,  104.42 MB (>99%) committed,   103.98 MB (>99%) used,   453.23 KB ( <1%) free,     0 bytes (  0%) waste , deallocated: 376 blocks with 58.02 KB
+      Class: 1509 chunks,     17.17 MB capacity,   17.11 MB (>99%) committed,    16.72 MB ( 97%) used,   398.15 KB (  2%) free,     0 bytes (  0%) waste , deallocated: 54 blocks with 7.88 KB
+       Both: 5987 chunks,    121.91 MB capacity,  121.53 MB (>99%) committed,   120.70 MB (>99%) used,   851.38 KB ( <1%) free,     0 bytes (  0%) waste , deallocated: 430 blocks with 65.89 KB
+
+
+Virtual space:
+  Non-class space:      128.00 MB reserved,     104.44 MB ( 82%) committed,  2 nodes.
+      Class space:        1.00 GB reserved,      17.12 MB (  2%) committed,  1 nodes.
+             Both:        1.12 GB reserved,     121.56 MB ( 11%) committed. 
+
+
+Chunk freelists:
+   Non-Class:
+
+ 16m: (none)
+  8m: (none)
+  4m:    2, capacity=8.00 MB, committed=0 bytes (  0%)
+  2m:    2, capacity=4.00 MB, committed=0 bytes (  0%)
+  1m:    2, capacity=2.00 MB, committed=0 bytes (  0%)
+512k: (none)
+256k:    2, capacity=512.00 KB, committed=0 bytes (  0%)
+128k: (none)
+ 64k: (none)
+ 32k: (none)
+ 16k:    2, capacity=32.00 KB, committed=0 bytes (  0%)
+  8k: (none)
+  4k: (none)
+  2k: (none)
+  1k: (none)
+Total word size: 14.53 MB, committed: 0 bytes (  0%)
+
+       Class:
+
+ 16m: (none)
+  8m:    1, capacity=8.00 MB, committed=0 bytes (  0%)
+  4m:    1, capacity=4.00 MB, committed=0 bytes (  0%)
+  2m:    1, capacity=2.00 MB, committed=0 bytes (  0%)
+  1m: (none)
+512k:    1, capacity=512.00 KB, committed=0 bytes (  0%)
+256k:    1, capacity=256.00 KB, committed=0 bytes (  0%)
+128k: (none)
+ 64k:    1, capacity=64.00 KB, committed=0 bytes (  0%)
+ 32k: (none)
+ 16k:    1, capacity=16.00 KB, committed=0 bytes (  0%)
+  8k: (none)
+  4k: (none)
+  2k: (none)
+  1k: (none)
+Total word size: 14.83 MB, committed: 0 bytes (  0%)
+
+        Both:
+
+ 16m: (none)
+  8m:    1, capacity=8.00 MB, committed=0 bytes (  0%)
+  4m:    3, capacity=12.00 MB, committed=0 bytes (  0%)
+  2m:    3, capacity=6.00 MB, committed=0 bytes (  0%)
+  1m:    2, capacity=2.00 MB, committed=0 bytes (  0%)
+512k:    1, capacity=512.00 KB, committed=0 bytes (  0%)
+256k:    3, capacity=768.00 KB, committed=0 bytes (  0%)
+128k: (none)
+ 64k:    1, capacity=64.00 KB, committed=0 bytes (  0%)
+ 32k: (none)
+ 16k:    3, capacity=48.00 KB, committed=0 bytes (  0%)
+  8k: (none)
+  4k: (none)
+  2k: (none)
+  1k: (none)
+Total word size: 29.36 MB, committed: 0 bytes (  0%)
+
+
+
+Waste (unused committed space): (percentages refer to total committed size 121.56 MB):
+        Waste in chunks in use:      0 bytes (  0%)
+        Free in chunks in use:    851.38 KB ( <1%)
+                In free chunks:      0 bytes (  0%)
+Deallocated from chunks in use:     65.89 KB ( <1%) (430 blocks)
+                       -total-:    917.27 KB ( <1%)
+
+chunk header pool: 5999 items, 423.73 KB.
+
+Internal statistics:
+
+num_allocs_failed_limit: 25.
+num_arena_births: 1284.
+num_arena_deaths: 0.
+num_vsnodes_births: 3.
+num_vsnodes_deaths: 0.
+num_space_committed: 1945.
+num_space_uncommitted: 0.
+num_chunks_returned_to_freelist: 25.
+num_chunks_taken_from_freelist: 5987.
+num_chunk_merges: 25.
+num_chunk_splits: 4268.
+num_chunks_enlarged: 3374.
+num_inconsistent_stats: 0.
+
+
+Settings:
+MaxMetaspaceSize: unlimited
+CompressedClassSpaceSize: 1.00 GB
+Initial GC threshold: 21.00 MB
+Current GC threshold: 201.69 MB
+CDS: on
+ - commit_granule_bytes: 65536.
+ - commit_granule_words: 8192.
+ - virtual_space_node_default_size: 8388608.
+ - enlarge_chunks_in_place: 1.
+UseCompressedClassPointers 1, UseCompactObjectHeaders 0
+Narrow klass pointer bits 32, Max shift 3
+Narrow klass base: 0x0000000067000000, Narrow klass shift: 0
+Encoding Range: [0x0000000067000000 - 0x0000000167000000), (4294967296 bytes)
+Klass Range:    [0x0000000067001000 - 0x00000000a8000000), (1090514944 bytes)
+Klass ID Range:  [4096 - 1090519033) (1090514937)
+Protection zone: [0x0000000067000000 - 0x0000000067001000), (4096 bytes)
+
+

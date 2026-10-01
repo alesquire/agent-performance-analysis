@@ -1,0 +1,10 @@
+415252:
+CodeHeap 'non-profiled nmethods': size=120032Kb used=17353Kb max_used=17353Kb free=102678Kb
+ bounds [0x0000785cac0c8000, 0x0000785cad1c8000, 0x0000785cb3600000]
+CodeHeap 'profiled nmethods': size=120032Kb used=32722Kb max_used=32722Kb free=87310Kb
+ bounds [0x0000785ca45ff000, 0x0000785ca65ff000, 0x0000785cabb37000]
+CodeHeap 'non-nmethods': size=5700Kb used=2118Kb max_used=2299Kb free=3581Kb
+ bounds [0x0000785cabb37000, 0x0000785cabda7000, 0x0000785cac0c8000]
+CodeCache: size=245764Kb, used=52193Kb, max_used=52374Kb, free=193569Kb
+ total_blobs=22490, nmethods=21598, adapters=795, full_count=0
+Compilation: enabled, stopped_count=0, restarted_count=0

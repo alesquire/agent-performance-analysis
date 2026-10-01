@@ -1,0 +1,3 @@
+115205:
+garbage-first heap   total reserved 1048576K, committed 1048576K, used 111412K [0x00000000c0000000, 0x0000000100000000)
+ region size 1024K, 43 young (44032K), 6 survivors (6144K)
