@@ -14,7 +14,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-VARIANTS = ["baseline", "agent", "jfr", "agent+jfr"]
+ALL_VARIANTS = ["baseline", "agent", "jfr", "agent+jfr"]
+VARIANTS = list(ALL_VARIANTS)  # narrowed in main() to the variants present
 # Reference categorical palette, slots 1-4 (validated for adjacent pairs in light mode).
 COLORS = {"baseline": "#2a78d6", "agent": "#eb6834", "jfr": "#1baf7a", "agent+jfr": "#eda100"}
 INK, INK2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
@@ -29,7 +30,8 @@ plt.rcParams.update({
 })
 
 
-NOISE_NOTE = ("Bars = mean over the 15-min measure window; whiskers = ±1 SD inside the run "
+NOISE_NOTE = ("Bars = mean over the 15-min measure window (mean over runs when repeated); whiskers = ±1 SD: "
+              "between runs when repeated, otherwise inside the run "
               "(CPU: 60 s slices, RSS: 1 s samples, latency: 60 s k6 windows). "
               "Bars whose whiskers overlap differ by less than the run's own noise.")
 
@@ -42,7 +44,7 @@ def grouped_bars(ax, results, key, rates, fmt="{:.1f}", label_variants=("baselin
         for j, rate in enumerate(rates):
             r = next((r for r in results if r["target_rps"] == rate and r["variant"] == v), None)
             if r and r.get(key) is not None:
-                xs.append(j + (i - 1.5) * width)
+                xs.append(j + (i - (len(VARIANTS) - 1) / 2) * width)
                 ys.append(r[key])
                 if r.get(f"{key}_lo") is not None:            # asymmetric: best .. worst window
                     lo.append(max(0.0, r[key] - r[f"{key}_lo"]))
@@ -162,16 +164,79 @@ def fig_timeline(matrix, results, rate, out):
     fig.savefig(out / "05-cpu-timeline.png", dpi=130)
 
 
+def fig_overhead(results, rates, out):
+    """Agent overhead vs baseline as a function of request rate: line charts, one panel per unit.
+    CPU and latency in % of baseline, memory in absolute MB. Whiskers = combined ±1 SD of the two variants
+    (between-run SD where runs were repeated, otherwise within-run SD), converted to the panel's unit."""
+    def pair(rate):
+        b = next((r for r in results if r["target_rps"] == rate and r["variant"] == "baseline"), None)
+        a = next((r for r in results if r["target_rps"] == rate and r["variant"] == "agent"), None)
+        return b, a
+
+    def series(key, pct):
+        xs, ys, es = [], [], []
+        for rate in rates:
+            b, a = pair(rate)
+            if not (b and a) or b.get(key) is None or a.get(key) is None:
+                continue
+            d = a[key] - b[key]
+            e = ((a.get(f"{key}_sd") or 0) ** 2 + (b.get(f"{key}_sd") or 0) ** 2) ** 0.5
+            xs.append(rate)
+            ys.append(d / b[key] * 100 if pct else d)
+            es.append(e / b[key] * 100 if pct else e)
+        return xs, ys, es
+
+    palette = ["#2a78d6", "#eb6834", "#1baf7a"]  # categorical slots 1-3 (validated all-pairs)
+    panels = [
+        ("CPU per request: agent vs baseline, %", True, [("cpu_ms_per_req", "CPU per request")], "{:+.1f}%"),
+        ("Latency: agent vs baseline, %", True,
+         [("lat_p50_ms", "p50"), ("lat_p90_ms", "p90"), ("lat_p99_ms", "p99")], "{:+.0f}%"),
+        ("Memory: agent minus baseline, MB", False,
+         [("rss_avg_mb", "RSS (whole process)"), ("metaspace_committed_mb", "metaspace")], "{:+.0f}"),
+    ]
+    offsets = {"p50": (8, -12), "p90": (8, -1), "p99": (8, 9)}  # separates labels where the lines meet
+    legend_loc = {1: "upper left", 2: "center right"}
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
+    for idx, (ax, (title, pct, keys, fmt)) in enumerate(zip(axes, panels)):
+        for (key, label), c in zip(keys, palette):
+            xs, ys, es = series(key, pct)
+            if not xs:
+                continue
+            ax.errorbar(xs, ys, yerr=es, color=c, linewidth=2, marker="o", markersize=7,
+                        markeredgecolor=SURFACE, markeredgewidth=1.5, capsize=3, elinewidth=1, label=label)
+            for x, y in zip(xs, ys):
+                ax.annotate(fmt.format(y), (x, y), xytext=offsets.get(label, (8, 4)), textcoords="offset points",
+                            fontsize=8, color=INK2, va="center")
+        ax.set_title(title)
+        ax.set_xticks(rates, [f"{r:,} req/s" for r in rates])
+        ax.set_xlim(min(rates) - 600, max(rates) + 900)
+        ax.axhline(0, color=GRID, linewidth=1)
+        ax.set_ylim(bottom=min(0, ax.get_ylim()[0]))
+        ax.set_xlabel("request rate")
+        ax.set_axisbelow(True)
+        if len(keys) > 1:
+            ax.legend(loc=legend_loc.get(idx, "best"))
+    note(fig, "Agent overhead at the same request rate. Whiskers = combined ±1 SD of baseline and agent "
+              "(between runs where repeated, otherwise inside the run).")
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    fig.savefig(out / "06-overhead-vs-rate.png", dpi=130)
+
+
 def main():
     matrix, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    results = json.loads((matrix / "summary.json").read_text())
+    runs = json.loads((matrix / "summary.json").read_text())                 # one record per run
+    agg_path = matrix / "summary-agg.json"                                   # one per level + variant (means, between-run SD)
+    results = json.loads(agg_path.read_text()) if agg_path.exists() else runs
+    VARIANTS[:] = [v for v in ALL_VARIANTS if any(r["variant"] == v for r in runs)]
     rates = sorted({r["target_rps"] for r in results})
     fig_latency(results, rates, out)
     fig_cpu(results, rates, out)
     fig_memory(results, rates, out)
-    fig_startup(results, out)
-    fig_timeline(matrix, results, rates[len(rates) // 2], out)
+    fig_startup(runs, out)                                                   # every startup is one sample
+    if {"baseline", "agent"} <= set(VARIANTS):
+        fig_overhead(results, rates, out)
+    fig_timeline(matrix, runs, rates[len(rates) // 2], out)
     print(f"charts written to {out}")
 
 

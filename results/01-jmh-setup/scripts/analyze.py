@@ -270,8 +270,10 @@ def fmt_val(r, key):
     return f"{r[key]} ± {s}" if s is not None else str(r[key])
 
 
-# Memory rows show the absolute increase first ("+75.0 MB (+5.4%)"), as the user asked for absolute numbers.
-ABS_UNITS = {"rss_avg_mb": "MB", "anon_avg_mb": "MB", "live_heap_mb": "MB", "metaspace_committed_mb": "MB",
+# Memory and latency rows show the absolute increase first ("+75.0 MB (+5.4%)", "+0.023 ms (+4.8%)"): relative
+# increases of different percentiles are not ordered (a small absolute increase on a small p50 can be a larger %).
+ABS_UNITS = {"lat_p50_ms": "ms", "lat_p90_ms": "ms", "lat_p99_ms": "ms", "cpu_ms_per_req": "ms",
+             "rss_avg_mb": "MB", "anon_avg_mb": "MB", "live_heap_mb": "MB", "metaspace_committed_mb": "MB",
              "metaspace_used_mb": "MB", "startup_classes": "", "threads_avg": ""}
 
 
@@ -282,14 +284,50 @@ def delta(r, base, key):
     d = pct(r.get(key), base.get(key))
     if key in ABS_UNITS and d != "n/a":
         unit = f" {ABS_UNITS[key]}" if ABS_UNITS[key] else ""
-        d = f"{r[key] - base[key]:+,.1f}{unit} ({d})"
+        digits = 3 if ABS_UNITS[key] == "ms" else 1
+        d = f"{r[key] - base[key]:+,.{digits}f}{unit} ({d})"
     sa, sb = r.get(f"{key}_sd"), base.get(f"{key}_sd")
     if d != "n/a" and sa is not None and sb is not None and abs(r[key] - base[key]) < (sa ** 2 + sb ** 2) ** 0.5:
         d += " (≈ noise)"
     return d
 
 
+def aggregate(results):
+    """One record per (load level, variant). With repetitions: numeric values are averaged over the runs and
+    '<key>_sd' becomes the BETWEEN-RUN standard deviation (the real run-to-run noise); best/worst window
+    ranges ('_lo'/'_hi') cover all runs. With a single run the record is the run itself (within-run SD)."""
+    groups = {}
+    for r in results:
+        groups.setdefault((r["target_rps"], r["variant"]), []).append(r)
+    out = []
+    for (rate, variant), rs in sorted(groups.items()):
+        if len(rs) == 1:
+            out.append(dict(rs[0], n_runs=1, runs=[rs[0]["run"]]))
+            continue
+        agg = {"target_rps": rate, "variant": variant, "agent": rs[0]["agent"], "jfr": rs[0]["jfr"],
+               "n_runs": len(rs), "runs": [r["run"] for r in rs], "run": rs[0]["run"]}
+        for k, v in rs[0].items():
+            if k in agg or k.endswith(("_sd", "_lo", "_hi")) or not isinstance(v, (int, float)) or isinstance(v, bool):
+                continue
+            vals = [r[k] for r in rs if isinstance(r.get(k), (int, float))]
+            if len(vals) == len(rs):
+                agg[k] = round(statistics.mean(vals), 4)
+                agg[f"{k}_sd"] = round(statistics.stdev(vals), 4)
+        for k in rs[0]:
+            if k.endswith("_lo"):
+                agg[k] = min(r[k] for r in rs if r.get(k) is not None)
+            elif k.endswith("_hi"):
+                agg[k] = max(r[k] for r in rs if r.get(k) is not None)
+        agg["dropped"] = sum(r["dropped"] or 0 for r in rs)
+        agg["failed_rate"] = max(r["failed_rate"] for r in rs)
+        agg["spans_accepted"] = min(r["spans_accepted"] for r in rs)
+        agg["measure_window_s"] = sum(r["measure_window_s"] for r in rs)
+        out.append(agg)
+    return out
+
+
 def comparison_md(results):
+    results = aggregate(results)
     by_rate = {}
     for r in results:
         by_rate.setdefault(r["target_rps"], {})[r["variant"]] = r
@@ -316,12 +354,15 @@ def comparison_md(results):
     for rate in sorted(by_rate):
         v = by_rate[rate]
         base = v.get("baseline")
-        lines.append(f"\n### {rate} req/s\n")
-        lines.append("| Metric | baseline | agent | Δ agent | jfr | Δ jfr | agent+jfr | Δ agent+jfr |")
-        lines.append("|---|---|---|---|---|---|---|---|")
+        others = [n for n in ("agent", "jfr", "agent+jfr") if n in v]
+        n_runs = sorted({r.get("n_runs", 1) for r in v.values()})
+        runs_note = f" ({'/'.join(map(str, n_runs))} runs per variant)" if n_runs != [1] else ""
+        lines.append(f"\n### {rate} req/s{runs_note}\n")
+        lines.append("| Metric | baseline | " + " | ".join(f"{n} | Δ {n}" for n in others) + " |")
+        lines.append("|---|---|" + "---|---|" * len(others))
         for key, label in metrics:
             cells = [label, fmt_val(base, key)]
-            for name in ("agent", "jfr", "agent+jfr"):
+            for name in others:
                 r = v.get(name)
                 cells += [fmt_val(r, key), delta(r, base, key)]
             lines.append("| " + " | ".join(cells) + " |")
@@ -330,7 +371,7 @@ def comparison_md(results):
         for c in cats:
             b = (base or {}).get("nmt_committed_mb", {}).get(c)
             cells = [f"Memory (NMT): {c}, committed MB", "n/a" if b is None else f"{b:,.1f}"]
-            for name in ("agent", "jfr", "agent+jfr"):
+            for name in others:
                 x = ((v.get(name) or {}).get("nmt_committed_mb") or {}).get(c)
                 cells += ["n/a" if x is None else f"{x:,.1f}",
                           "n/a" if x is None or b is None else f"{x - b:+,.1f} MB"]
@@ -342,8 +383,12 @@ def comparison_md(results):
             if r["agent"] and not r["spans_accepted"]:
                 checks.append(f"{name}: NO SPANS RECEIVED")
         lines.append("\nValidity: " + ("; ".join(checks) if checks else "no failed or dropped requests; agent runs exported spans."))
-        lines.append(f"\n± = standard deviation inside the run: CPU over {SLICE_S} s slices, RSS over 1 s samples, "
-                     "latency over k6 windows. \"≈ noise\" = difference smaller than the combined SD of the two runs.")
+        if n_runs == [1]:
+            lines.append(f"\n± = standard deviation inside the run: CPU over {SLICE_S} s slices, RSS over 1 s samples, "
+                         "latency over k6 windows. \"≈ noise\" = difference smaller than the combined SD of the two runs.")
+        else:
+            lines.append("\nValues are means over the repeated runs; ± = standard deviation BETWEEN the runs "
+                         "(run-to-run noise). \"≈ noise\" = difference smaller than the combined between-run SD.")
     return "\n".join(lines)
 
 
@@ -355,6 +400,7 @@ def main():
     dst.mkdir(parents=True, exist_ok=True)
     results = [analyze_run(d) for d in sorted(src.iterdir()) if (d / "run.json").exists() and (d / "k6-summary.json").exists()]
     (dst / "summary.json").write_text(json.dumps(results, indent=1))
+    (dst / "summary-agg.json").write_text(json.dumps(aggregate(results), indent=1))   # one record per level + variant
     with open(dst / "summary.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(results[0].keys()))
         w.writeheader()

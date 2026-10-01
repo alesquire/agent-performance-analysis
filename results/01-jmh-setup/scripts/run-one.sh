@@ -17,7 +17,7 @@ stop_host_sampler() { touch "$HOST_STOP" 2>/dev/null || true; }
 cleanup() {
   systemctl stop bench-k6 bench-app bench-col >/dev/null 2>&1 || true
   systemctl reset-failed bench-k6 bench-app bench-col >/dev/null 2>&1 || true
-  for p in ${SAMPLER:-} ${JSTAT:-} ${HOSTS:-}; do kill "$p" 2>/dev/null || true; done
+  for p in ${SAMPLER:-} ${JSTAT:-} ${HOSTS:-} ${DIAGS:-} ${HOSTCPUS:-}; do kill "$p" 2>/dev/null || true; done
   stop_host_sampler
 }
 trap cleanup EXIT
@@ -44,6 +44,10 @@ if [[ -x $POWERSHELL ]]; then
   taskset -c "$MISC_CPUS" "$POWERSHELL" -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPTS/host-sampler.ps1" \
     -Seconds $(( WARMUP + MEASURE + 300 )) -StopFile "$(wslpath -m "$HOST_STOP")" 2>/dev/null | tr -d '\r' > "$OUT/host.csv" &
   HOSTS=$!
+  if [[ ${DIAG:-0} == 1 ]]; then   # per-logical-CPU host data: parking, clock, utility, busy
+    taskset -c "$MISC_CPUS" "$POWERSHELL" -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPTS/host-cpus.ps1" \n      -Seconds $(( WARMUP + MEASURE + 300 )) -StopFile "$(wslpath -m "$HOST_STOP")" 2>/dev/null | tr -d '' > "$OUT/host-cpus.csv" &
+    HOSTCPUS=$!
+  fi
 fi
 
 # --- collector (always running, so every variant has the same background) ------------------
@@ -55,10 +59,13 @@ JVM=(-Xms$APP_HEAP -Xmx$APP_HEAP -XX:+AlwaysPreTouch "-Xlog:gc*,safepoint:file=$
 # JVM_EXTRA (env): additional JVM flags for diagnostic runs, e.g. "-XX:+SafepointTimeout -XX:SafepointTimeoutDelay=500"
 [[ -n ${APP_PROPS:-} ]] && read -r -a _props <<< "$APP_PROPS" && JVM+=("${_props[@]}")
 [[ -n ${JVM_EXTRA:-} ]] && read -r -a _extra <<< "$JVM_EXTRA" && JVM+=("${_extra[@]}")
+# NMT=1: Native Memory Tracking (summary) for dedicated memory runs only: it costs some CPU, so never in CPU campaigns.
+[[ ${NMT:-0} == 1 ]] && JVM+=(-XX:NativeMemoryTracking=summary)
 if [[ $AGENT == 1 ]]; then
   JVM+=(-javaagent:"$AGENT_JAR" -Dotel.service.name=petclinic
         -Dotel.exporter.otlp.protocol=http/protobuf -Dotel.exporter.otlp.endpoint=http://127.0.0.1:4318
         -Dotel.metrics.exporter=none -Dotel.logs.exporter=none)
+  [[ -n ${AGENT_PROPS:-} ]] && read -r -a _aprops <<< "$AGENT_PROPS" && JVM+=("${_aprops[@]}")
 fi
 if [[ $JFR == 1 ]]; then
   JVM+=("-XX:StartFlightRecording=filename=$OUT/app.jfr,settings=$JFR_SETTINGS,disk=true,dumponexit=true,maxsize=2g")
@@ -69,6 +76,10 @@ run_unit bench-app "$APP_CPUS" MemoryMax="$APP_MEMORY_MAX" MemorySwapMax=0 -- /u
 APP_PID=$(systemctl show -p MainPID --value bench-app)
 taskset -c "$MISC_CPUS" python3 "$SCRIPTS/sampler.py" "$OUT/samples.csv" "$APP_PID" &
 SAMPLER=$!
+if [[ ${DIAG:-0} == 1 ]]; then   # per-vCPU run-queue wait, softirqs, per-thread-group app CPU
+  taskset -c "$MISC_CPUS" python3 "$SCRIPTS/diag-sampler.py" "$OUT" "$APP_PID" &
+  DIAGS=$!
+fi
 
 # --- startup: time to first successful request -------------------------------------------
 READY_MS=
@@ -101,6 +112,9 @@ stop_host_sampler   # host.csv now ends at the end of the load, which analysis r
 SPANS=$(curl -s http://127.0.0.1:8888/metrics | awk '/^otelcol_receiver_accepted_spans/ {s+=$2} END {print s+0}')
 runuser -u "$RUN_USER" -- jcmd "$APP_PID" GC.heap_info > "$OUT/heap_info.txt" 2>&1 || true
 runuser -u "$RUN_USER" -- jcmd "$APP_PID" VM.metaspace > "$OUT/metaspace.txt" 2>&1 || true
+runuser -u "$RUN_USER" -- jcmd "$APP_PID" Compiler.codecache > "$OUT/codecache.txt" 2>&1 || true
+cat /proc/"$APP_PID"/smaps_rollup > "$OUT/smaps_rollup.txt" 2>/dev/null || true
+[[ ${NMT:-0} == 1 ]] && { runuser -u "$RUN_USER" -- jcmd "$APP_PID" VM.native_memory summary > "$OUT/nmt.txt" 2>&1 || true; }
 kill "$JSTAT" 2>/dev/null || true
 
 systemctl stop bench-app   # SIGTERM -> JFR dumponexit
@@ -112,7 +126,7 @@ cat > "$OUT/run.json" <<EOF
 {
   "agent": $AGENT, "jfr": $JFR, "rate": $RATE, "closed_vus": "${CLOSED_VUS}",
   "warmup_s": $WARMUP, "measure_s": $MEASURE, "window_s": $WINDOW,
-  "app_cpus": "$APP_CPUS", "heap": "$APP_HEAP", "jfr_settings": "$JFR_SETTINGS", "app_props": "${APP_PROPS:-}",
+  "app_cpus": "$APP_CPUS", "heap": "$APP_HEAP", "jfr_settings": "$JFR_SETTINGS", "app_props": "${APP_PROPS:-}", "agent_props": "${AGENT_PROPS:-}", "nmt": ${NMT:-0},
   "start_epoch_ms": $((T0 / 1000000)), "ready_ms": $READY_MS,
   "startup_cpu_usec": $STARTUP_CPU_USEC, "startup_rss_kb": $STARTUP_RSS_KB, "startup_loaded_classes": ${CLASSES:-null},
   "load_start_ms": $LOAD_START_MS, "load_end_ms": $LOAD_END_MS,

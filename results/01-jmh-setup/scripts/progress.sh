@@ -29,7 +29,8 @@ if [[ -f $dir/matrix.log ]]; then
   hdr=$(head -1 "$dir/matrix.log")
   warmup=${warmup:-$(grep -oP 'warmup=\K[0-9]+' <<< "$hdr")}
   measure=${measure:-$(grep -oP 'measure=\K[0-9]+' <<< "$hdr")}
-  total=$(( $(grep -oP 'levels=\K[0-9 ]+(?= warmup)' <<< "$hdr" | wc -w) * 4 ))
+  total=$(grep -oP 'runs=\K[0-9]+' <<< "$hdr" || true)
+  [[ -n $total ]] || total=$(( $(grep -oP 'levels=\K[0-9 ]+(?= warmup)' <<< "$hdr" | wc -w) * 4 ))
   started=$(grep -c ' run ' "$dir/matrix.log")
 else
   kind=calibration

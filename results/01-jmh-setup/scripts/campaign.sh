@@ -26,7 +26,7 @@ cp "$M"/summary.* "$M"/comparison.md "$M"/flatness.* "$M"/matrix.log "$R"/
 # small per-run files (JFR recordings stay in WSL: $M/<run>/app.jfr)
 for d in "$M"/*/; do
   n=$(basename "$d"); mkdir -p "$R/runs/$n"
-  cp "$d"/{run.json,k6-summary.json,samples.csv,host.csv,jit.txt,gc.log,metaspace.txt,heap_info.txt} "$R/runs/$n"/ 2>/dev/null || true
+  cp "$d"/{run.json,k6-summary.json,samples.csv,host.csv,host-cpus.csv,vcpus.csv,threads.csv,jit.txt,gc.log,metaspace.txt,heap_info.txt,codecache.txt,smaps_rollup.txt} "$R/runs/$n"/ 2>/dev/null || true
 done
 chown -R "$RUN_USER" "$M"
 echo "$(date '+%F %T') campaign $NAME complete: $R" | tee -a "$M/matrix.log"
