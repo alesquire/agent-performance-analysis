@@ -25,7 +25,6 @@
 ¹ Two runs per variant; values are means, and the between-run spread is given in the sections below.
 ² Startup happens before any load is applied, so all runs are samples of the same thing: 5 per variant (including the replaced 40% runs, §6).
 
-The 40% level was **re-run** (both variants) after the first 40% runs gave implausible figures: baseline RSS ~30 MB above the other baselines and a low baseline p99. The rerun's steady-state values sit consistently between the 20% and 60% levels. The first 40% runs are kept in [`raw/final3/runs-40pct-misfit/`](raw/final3/runs-40pct-misfit/).
 
 ![Agent overhead vs request rate: CPU per request (%), latency p50/p90/p99 (%), memory (MB)](images/06-overhead-vs-rate.png)
 
