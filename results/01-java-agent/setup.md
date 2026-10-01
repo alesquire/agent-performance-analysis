@@ -52,7 +52,7 @@ skinparam DatabaseBackgroundColor #ffffff
 node "Windows 11 host — AMD Ryzen 9 9950X (16 cores / 32 threads), 32 GB" as host #f7f6f3 {
 
   component "host-sampler.ps1\n(WMI, 1 Hz)\nCPU clock % of base,\nutility, busy" as hostsampler
-  folder "D:\\Puzzle\\jfr\\JFR\\results\\01-jmh-setup\n(= /mnt/d/... inside WSL)" as results {
+  folder "D:\\Puzzle\\jfr\\JFR\\results\\01-java-agent\n(= /mnt/d/... inside WSL)" as results {
     artifact "setup.md / tests.md /\nresults.md" as docs
     artifact "raw/<campaign>/\nsummary, flatness,\ncharts, per-run files" as raw
     artifact "scripts/" as scriptsdir

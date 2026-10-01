@@ -1,0 +1,296 @@
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Api/PetClinic.Api.csproj b/source/dotnet-petclinic-rest/PetClinic.Api/PetClinic.Api.csproj
+index e3c0ca5..8973244 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Api/PetClinic.Api.csproj
++++ b/source/dotnet-petclinic-rest/PetClinic.Api/PetClinic.Api.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk.Web">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net7.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
+     <Nullable>disable</Nullable>
+   </PropertyGroup>
+ 
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Api/Program.cs b/source/dotnet-petclinic-rest/PetClinic.Api/Program.cs
+index 4d83b72..f9080ce 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Api/Program.cs
++++ b/source/dotnet-petclinic-rest/PetClinic.Api/Program.cs
+@@ -12,7 +12,10 @@ public class Program
+     {
+         public static void Main(string[] args)
+         {
+-            CreateHostBuilder(args).Build().Run();
++            var host = CreateHostBuilder(args).Build();
++            // [benchmark port] create + seed the SQLite in-memory database before serving requests
++            PetClinic.Infrastructure.Persistence.DatabaseInitializer.Initialize(host.Services);
++            host.Run();
+         }
+ 
+         public static IHostBuilder CreateHostBuilder(string[] args) =>
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Api/Startup.cs b/source/dotnet-petclinic-rest/PetClinic.Api/Startup.cs
+index 2e3f284..498c6e6 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Api/Startup.cs
++++ b/source/dotnet-petclinic-rest/PetClinic.Api/Startup.cs
+@@ -36,10 +36,11 @@ public void ConfigureServices(IServiceCollection services)
+             services.AddControllers(
+                 opt =>
+                 {
+-                    opt.Filters.Add<FluentValidationFilter>();
++                    // [benchmark port] upstream Startup was out of sync with the generated code (did not compile)
++                    opt.Filters.Add<ExceptionFilter>();
+                 });
+-            services.ConfigureCors();
+-            services.AddApplication();
++            services.ConfigureCors(Configuration);
++            services.AddApplication(Configuration);
+             services.AddInfrastructure(Configuration);
+             services.ConfigureSwagger(Configuration);
+         }
+@@ -60,7 +61,7 @@ public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
+             {
+                 endpoints.MapControllers();
+             });
+-            app.UseSwashbuckle();
++            app.UseSwashbuckle(Configuration);
+         }
+     }
+ }
+\ No newline at end of file
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Application/Implementation/OwnerService.cs b/source/dotnet-petclinic-rest/PetClinic.Application/Implementation/OwnerService.cs
+index 1996177..f57587d 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Application/Implementation/OwnerService.cs
++++ b/source/dotnet-petclinic-rest/PetClinic.Application/Implementation/OwnerService.cs
+@@ -78,7 +78,9 @@ public async Task DeleteOwner(int ownerId, CancellationToken cancellationToken =
+         [IntentManaged(Mode.Merge, Body = Mode.Ignore, Signature = Mode.Fully)]
+         public async Task<List<OwnerDTO>> GetOwnersList(string lastName, CancellationToken cancellationToken = default)
+         {
+-            throw new NotImplementedException("Write your implementation for this service here...");
++            // [benchmark port] was NotImplemented; prefix match like Spring PetClinic's findByLastNameStartingWith
++            var elements = await _ownerRepository.FindAllAsync(x => x.LastName.StartsWith(lastName), cancellationToken);
++            return elements.MapToOwnerDTOList(_mapper);
+         }
+ 
+         public void Dispose()
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Application/PetClinic.Application.csproj b/source/dotnet-petclinic-rest/PetClinic.Application/PetClinic.Application.csproj
+index ec17d18..f629605 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Application/PetClinic.Application.csproj
++++ b/source/dotnet-petclinic-rest/PetClinic.Application/PetClinic.Application.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net7.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
+     <Nullable>disable</Nullable>
+   </PropertyGroup>
+ 
+@@ -14,9 +14,9 @@
+     <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" />
+     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="9.3.0" />
+     <PackageReference Include="Intent.RoslynWeaver.Attributes" Version="2.1.1" />
+-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="7.0.0" />
+-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="7.0.0" />
+-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="7.0.0" />
++    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.12" />
++    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.12" />
++    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+   </ItemGroup>
+ 
+   <ItemGroup>
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Domain/PetClinic.Domain.csproj b/source/dotnet-petclinic-rest/PetClinic.Domain/PetClinic.Domain.csproj
+index 6fb9d58..dd96b28 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Domain/PetClinic.Domain.csproj
++++ b/source/dotnet-petclinic-rest/PetClinic.Domain/PetClinic.Domain.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net7.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
+     <Nullable>disable</Nullable>
+   </PropertyGroup>
+ 
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Infrastructure/DependencyInjection.cs b/source/dotnet-petclinic-rest/PetClinic.Infrastructure/DependencyInjection.cs
+index acabeb6..5e81062 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Infrastructure/DependencyInjection.cs
++++ b/source/dotnet-petclinic-rest/PetClinic.Infrastructure/DependencyInjection.cs
+@@ -16,9 +16,13 @@ public static class DependencyInjection
+     {
+         public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+         {
++            // [benchmark port] SQLite in-memory (shared cache) instead of the EF Core InMemory provider: a real SQL
++            // engine in-process, like H2 in the Java PetClinic, so the agent also instruments DB access.
++            // DatabaseInitializer keeps one connection open for the process lifetime (the DB lives while it is open).
++            services.AddSingleton<DatabaseInitializer>();
+             services.AddDbContext<ApplicationDbContext>((sp, options) =>
+             {
+-                options.UseInMemoryDatabase("DefaultConnection");
++                options.UseSqlite(DatabaseInitializer.ConnectionString);
+                 options.UseLazyLoadingProxies();
+             });
+             services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<ApplicationDbContext>());
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Infrastructure/Persistence/DatabaseInitializer.cs b/source/dotnet-petclinic-rest/PetClinic.Infrastructure/Persistence/DatabaseInitializer.cs
+new file mode 100644
+index 0000000..a3315a0
+--- /dev/null
++++ b/source/dotnet-petclinic-rest/PetClinic.Infrastructure/Persistence/DatabaseInitializer.cs
+@@ -0,0 +1,124 @@
++using System;
++using System.Linq;
++using Microsoft.Data.Sqlite;
++using Microsoft.EntityFrameworkCore;
++using Microsoft.Extensions.DependencyInjection;
++using PetClinic.Domain.Entities;
++
++namespace PetClinic.Infrastructure.Persistence
++{
++    // [benchmark port] Owns the SQLite database, creates the schema and seeds the same data as the Java Spring
++    // PetClinic (src/main/resources/db/h2/data.sql). Location from PETCLINIC_SQLITE (env):
++    //   unset / "memory"  -> shared-cache in-memory DB; one connection stays open for the process lifetime (the DB
++    //                        is dropped when its last connection closes). All connections share ONE b-tree guarded
++    //                        by one mutex, so DB access is serialized.
++    //   a file path        -> private-cache file DB in WAL mode (put it on tmpfs, e.g. /dev/shm, to keep it in RAM):
++    //                        every connection has its own cache, readers run in parallel. Recreated at startup.
++    public sealed class DatabaseInitializer : IDisposable
++    {
++        private static readonly string Location = Environment.GetEnvironmentVariable("PETCLINIC_SQLITE") is { Length: > 0 } v && v != "memory" ? v : null;
++
++        public static readonly string ConnectionString = Location == null
++            ? "Data Source=petclinic;Mode=Memory;Cache=Shared"
++            : $"Data Source={Location};Cache=Private;Pooling=True";
++
++        private readonly SqliteConnection _keepAlive = new SqliteConnection(ConnectionString);
++
++        public static void Initialize(IServiceProvider services)
++        {
++            var self = services.GetRequiredService<DatabaseInitializer>();
++            if (Location != null)
++            {
++                foreach (var f in new[] { Location, Location + "-wal", Location + "-shm" })
++                {
++                    System.IO.File.Delete(f);
++                }
++            }
++            self._keepAlive.Open();
++            if (Location != null)
++            {
++                using var cmd = self._keepAlive.CreateCommand();
++                cmd.CommandText = "PRAGMA journal_mode=WAL;";
++                cmd.ExecuteNonQuery();
++            }
++            using var scope = services.CreateScope();
++            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
++            db.Database.EnsureCreated();
++            if (!db.Owners.Any())
++            {
++                Seed(db);
++            }
++        }
++
++        private static void Seed(ApplicationDbContext db)
++        {
++            var radiology = new Specialty { Id = 1, Name = "radiology" };
++            var surgery = new Specialty { Id = 2, Name = "surgery" };
++            var dentistry = new Specialty { Id = 3, Name = "dentistry" };
++            db.Specialties.AddRange(radiology, surgery, dentistry);
++            db.Vets.AddRange(
++                new Vet { Id = 1, FirstName = "James", LastName = "Carter" },
++                new Vet { Id = 2, FirstName = "Helen", LastName = "Leary", Specialties = { radiology } },
++                new Vet { Id = 3, FirstName = "Linda", LastName = "Douglas", Specialties = { surgery, dentistry } },
++                new Vet { Id = 4, FirstName = "Rafael", LastName = "Ortega", Specialties = { surgery } },
++                new Vet { Id = 5, FirstName = "Henry", LastName = "Stevens", Specialties = { radiology } },
++                new Vet { Id = 6, FirstName = "Sharon", LastName = "Jenkins" });
++
++            string[] types = { "cat", "dog", "lizard", "snake", "bird", "hamster" };
++            for (var i = 0; i < types.Length; i++)
++            {
++                db.PetTypes.Add(new PetType { Id = i + 1, Name = types[i] });
++            }
++
++            (string First, string Last, string Address, string City, string Phone)[] owners =
++            {
++                ("George", "Franklin", "110 W. Liberty St.", "Madison", "6085551023"),
++                ("Betty", "Davis", "638 Cardinal Ave.", "Sun Prairie", "6085551749"),
++                ("Eduardo", "Rodriquez", "2693 Commerce St.", "McFarland", "6085558763"),
++                ("Harold", "Davis", "563 Friendly St.", "Windsor", "6085553198"),
++                ("Peter", "McTavish", "2387 S. Fair Way", "Madison", "6085552765"),
++                ("Jean", "Coleman", "105 N. Lake St.", "Monona", "6085552654"),
++                ("Jeff", "Black", "1450 Oak Blvd.", "Monona", "6085555387"),
++                ("Maria", "Escobito", "345 Maple St.", "Madison", "6085557683"),
++                ("David", "Schroeder", "2749 Blackhawk Trail", "Madison", "6085559435"),
++                ("Carlos", "Estaban", "2335 Independence La.", "Waunakee", "6085555487"),
++            };
++            for (var i = 0; i < owners.Length; i++)
++            {
++                var o = owners[i];
++                db.Owners.Add(new Owner
++                {
++                    Id = i + 1, FirstName = o.First, LastName = o.Last, Address = o.Address, City = o.City, Telephone = o.Phone
++                });
++            }
++
++            (string Name, string Birth, int Type, int Owner)[] pets =
++            {
++                ("Leo", "2010-09-07", 1, 1), ("Basil", "2012-08-06", 6, 2), ("Rosy", "2011-04-17", 2, 3),
++                ("Jewel", "2010-03-07", 2, 3), ("Iggy", "2010-11-30", 3, 4), ("George", "2010-01-20", 4, 5),
++                ("Samantha", "2012-09-04", 1, 6), ("Max", "2012-09-04", 1, 6), ("Lucky", "2011-08-06", 5, 7),
++                ("Mulligan", "2007-02-24", 2, 8), ("Freddy", "2010-03-09", 5, 9), ("Lucky", "2010-06-24", 2, 10),
++                ("Sly", "2012-06-08", 1, 10),
++            };
++            for (var i = 0; i < pets.Length; i++)
++            {
++                var p = pets[i];
++                var pet = new Pet { Id = i + 1, Name = p.Name, BirthDate = DateTime.Parse(p.Birth), PetTypeId = p.Type, OwnerId = p.Owner };
++                if (pet.Id == 7)
++                {
++                    pet.Visits.Add(new Visit { Id = 1, VisitDate = new DateTime(2013, 1, 1), Description = "rabies shot" });
++                    pet.Visits.Add(new Visit { Id = 4, VisitDate = new DateTime(2013, 1, 4), Description = "spayed" });
++                }
++                if (pet.Id == 8)
++                {
++                    pet.Visits.Add(new Visit { Id = 2, VisitDate = new DateTime(2013, 1, 2), Description = "rabies shot" });
++                    pet.Visits.Add(new Visit { Id = 3, VisitDate = new DateTime(2013, 1, 3), Description = "neutered" });
++                }
++                db.Pets.Add(pet);
++            }
++            db.SaveChanges();
++        }
++
++        public void Dispose() => _keepAlive.Dispose();
++    }
++}
+diff --git a/source/dotnet-petclinic-rest/PetClinic.Infrastructure/PetClinic.Infrastructure.csproj b/source/dotnet-petclinic-rest/PetClinic.Infrastructure/PetClinic.Infrastructure.csproj
+index 2eb7683..33cb01f 100644
+--- a/source/dotnet-petclinic-rest/PetClinic.Infrastructure/PetClinic.Infrastructure.csproj
++++ b/source/dotnet-petclinic-rest/PetClinic.Infrastructure/PetClinic.Infrastructure.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net7.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
+     <Nullable>disable</Nullable>
+   </PropertyGroup>
+ 
+@@ -13,15 +13,12 @@
+   <ItemGroup>
+     <PackageReference Include="AutoMapper" Version="12.0.1" />
+     <PackageReference Include="Intent.RoslynWeaver.Attributes" Version="2.1.1" />
+-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="7.0.9" />
+-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="7.0.9" />
+-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="7.0.9" />
+-    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="7.0.9" />
+-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="5.0.6" />
+-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="7.0.9" />
+-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="7.0.0" />
+-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="7.0.0" />
+-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="7.0.0" />
++    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
++    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="10.0.12" />
++    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
++    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.12" />
++    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.12" />
++    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+   </ItemGroup>
+ 
+   <ItemGroup>

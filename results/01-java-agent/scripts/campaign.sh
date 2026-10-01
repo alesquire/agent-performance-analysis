@@ -3,7 +3,7 @@
 #   campaign.sh <name> <max_rps> <warmup_s> <measure_s> [level percents, default "25 50 75"]
 # Example (final): campaign.sh final 7600 900 900
 # Raw runs:   /opt/perf/runs/<name>/matrix/<run>/
-# Results:    results/01-jmh-setup/raw/<name>/ (summary, comparison, flatness, charts, per-run small files)
+# Results:    results/01-java-agent/raw/<name>/ (summary, comparison, flatness, charts, per-run small files)
 set -euo pipefail
 source "$(dirname "$0")/bench.env"
 NAME=$1 MAX=$2 WARMUP=$3 MEASURE=$4 LEVELS=${5:-"25 50 75"}

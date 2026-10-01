@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Clones, builds and extracts Spring PetClinic. Run as the benchmark user (al) inside WSL:
-#   wsl -d Ubuntu-24.04 -- bash /mnt/d/Puzzle/jfr/JFR/results/01-jmh-setup/scripts/01-build-app.sh
+#   wsl -d Ubuntu-24.04 -- bash /mnt/d/Puzzle/jfr/JFR/results/01-java-agent/scripts/01-build-app.sh
 #
 # The app is run from the *extracted* layout (plain jar + lib/), not the executable fat jar:
 # in the fat jar every classpath resource lookup goes through Spring Boot's nested-jar handler,

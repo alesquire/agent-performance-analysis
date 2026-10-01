@@ -2,7 +2,7 @@
 # Shows the progress of the running calibration or matrix: current run, phase, ETA, live app metrics.
 # Usage (inside WSL):   bash progress.sh [campaign_dir]
 # Live view:            watch -n 5 bash progress.sh
-# From Windows:         wsl -d Ubuntu-24.04 -- watch -n 5 bash /mnt/d/Puzzle/jfr/JFR/results/01-jmh-setup/scripts/progress.sh
+# From Windows:         wsl -d Ubuntu-24.04 -- watch -n 5 bash /mnt/d/Puzzle/jfr/JFR/results/01-java-agent/scripts/progress.sh
 source "$(dirname "$0")/bench.env"
 now=$(date +%s)
 

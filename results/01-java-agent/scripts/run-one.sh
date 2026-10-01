@@ -45,7 +45,8 @@ if [[ -x $POWERSHELL ]]; then
     -Seconds $(( WARMUP + MEASURE + 300 )) -StopFile "$(wslpath -m "$HOST_STOP")" 2>/dev/null | tr -d '\r' > "$OUT/host.csv" &
   HOSTS=$!
   if [[ ${DIAG:-0} == 1 ]]; then   # per-logical-CPU host data: parking, clock, utility, busy
-    taskset -c "$MISC_CPUS" "$POWERSHELL" -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPTS/host-cpus.ps1" \n      -Seconds $(( WARMUP + MEASURE + 300 )) -StopFile "$(wslpath -m "$HOST_STOP")" 2>/dev/null | tr -d '' > "$OUT/host-cpus.csv" &
+    taskset -c "$MISC_CPUS" "$POWERSHELL" -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPTS/host-cpus.ps1" \
+      -Seconds $(( WARMUP + MEASURE + 300 )) -StopFile "$(wslpath -m "$HOST_STOP")" 2>/dev/null | tr -d '' > "$OUT/host-cpus.csv" &
     HOSTCPUS=$!
   fi
 fi

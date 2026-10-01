@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the benchmark toolchain inside WSL2 Ubuntu 24.04. Idempotent; run as root:
-#   wsl -d Ubuntu-24.04 -u root -- bash /mnt/d/Puzzle/jfr/JFR/results/01-jmh-setup/scripts/00-install-toolchain.sh
+#   wsl -d Ubuntu-24.04 -u root -- bash /mnt/d/Puzzle/jfr/JFR/results/01-java-agent/scripts/00-install-toolchain.sh
 set -euo pipefail
 
 OTEL_AGENT_VERSION="${OTEL_AGENT_VERSION:-2.31.1}"
