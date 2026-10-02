@@ -3,9 +3,16 @@
 * Every folder contains files:
   * task.md. Task definition. Human manageable. You cannot edit it.Task could be updated even if already started to include new inputs
   * status.md. You should track the status of the task here. detailed plan items and status
-* Tasks are enlisted in this file in the [tasks](#tasks) section. Only I can decide that task is completed. 
-* Every task should be performed in a dedicated folder under [results](../results)
+* Tasks are enlisted in this file in the [tasks](#tasks) section.
+  * Task is stored as [status][link to folder]. Status can be `Done`, `Not Started`, `Suspended`,  or `In Progress`.
+  * `Done`, `Suspended` and `Not Started` are my statuses - only I set them 
+  * You set `In Progress` when you start working on the task.
+* Every task should be performed in a dedicated folder under [results](../results). This folder contains at least three important documents? you can refer to them in every task to make a comparison and to perform similar researches:
+  * setup.md. Describes environment preparation and architecture
+  * tests.md describes tests that are performed
+  * results.md. Measurements analysis
 
 ### Tasks
 * [Done] [01-java-agent](01-java-agent)
-* [Not Started] [02-dontet](02-dontet)
+* [Done] [02-dontet](02-dontet)
+* [Not Started][03-java-native](03-java-native)
