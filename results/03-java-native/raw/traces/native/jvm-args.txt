@@ -1,0 +1,1 @@
+-Xms1g -Xmx1g -Dserver.tomcat.threads.min-spare=200 -Dserver.tomcat.threads.max=200 -Dotel.service.name=petclinic -Dotel.exporter.otlp.protocol=http/protobuf -Dotel.exporter.otlp.endpoint=http://127.0.0.1:4318 -Dotel.metrics.exporter=none -Dotel.logs.exporter=none -Dotel.bsp.max.queue.size=65536 -Dotel.bsp.max.export.batch.size=4096 -Dotel.bsp.schedule.delay=200

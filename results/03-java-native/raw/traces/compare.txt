@@ -1,0 +1,47 @@
+PASS  keys 100.0%  values  96.3%  spans  1  /
+        SERVER GET /: keys 100% values 96%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+PASS  keys  98.7%  values  94.7%  spans 11  /owners/1
+        SERVER GET /owners/{ownerId}: keys 100% values 96%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+          INTERNAL OwnerRepository.findById: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.visits: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Transaction.commit: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+          INTERNAL OwnerRepository.findById: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.visits: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Transaction.commit: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+PASS  keys  98.7%  values  94.7%  spans 11  /owners/7
+        SERVER GET /owners/{ownerId}: keys 100% values 96%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+          INTERNAL OwnerRepository.findById: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.visits: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Transaction.commit: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+          INTERNAL OwnerRepository.findById: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.visits: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL Transaction.commit: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+PASS  keys 100.0%  values  96.3%  spans  1  /owners/find
+        SERVER GET /owners/find: keys 100% values 96%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+PASS  keys  98.2%  values  95.0%  spans  8  /owners?lastName=
+        SERVER GET /owners: keys 100% values 96%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+          INTERNAL OwnerRepository.findByLastNameStartingWith: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL SELECT org.springframework.samples.petclinic.owner.Owner: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.owners: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.visits: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL SELECT org.springframework.samples.petclinic.owner.Owner: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.owners: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+PASS  keys  98.2%  values  95.1%  spans  6  /owners?lastName=Davis
+        SERVER GET /owners: keys 100% values 96%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+          INTERNAL OwnerRepository.findByLastNameStartingWith: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+            INTERNAL SELECT org.springframework.samples.petclinic.owner.Owner: keys 100% values 94%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.owners: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+              CLIENT SELECT <uuid>.visits: keys 96% values 95%  only-agent ['span.db.user']  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+PASS  keys 100.0%  values  96.3%  spans  1  /vets.html
+        SERVER GET /vets.html: keys 100% values 96%  only-agent []  only-native []  diff [('resource.telemetry.distro.name', 'opentelemetry-java-instrumentation', 'opentelemetry-spring-boot-starter')]
+ALL PASS
