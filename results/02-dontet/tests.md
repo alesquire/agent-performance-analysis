@@ -5,10 +5,10 @@
 - Results: [results.md](results.md).
 - Running log of decisions and findings: [`plan/02-dontet/status.md`](../../plan/02-dontet/status.md).
 
-**Status (2026-10-01):**
+**Status (2026-10-02 07:20): complete.**
 - Environment ready; app ported; pipeline validated (debug run #1).
-- **Calibration and pre-qualification in progress.**
-- Sections marked *pending* are filled in as the data arrives.
+- Calibration and pre-qualification done (§5, §8.1).
+- Final and supplementary campaigns done; results in [results.md](results.md).
 
 Contents:
 0. [How the measurement works (at a glance)](#0-how-the-measurement-works-at-a-glance)
@@ -123,9 +123,31 @@ Validity checks for every run:
 
 ## 5. Load levels (calibration)
 
-*Pending.* [`scripts/calibrate.sh`](scripts/calibrate.sh) finds the baseline's maximum throughput with a closed loop at 4, 8, 16, 32 and 64 VUs: a fresh process per step, 120 s warmup and 60 s measure.
+[`scripts/calibrate.sh`](scripts/calibrate.sh) finds the baseline's maximum throughput with a closed loop: a fresh process per step, 120 s warmup and 60 s measure.
 
-The test levels follow the Java decision: **20 / 40 / 60% of the maximum**. 75% saturated the heaviest Java variant, and its latency then measured queueing, not overhead. The levels are re-checked here: if the agent at 60% exceeds ~80% of the effective capacity, the top level is lowered.
+**Calibration #1, SQLite shared-cache in-memory DB: the app is serialized** (§9 D5):
+
+| VUs | req/s | p50, ms | p99, ms | App CPU, cores of 4 |
+|---|---|---|---|---|
+| 4 | 1,529 | 1.70 | 7.77 | 2.60 |
+| 8 | 1,552 | 4.11 | 14.00 | 2.69 |
+| 16 | 1,578 | 9.24 | 21.32 | 2.68 |
+| 32 | 1,586 | 18.95 | 37.03 | 2.67 |
+| 64 | 1,599 | 38.75 | 66.57 | 2.65 |
+
+Throughput stays flat while latency grows linearly with the number of VUs, and 1.3 of the 4 cores stay idle: the signature of a single global lock.
+
+**Calibration #2, final configuration (SQLite WAL file on tmpfs, private cache):**
+
+| VUs | req/s | p50, ms | p99, ms | App CPU, cores of 4 | k6 CPU, cores |
+|---|---|---|---|---|---|
+| 4 | 4,106 | 0.68 | 2.63 | 3.11 | 0.87 |
+| 16 | 5,634 | 2.60 | 6.53 | 3.67 | 0.87 |
+| 64 | **6,030** | 10.20 | 18.06 | 3.75 | 0.63 |
+
+The app is now CPU-bound (3.75 of 4 cores at the peak), and k6 needs under 1 of its 6 cores. The CPU per request at saturation is ~0.62 ms, vs ~0.39 ms for the Java app; the absolute numbers are not comparable (§3).
+
+**Test levels: 20 / 40 / 60% of ~6,000 = 1,200 / 2,400 / 3,600 req/s.** This follows the Java decision: at 75% the heaviest Java variant saturated, and its latency then measured queueing rather than overhead. Expected at 60%: baseline ≈ 2.2 cores, agent ≈ 2.5 cores, i.e. ≈ 65% of the 4-core capacity.
 
 ## 6. Test campaigns
 
@@ -133,9 +155,10 @@ The test levels follow the Java decision: **20 / 40 / 60% of the maximum**. 75% 
 |---|---|---|---|---|---|
 | Smoke test | — | — | 2 | App and agent start, all endpoints 200, spans arrive | ✅ (setup.md §4) |
 | Debug #1 | 60 s | 60 s | 2 (baseline, agent at 500 req/s) | Validate the pipeline | ✅ §9 |
-| Calibration | 120 s | 60 s | 5 | Maximum throughput | 🔄 |
-| Pre-qualification P1–P5 | see §8 | | | Burn-in time, GC mode, thread pool, counters overhead | ⏳ |
-| **Final** | from P1 | 15 min (60 s latency windows) | 8: 2 variants × (60% ×2, 40%, 20%), as in the final Java campaign | Reported results | ⏳ |
+| Calibration #1 / #2 | 120 s | 60 s | 5 + 3 | Maximum throughput; #1 found the DB lock (§9 D5) | ✅ max ≈ 6,000 req/s |
+| Pre-qualification P1, P2, P3, P5, P6 | 15 min | 5 min | 5 at 3,600 req/s (`scripts/prequal.sh`) | Burn-in time, GC mode, thread pool, counters overhead, dropped spans | ✅ §8.1 |
+| **Final** (DATAS off) | 10 min (ramp ≤ 2 min) | 15 min (60 s latency windows) | 8: 2 variants × (60% ×2, 40%, 20%), as in the final Java campaign | **Reported results** | ✅ 02:08–05:30, all 8 flat ([results.md](results.md)) |
+| Supplementary: DATAS on (runtime default) | 10 min | 15 min | 4: 2 variants × (60%, 20%) | Agent overhead under the default GC configuration | ✅ 05:30–07:11, all 4 flat ([results.md §9.1](results.md#91-the-default-gc-configuration-datas-on)) |
 
 Runs are **interleaved**: at each level the variants run back to back, so slow host drift affects both alike.
 
@@ -164,12 +187,51 @@ The task requires re-running the preliminary tests, because .NET behaves differe
 
 | # | Question | Java lesson | .NET mechanism | Test | Status |
 |---|---|---|---|---|---|
-| **P1** | How long is burn-in? | C2 JIT settles within ~60 s; 15 min warmup chosen | **Tiered compilation** (tier 0 → tier 1), **Dynamic PGO** (instrumented tier, then re-JIT), OSR. Debug #1: still **5,827 methods** JIT-compiled during the 2nd minute | One long run per variant (e.g. 10 + 5 min at 60%); `timeline.py` JIT panel and `jit_methods_measure`. Warmup = time until JIT activity ≈ 0 and CPU stable, plus margin (≥ the Java 15 min if needed, for comparability) | ⏳ |
-| **P2** | Does adaptive GC sizing make CPU non-flat, or differ structurally between the variants? | Fixed heap `-Xms=-Xmx` + AlwaysPreTouch | **DATAS** (dynamic adaptation, Server GC default since .NET 9). Debug #1: baseline shrank to ~13 MB committed with ~27 gen0 GCs/s; agent ~26 MB, ~10 GCs/s (§9, D3) | A/B: default vs `DOTNET_GCDynamicAdaptationMode=0` (classic Server GC), both variants at 60%. Compare flatness, GC count/pause, CPU per request, RSS. **Decision by the user:** realistic default vs fixed-budget comparability | ⏳ |
-| **P3** | Does the thread pool ratchet like Tomcat's? | C4 Tomcat pool grew during the window → CPU drift; fixed at 200 | **Hill-climbing** thread injection (adds and retires worker threads). Kestrel is async, so a request holds a thread only while it is running | Long run: `tp_workers_end`, process threads over time (`samples.csv`), CPU trend; if it drifts, A/B with a fixed minimum (`DOTNET_ThreadPool_ForceMinWorkerThreads` / `System.Threading.ThreadPool.MinThreads`) | ⏳ |
+| **P1** | How long is burn-in? | C2 JIT settles within ~60 s; 15 min warmup chosen | **Tiered compilation** (tier 0 → tier 1), **Dynamic PGO** (instrumented tier, then re-JIT), OSR. Debug #1: still **5,827 methods** JIT-compiled during the 2nd minute | One long run per variant (e.g. 10 + 5 min at 60%); `timeline.py` JIT panel and `jit_methods_measure`. Warmup = time until JIT activity ≈ 0 and CPU stable, plus margin | ✅ ~3 min → warmup 10 min (§8.1) |
+| **P2** | Does adaptive GC sizing make CPU non-flat, or differ structurally between the variants? | Fixed heap `-Xms=-Xmx` + AlwaysPreTouch | **DATAS** (dynamic adaptation, Server GC default since .NET 9). Debug #1: baseline shrank to ~13 MB committed with ~27 gen0 GCs/s; agent ~26 MB, ~10 GCs/s (§9, D3) | A/B: default vs `DOTNET_GCDynamicAdaptationMode=0` (classic Server GC), both variants at 60%. Compare flatness, GC count/pause, CPU per request, RSS. realistic default vs fixed-budget comparability | ✅ confound → DATAS off primary, DATAS on supplementary (§8.1) |
+| **P3** | Does the thread pool ratchet like Tomcat's? | C4 Tomcat pool grew during the window → CPU drift; fixed at 200 | **Hill-climbing** thread injection (adds and retires worker threads). Kestrel is async, so a request holds a thread only while it is running | Long run: `tp_workers_end`, process threads over time (`samples.csv`), CPU trend; if it drifts, A/B with a fixed minimum | ✅ no ratchet (§8.1) |
 | P4 | Is the environment still flat? | A1 clock, N1–N4 networking, E2 power plan | Same VM, same fixes | `vm-verify.sh` before every session; `clock_skew_ppm`, steal and host clock per run | ✅ (debug #1: skew 0, steal 0%, host clock 121–122%) |
-| P5 | Does `dotnet-counters` cost CPU? | `jstat` reads shared memory (no attach) | EventPipe session in the app, 5 s refresh | Baseline at 60% with `COUNTERS=0` vs `1` | ⏳ |
-| P6 | Are spans dropped at high load? | Default BSP dropped spans above ~12,300 spans/s | .NET SDK BatchActivityExportProcessor, same `OTEL_BSP_*` variables | Spans per request at 60%; compare the collector count with requests × spans per request | ⏳ |
+| P5 | Does `dotnet-counters` cost CPU? | `jstat` reads shared memory (no attach) | EventPipe session in the app, 5 s refresh | Baseline at 60% with `COUNTERS=0` vs `1` | ✅ +0.07%, noise (§8.1) |
+| P6 | Are spans dropped at high load? | Default BSP dropped spans above ~12,300 spans/s | .NET SDK BatchActivityExportProcessor, same `OTEL_BSP_*` variables | Spans per request at 60%; compare the collector count with requests × spans per request | ✅ 13.66 spans/req, none dropped (§8.1) |
+
+### 8.1 Pre-qualification results (2026-10-02, 00:25–02:06)
+
+Five runs at **3,600 req/s (60%)**, 15 min warmup + 5 min measure, with the tmpfs DB ([`scripts/prequal.sh`](scripts/prequal.sh); data in [`raw/prequal/`](raw/prequal/)).
+- **All five runs are flat**: 100% of 10 s buckets within ±10%, CPU SD 0.7–0.9%, trend ≤ 1.4%.
+- 0 failed requests, ≤ 2 requests not delivered, clock skew 0, steal 0%, host clock 123% of base.
+
+| | P1 default (DATAS on) | | P2 DATAS off | | P5 counters off |
+|---|---|---|---|---|---|
+| | baseline | agent | baseline | agent | baseline |
+| App CPU, cores | 2.774 | 3.021 (**+8.9%**) | 2.682 | 2.976 (**+11.0%**) | 2.772 |
+| Latency p50 / p99, ms | 0.97 / 4.03 | 1.17 / 5.92 | 0.76 / 4.08 | 1.09 / 6.29 | 0.93 / 3.81 |
+| RSS, MB | 165 | 264 (**+99**) | 263 | 308 (**+45**) | 162 |
+| GC committed, MB | 21 | 75 | 117 | 113 | — |
+| GC collections in 5 min (gen2) | **25,024** (0) | 6,365 (165) | 3,312 (0) | 3,602 (2) | — |
+| GC pause total in 5 min, s | **17.6** (5.9% of the time) | 12.7 | 6.6 | 8.4 | — |
+| Methods JIT-compiled in the 5 min window | **91,271** | 13,550 | 19 | 1,182 | — |
+
+**P1, burn-in: ~3 minutes.**
+- With DATAS off, JIT activity drops from 4,860 methods in the first minute to 4–130 per minute by minute 3. App CPU is flat from minute 2 (2.66–2.70 cores in every later minute).
+- The agent run shows small periodic re-JIT blips (300–600 methods every few minutes, < 0.01 s of compile time per second), but no trend.
+- **Final warmup: 10 min** (> 3× the measured burn-in), measure 15 min as in the Java study.
+
+**P2, DATAS: confirmed confound, turned off for the primary campaign.**
+- With the default dynamic sizing, the baseline runs on a ~21 MB heap with **83 gen0 GCs per second**, is paused **5.9%** of the time, and keeps **re-JIT-compiling ~300 methods per second for the whole run**. The JIT panel in [`raw/prequal/p1-default/timeline.png`](raw/prequal/p1-default/timeline.png) shows a steady ~0.035 s of compile time per second.
+- Most likely, a cache of generated code (dynamic methods) that is held weakly is cleared by the incessant collections and rebuilt. It is not further diagnosed.
+- The agent's extra allocations make DATAS settle at a 3.5× larger heap, so the agent run does *less* GC and re-JIT work than its baseline.
+- With DATAS on, "agent minus baseline" therefore mixes the agent's cost with different GC sizing decisions: it understates the CPU and latency overhead (+8.9% vs +11.0% CPU, +20% vs +44% p50) and overstates the memory overhead (+99 vs +45 MB RSS).
+- With DATAS off (`DOTNET_GCDynamicAdaptationMode=0`), both variants get the same GC budgets: 3,312 vs 3,602 collections, 117 vs 113 MB committed.
+- **Decision (made autonomously; the user delegated the overnight run):**
+  - primary campaign with **DATAS off**, the counterpart of Java's fixed `-Xms=-Xmx` heap;
+  - supplementary campaign with the **runtime default (DATAS on)** at 60% and 20%, because that is what a default .NET 9+/10 deployment runs.
+  - Both are reported.
+
+**P3, thread pool: no ratchet.** Process threads stay constant through the whole run (25–35 depending on the variant), with 5–6 thread-pool workers. Kestrel's async request handling doesn't hold threads, so hill-climbing has nothing to grow. No fixed pool is needed.
+
+**P5, dotnet-counters overhead: none measurable.** Baseline CPU is 2.772 cores without counters vs 2.774 with them (+0.07%, within the 0.7% SD); RSS is +3 MB. The counters stay on in every run.
+
+**P6, dropped spans: none.** Both agent runs exported **13.66 spans per request** (56.34 M and 56.36 M spans for 4.13 M requests; 13.657 vs 13.660), which is ~49,000 spans/s at 60%. The identical ratio means no drops. That is twice Java's ~6 spans per request: every lazy-loaded EF Core query is its own DB span.
 
 ## 9. Debug findings
 
@@ -187,6 +249,18 @@ The task requires re-running the preliminary tests, because .NET behaves differe
 - Baseline: GC committed starts at 38 MB and shrinks to ~13 MB within 5 s. From then on gen0 collections run at ~27/s (1,660 in the minute, 1.08 s total pause).
 - Agent: allocates ~11% more per second, settles at ~26 MB committed, ~10 collections/s (746, 0.85 s).
 - So the baseline does *more* GC work than the agent run. That would understate the agent's CPU cost, and it is a configuration effect, not an agent property. See P2.
+
+**D5: SQLite shared-cache mode serialized the app. It is the .NET counterpart of the Spring Boot jar lock.**
+- **Symptom (calibration #1):** throughput fixed at ~1,550 req/s from 4 to 64 VUs. Latency grew in proportion to concurrency, and only ~2.65 of 4 cores were used.
+- **What it was not:**
+  - managed locks: `dotnet.monitor.lock_contentions` ≈ 0.2/s;
+  - GC: pauses ≈ 2% of the time.
+  
+  So the serialization was native.
+- **Cause:** with `Mode=Memory;Cache=Shared`, every connection attaches to the same shared B-tree, and SQLite serializes all access to it with one mutex. Each request ran several queries, so they queued on that mutex.
+- **Fix:** the same SQLite engine with a private-cache WAL database on tmpfs (`/dev/shm`). The data is still in RAM; each connection has its own page cache, and readers don't block each other.
+- **Result:** 4,106 req/s at 4 VUs (×2.7), 6,030 at 64 VUs, CPU-bound.
+- **Why it matters:** like the jar lock in Java, a global lock in the app would have turned the agent's overhead into a queueing effect on the lock rather than a CPU cost.
 
 **D4: runtime counters.**
 - `dotnet-counters` writes its CSV only on a clean exit, so `run-one.sh` uses `--duration`.

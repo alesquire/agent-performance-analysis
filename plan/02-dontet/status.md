@@ -1,8 +1,8 @@
 # Status — 02-dontet (.NET port of the agent-overhead benchmark)
 
-Last updated: 2026-10-01
+Last updated: 2026-10-02
 
-**State: environment ready, app ported and smoke-tested.** Next: port the run scripts and the k6 REST mix, then debug runs.
+**State (2026-10-02 07:30): all measurements done; setup.md, tests.md and results.md complete. Waiting for the user's review.**
 
 ## Decisions (user, 2026-10-01)
 | Topic | Decision |
@@ -92,7 +92,7 @@ Plan: copy the scripts into `results/02-dontet/scripts/` and adapt them there. T
 | 2 | New distro `Ubuntu-24.04-dotnet` (`wsl --install --name … --no-launch`, mirrored for downloads). `vm-bootstrap.sh dotnet` → `results/02-dontet/scripts/00-install-toolchain.sh`: .NET SDK 10.0.401 in `/opt/perf/dotnet`, agent 1.17.0 in `/opt/perf/agents/otel-dotnet-auto`, dotnet-counters/trace/gcdump in `/opt/perf/tools`. Back to NAT; `vm-verify` all OK. **The affinity must be re-applied by the user (UAC) before measurements.** | ✅ (affinity pending) |
 | 3 | App port = `scripts/petclinic-net10.patch`, applied by `scripts/01-build-app.sh` (fresh clone, publish to `/opt/perf/app-net`). The full bootstrap was re-run from scratch to prove the restore path. | ✅ |
 | 3a | vmmemWSL affinity re-applied by the user (`host-affinity.ps1` → `0x55555555`) | ✅ 2026-10-01 |
-| 4 | Port the scripts to `results/02-dontet/scripts` | ✅ written, 🔄 debug run |
+| 4 | Port the scripts to `results/02-dontet/scripts` | ✅ |
 
 Item 4 in detail:
 - **`bench.env`:**
@@ -116,9 +116,9 @@ Item 4 in detail:
 - **The rest:** `run-matrix.sh` (default variants `0 0;1 0`), `campaign.sh` (results in `results/02-dontet/raw/`), `calibrate.sh` and `progress.sh` have new paths and labels.
 | 4a | Document set required by task.md (updated by the user: "the same document set, at least setup.md, tests.md and results.md"): `results/02-dontet/setup.md` (complete for the environment, with 2 PlantUML diagrams), `tests.md` (method, variants, workload, procedure, pre-qualification plan P1–P6, debug findings, criterion), `results.md` (structure + status; debug indication marked "not a result") | ✅ 2026-10-01, updated as data arrives |
 | 5 | Debug runs 1+1 min: pipeline works, spans arrive, 0 errors | ✅ debug #1 (N9) |
-| 6 | Pre-qualification: calibrate max throughput; measure JIT settle time; thread-pool flatness A/B; dotnet-counters overhead probe | ⏳ |
-| 7 | Final campaign: baseline vs agent at 20/40/60% (60% ×2), plus startup | ⏳ |
-| 8 | Deliverables `results/02-dontet/{setup,tests,results}.md`, plus a cross-language comparison section | ⏳ |
+| 6 | Pre-qualification: calibration #1 (found the DB lock), #2 (max ≈ 6,000); P1–P6 | ✅ N12, N12a, N14 |
+| 7 | Final campaign (DATAS off) 8 runs + supplementary DATAS-on 4 runs | ✅ 02:08–07:11, all 12 runs flat (N15, N16) |
+| 8 | Deliverables `results/02-dontet/{setup,tests,results}.md`, plus a cross-language comparison section (results.md §1) | ✅ 2026-10-02 ~07:30; waiting for the user's review (only the user closes the task) |
 
 ## Findings
 - **N1 — upstream sample did not compile.** `Startup.cs` called `FluentValidationFilter` (which does not exist) and the old 0-argument overloads of `ConfigureCors`, `AddApplication` and `UseSwashbuckle`. Fixed in the patch: `ExceptionFilter` plus the configuration-taking overloads.
@@ -143,4 +143,69 @@ Item 4 in detail:
   - The agent run (more allocation) settles at about 26 MB with about 10 GCs/s (746, 0.85 s).
   - GC work therefore differs structurally between the variants. It is an adaptive mechanism like Tomcat's pool ratchet in task 01.
   - **Pre-qualification A/B:** DATAS on (default, realistic) vs `DOTNET_GCDynamicAdaptationMode=0` (classic Server GC, fixed budgets, the analogue of `-Xms=-Xmx`). Compare flatness and the per-variant GC difference; the user decides.
+- **N12 — Calibration #1 (SQLite shared-cache in-memory): the app is serialized.**
+  - Closed loop at 4/8/16/32/64 VUs gave 1,529 / 1,552 / 1,578 / 1,586 / 1,599 req/s, while p50 rose 1.7 → 38.8 ms (linearly with VUs).
+  - App CPU stays at **~2.45–2.7 of 4 cores** whatever the concurrency, so throughput does not scale with threads.
+  - Managed lock contention ≈ 0.2/s and GC pauses ≈ 2% are negligible, so the serialization is **native**.
+  - Hypothesis: SQLite **shared-cache** mode, where all connections share one B-tree guarded by one mutex. It is the same class of problem as the Spring Boot jar lock in task 01 (a single global lock that would dominate the results).
+  - Fix under test: `PETCLINIC_SQLITE=/dev/shm/petclinic.db`, a private-cache file DB in WAL mode on tmpfs (still RAM), so connections read in parallel. Added to the patch (`DatabaseInitializer`; default unchanged).
+  - Calibration-shm at 4/16/64 VUs is running.
+- **N12a — Confirmed: calibration #2 (tmpfs WAL DB) removes the bottleneck.**
+
+  | VUs | Shared-cache (req/s) | tmpfs WAL (req/s) | p50 / p99 (tmpfs) | App cores (tmpfs) |
+  |---|---|---|---|---|
+  | 4 | 1,529 | **4,106** | 0.68 / 2.63 ms | 3.11 |
+  | 16 | 1,578 | **5,634** | 2.60 / 6.53 ms | 3.67 |
+  | 64 | 1,599 | **6,030** | 10.2 / 18.1 ms | 3.75 |
+
+  - The app is now CPU-bound, and k6 needs < 0.9 of its 6 cores.
+  - `APP_DB=/dev/shm/petclinic.db` is the default in `bench.env`. It is still RAM, because `/dev/shm` is tmpfs.
+  - **Max ≈ 6,000 req/s → levels 20/40/60% = 1,200 / 2,400 / 3,600 req/s.**
+  - Raw data: `/opt/perf/runs/calibration` (shared cache) and `/opt/perf/runs/calibration-shm`.
+- **Pre-qualification started 2026-10-02 00:25** as unit `bench-prequal`: `prequal.sh 3600 900 300 /opt/perf/runs/prequal`, 5 runs × ~21.5 min, ETA ~02:15.
+- **N14 — Pre-qualification done (00:25–02:06, 5 runs at 3,600 req/s, 15+5 min, all flat).** Details are in tests.md §8.1; data in `results/02-dontet/raw/prequal/`.
+  - **P1, burn-in ≈ 3 min** (JIT ≈ 0 and CPU flat from minute 2–3) → final warmup **10 min**.
+  - **P2, DATAS is a confound:**
+    - DATAS on: the baseline runs 83 GCs/s on a 21 MB heap, is paused 5.9% of the time, and re-JITs ~300 methods/s for the whole run (probably a weakly held generated-code cache).
+    - The agent run settles at a 75 MB heap.
+    - Agent minus baseline: DATAS on +8.9% CPU / +99 MB RSS; DATAS off +11.0% CPU / +45 MB RSS.
+    - **Decision (autonomous, user delegated the 9 h window):** primary campaign with DATAS off (`APP_ENV` default in `bench.env`), plus a supplementary DATAS-on campaign at 60% and 20%.
+  - **P3:** no thread-pool ratchet (threads constant, 5–6 workers).
+  - **P5:** counters cost +0.07% CPU (noise).
+  - **P6:** 13.66 spans per request in both agent runs, 0 dropped.
+  - `prequal.sh`'s own analysis step failed: the folders are root-owned and the analysis runs as `al`. Fixed with a chown before the analysis; analysis rerun manually.
+- **Final campaign started 2026-10-02 02:08** as unit `bench-campaign` (`scripts/final-chain.sh`):
+  - `final`: DATAS off, 60% ×2, 40%, 20%, warmup 600 s, measure 900 s, 8 runs, ETA ~05:40;
+  - then `datas-on` (`APP_ENV=""`): 60% and 20%, 4 runs, ETA ~07:30.
+  - Results are copied to `results/02-dontet/raw/<name>/` by `campaign.sh`.
+  - Progress: `wsl -d Ubuntu-24.04-dotnet -- watch -n 5 bash /mnt/d/Puzzle/jfr/JFR/results/02-dontet/scripts/progress.sh`.
+- **N15 — Final campaign done (02:08–05:30, 8 runs, all flat including strict; 0 failed requests; ≤ 0.002% not delivered).** Headline numbers, agent vs baseline (DATAS off):
+  - CPU per request: +15.1% / +12.7% / +12.2% at 20/40/60%, i.e. +0.12 / +0.10 / +0.09 ms, ~7–9 µs per span;
+  - RSS: +59 / +46 / +42 MB;
+  - latency p50: +11% / +12% / +49%; p99: +27% / +54% / +61%;
+  - startup: +0.91 s (+92%), +1.04 CPU-s;
+  - 13.66 spans per request, 0 dropped.
+  
+  `results.md` is written and the charts are copied to `results/02-dontet/images/`.
+  - Chart fixes: overhead-chart labels are now ordered by value at each x; timeline legend moved to the lower right; startup labels have 2 decimals.
+  - Re-JIT in agent runs (124 / 5,091 / 9,000 methods per 15 min) tracks gen2 collections; cost ≤ 0.2% of a core.
+  - Memory at 60%: +22.5 MB anonymous, +19.9 MB Shmem (most likely W^X double-mapped JIT code).
+- **N16 — Supplementary campaign `datas-on` done (05:30–07:11; 4 runs, all flat; 0 failed requests; 0 dropped spans).** Agent vs baseline under the runtime-default GC:
+  - CPU per request +10.6% / +10.1% at 20/60%;
+  - RSS +72 / +99 MB;
+  - p50 +11% / +32%, p99 +32% / +64%.
+  
+  The DATAS baseline is 4–7% costlier per request than without DATAS (it collects up to 81×/s and re-JITs 80–130 methods/s). In absolute terms DATAS saves ~100 MB in both variants. Written to results.md §9.1, with timeline `images/timeline-datas-on-60pct.png`. Recommendations updated: ≥ 100 MB under DATAS on; 10–11% CPU under DATAS on.
+- **Java vs .NET comparison table** added to results.md §1: the per-span CPU cost is about equal (~7–9 µs); the .NET app produces 2.2× more spans per request.
+- **Time used:** 00:15 → ~07:30, within the 9 h window. Open, optional follow-ups:
+  - identify the re-JIT'ed methods under DATAS / gen2 with `dotnet-trace`;
+  - test the agent's default BSP settings (dropped spans?);
+  - repetitions at 20/40%.
+- **Environment left as is:** `bench-campaign` finished; `wsl-keepalive` is still running in the dotnet distro; High performance power plan and affinity active. The Java distro is untouched (stopped).
+- **N13 — Offline build:** in NAT mode `git fetch` hangs about 2 min and the NuGet vulnerability audit hangs `dotnet publish`. `01-build-app.sh` now fetches only if the pinned commit is missing, and builds with `-p:NuGetAudit=false`. Rebuild time is 6 s.
+- **User (2026-10-02 ~00:15): "continue with all the required ongoing tests, you have 9 hours for all. keep tracking the progress".** Plan:
+  - tmpfs calibration (10 min);
+  - pre-qualification (~1 h 45 min): P1/P3 with defaults, baseline + agent at 15+5 min; P2 with DATAS off, baseline + agent; P5 with counters off, baseline;
+  - final campaign (8 runs, ~4–4.5 h);
+  - analysis and documents (~1 h).
 - **Note:** `/opt/perf/runs` in the Java distro (5.7 GB of raw JFR and GC logs) exists only there. `results/01-java-agent/raw` holds the 173 MB summary. The Java distro is kept untouched, so nothing was lost.

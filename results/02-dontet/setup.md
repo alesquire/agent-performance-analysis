@@ -18,7 +18,7 @@ The environment has four layers, from the outside in:
 
    | vCPUs | Unit | Role |
    |---|---|---|
-   | 0–3 | `bench-app` | **Application under test**: one .NET 10 process running the PetClinic REST API (ASP.NET Core/Kestrel, MVC controllers, EF Core, SQLite in-memory) |
+   | 0–3 | `bench-app` | **Application under test**: one .NET 10 process running the PetClinic REST API (ASP.NET Core/Kestrel, MVC controllers, EF Core, SQLite in RAM on tmpfs) |
    | 4–5 | `bench-col` | **Trace sink**: OpenTelemetry Collector, OTLP in, spans discarded (`nop`) |
    | 6–11 | `bench-k6` | **Load generator**: k6 at a constant arrival rate (open model) |
    | 12–15 | — | **Orchestration and measurement**: run scripts, samplers, `dotnet-counters`, analysis |
@@ -76,7 +76,7 @@ node "Windows 11 host — AMD Ryzen 9 9950X (16 cores / 32 threads), 32 GB\npowe
       rectangle "bench-app.service — vCPUs 0–3, MemoryMax 4G" as appunit #e8f1fb {
         node ".NET 10 runtime (ASP.NET Core 10.0.12)\nServer GC, GCHeapHardLimit 1 GiB\ntiered JIT + Dynamic PGO" as clr #ffffff {
           component "PetClinic REST API\n(IntentArchitect sample, ported)\nKestrel · MVC controllers ·\nAutoMapper · EF Core 10" as app
-          database "SQLite\nin-memory\n(shared cache)" as db
+          database "SQLite on tmpfs\n/dev/shm (WAL,\nprivate cache)" as db
           component "OpenTelemetry .NET\nauto-instrumentation 1.17.0\nCLR profiler + startup hook\n<i>variant: agent</i>" as agent #fdeee6
         }
       }
@@ -278,7 +278,7 @@ Layout inside the distro:
 | Change | Why |
 |---|---|
 | `net7.0` → **`net10.0`**; EF Core and Microsoft.Extensions 7.0.x → **10.0.12** (pinned) | .NET 7 is out of support; .NET 10 is the current LTS, the counterpart of JDK 25 |
-| EF Core InMemory / SqlServer providers → **SQLite in-memory** (`Data Source=petclinic;Mode=Memory;Cache=Shared`). One keep-alive connection holds the database for the process lifetime. | A real SQL engine in-process, like H2 in the Java app. The agent instruments DB access, so a request produces a span tree comparable to Java's (HTTP server → DB). The InMemory provider is not SQL and produces no DB spans. |
+| EF Core InMemory / SqlServer providers → **SQLite, in RAM**. The location is set by `PETCLINIC_SQLITE`: **`/dev/shm/petclinic.db`** (benchmark default, `APP_DB` in `bench.env`) is a private-cache file DB in WAL mode on tmpfs, recreated at every start. `memory` is a shared-cache in-memory DB. | A real SQL engine in-process, like H2 in the Java app. The agent instruments DB access, so a request produces a span tree comparable to Java's (HTTP server → DB); the InMemory provider is not SQL and produces no DB spans. **Why tmpfs and not `Mode=Memory`:** in shared-cache mode all connections share one B-tree behind one mutex, which serialized the app at ~1,600 req/s with 1.3 cores idle. The tmpfs WAL DB scales to ~6,000 req/s, CPU-bound ([tests.md §9 D5](tests.md#9-debug-findings)). |
 | Schema created at startup (`EnsureCreated`) and **seeded with Spring PetClinic's `data.sql`**: 10 owners, 13 pets, 6 pet types, 6 vets, 3 specialties, 4 visits | Same data as the Java study |
 | `GET /api/owners/*/lastname/{lastName}` implemented (prefix match) | Upstream threw `NotImplementedException`; Spring's equivalent is `findByLastNameStartingWith` |
 | `Startup.cs` repaired (`ExceptionFilter`; configuration-taking overloads of `ConfigureCors`, `AddApplication`, `UseSwashbuckle`) | Upstream `Startup.cs` was out of sync with the generated code and did not compile |
@@ -297,9 +297,10 @@ Kept as is:
 | `ASPNETCORE_URLS=http://127.0.0.1:8080` | Same port as Java |
 | `ASPNETCORE_CONTENTROOT=/opt/perf/app-net` | The unit's working directory is the run folder. Without this, `appsettings.json` is not found and ASP.NET Core logs every request at `Information`. |
 | Server GC (`System.GC.Server: true`, ASP.NET Core default) | 4 CPUs under the cpuset → 4 GC heaps |
+| `PETCLINIC_SQLITE=/dev/shm/petclinic.db` | The DB file (~100 KB plus WAL) is in RAM on tmpfs. Its pages are charged to the app's cgroup, and the mapped `-shm` WAL index is in RSS, the same in both variants. |
 | `DOTNET_GCHeapHardLimit=0x40000000` (1 GiB) | Same heap budget as Java's `-Xmx1g`. It is a cap, not a pre-commit: .NET has no `-Xms`/`AlwaysPreTouch` equivalent. |
-| DATAS (dynamic GC heap sizing, default for Server GC since .NET 9) | **Under evaluation in pre-qualification** ([tests.md §8](tests.md#8-pre-qualification)). It sizes the heap differently per variant. |
-| Thread pool: default (hill-climbing) | **Under evaluation in pre-qualification.** It is the counterpart of Tomcat's pool ratchet in the Java study. |
+| `DOTNET_GCDynamicAdaptationMode=0` (**DATAS off**; `APP_ENV` default) | DATAS (dynamic GC heap sizing, Server GC default since .NET 9) sized the heap differently per variant: 21 vs 75 MB, 83 vs 21 GCs/s, plus continuous re-JIT in the baseline. That confounds the comparison ([tests.md §8.1](tests.md#81-pre-qualification-results-2026-10-02-0025-0206)). Off for the primary campaign (the counterpart of Java's fixed heap); the default is measured in a supplementary campaign. |
+| Thread pool: default (hill-climbing) | Pre-qualification P3: no growth during runs (5–6 workers, constant thread count), so no fixed pool is needed, unlike Tomcat in the Java study |
 
 **Variant `agent`, additional environment:**
 - The variables that the agent's `instrument.sh` exports. `run-one.sh` sources the script and copies them, so they stay correct for any agent version:

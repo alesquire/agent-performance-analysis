@@ -121,7 +121,7 @@ def fig_startup(results, out):
         bars = ax.bar(VARIANTS, vals, 0.6, color=[COLORS[v] for v in VARIANTS], edgecolor=SURFACE)
         ax.errorbar(range(len(VARIANTS)), vals, yerr=errs, fmt="none", ecolor=INK, elinewidth=1, capsize=3, zorder=3)
         for b, y, e in zip(bars, vals, errs):
-            ax.annotate(f"{y:,.1f}" if y < 1000 else f"{y:,.0f}", (b.get_x() + b.get_width() / 2, y + e),
+            ax.annotate(f"{y:,.2f}" if y < 10 else (f"{y:,.1f}" if y < 1000 else f"{y:,.0f}"), (b.get_x() + b.get_width() / 2, y + e),
                         xytext=(0, 2), textcoords="offset points", ha="center", fontsize=8, color=INK2)
         ax.set_title(title)
         ax.set_axisbelow(True)
@@ -194,7 +194,6 @@ def fig_overhead(results, rates, out):
         ("Memory: agent minus baseline, MB", False,
          [("rss_avg_mb", "RSS (whole process)"), ("gc_committed_mb", "GC committed")], "{:+.0f}"),
     ]
-    offsets = {"p50": (8, -12), "p90": (8, -1), "p99": (8, 9)}  # separates labels where the lines meet
     legend_loc = {1: "upper left", 2: "center right"}
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
     for idx, (ax, (title, pct, keys, fmt)) in enumerate(zip(axes, panels)):
@@ -205,7 +204,16 @@ def fig_overhead(results, rates, out):
             ax.errorbar(xs, ys, yerr=es, color=c, linewidth=2, marker="o", markersize=7,
                         markeredgecolor=SURFACE, markeredgewidth=1.5, capsize=3, elinewidth=1, label=label)
             for x, y in zip(xs, ys):
-                ax.annotate(fmt.format(y), (x, y), xytext=offsets.get(label, (8, 4)), textcoords="offset points",
+                # Lines in one panel can cross: order the labels at this x by value (highest label on top),
+                # instead of a fixed offset per series.
+                if len(keys) > 1:
+                    vals = sorted((v for k, _ in keys for xx, v in zip(*series(k, pct)[:2]) if xx == x), reverse=True)
+                    rank = vals.index(y) if y in vals else 0
+                    dy = {0: 9, 1: -1, 2: -11}.get(rank, 4) if len(vals) == 3 else {0: 7, 1: -7}.get(rank, 4)
+                    xy_off = (8, dy)
+                else:
+                    xy_off = (8, 4)
+                ax.annotate(fmt.format(y), (x, y), xytext=xy_off, textcoords="offset points",
                             fontsize=8, color=INK2, va="center")
         ax.set_title(title)
         ax.set_xticks(rates, [f"{r:,} req/s" for r in rates])

@@ -113,7 +113,7 @@ def main():
             axes[0].annotate("measure window", (m0, 0), xytext=(4, 4), textcoords="offset points",
                              fontsize=8, color=INK2)
     axes[0].set_ylim(bottom=0)
-    axes[0].legend(loc="upper right", ncol=len(runs))
+    axes[0].legend(loc="lower right", ncol=2, fontsize=8)
     axes[-1].set_xlabel("seconds since app launch")
     fig.tight_layout()
     fig.savefig(out, dpi=120)

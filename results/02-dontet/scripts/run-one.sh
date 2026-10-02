@@ -59,7 +59,7 @@ for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8888/metrics && br
 # --- app ---------------------------------------------------------------------------------
 # Content root = app dir, so appsettings.json (log level Warning) is found although the unit's cwd is $OUT.
 ENVV=(ASPNETCORE_URLS="$APP_URL" ASPNETCORE_CONTENTROOT="$APP_DIR" DOTNET_ROOT="$PERF_HOME/dotnet"
-      DOTNET_GCHeapHardLimit="$APP_HEAP_LIMIT" DOTNET_CLI_TELEMETRY_OPTOUT=1)
+      DOTNET_GCHeapHardLimit="$APP_HEAP_LIMIT" DOTNET_CLI_TELEMETRY_OPTOUT=1 PETCLINIC_SQLITE="$APP_DB")
 [[ -n ${APP_ENV:-} ]] && read -r -a _e <<< "$APP_ENV" && ENVV+=("${_e[@]}")
 if [[ $AGENT == 1 ]]; then
   # Exactly the variables the agent's instrument.sh exports (profiler + startup hook), version-independent.
@@ -131,7 +131,7 @@ cat > "$OUT/run.json" <<EOF
 {
   "runtime": "dotnet", "agent": $AGENT, "jfr": 0, "rate": $RATE, "closed_vus": "${CLOSED_VUS}",
   "warmup_s": $WARMUP, "measure_s": $MEASURE, "window_s": $WINDOW,
-  "app_cpus": "$APP_CPUS", "heap": "$APP_HEAP_LIMIT", "app_env": "${APP_ENV:-}", "agent_env": "${AGENT_ENV:-}",
+  "app_cpus": "$APP_CPUS", "heap": "$APP_HEAP_LIMIT", "app_env": "${APP_ENV:-}", "app_db": "$APP_DB", "agent_env": "${AGENT_ENV:-}",
   "counters": $COUNTERS, "counters_interval_s": $COUNTERS_INTERVAL,
   "start_epoch_ms": $((T0 / 1000000)), "ready_ms": $READY_MS,
   "startup_cpu_usec": $STARTUP_CPU_USEC, "startup_rss_kb": $STARTUP_RSS_KB, "startup_loaded_classes": $ASSEMBLIES,

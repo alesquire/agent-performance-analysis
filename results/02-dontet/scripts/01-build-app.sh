@@ -21,14 +21,16 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 
 [[ -d $SRC/.git ]] || git clone -q "$REPO" "$SRC"
 cd "$SRC"
-git fetch -q origin 2>/dev/null || true
+# fetch only if the pinned commit is missing (NAT mode has no internet: a fetch would hang ~2 min)
+git cat-file -e "$COMMIT^{commit}" 2>/dev/null || git fetch -q origin
 git checkout -q -f "$COMMIT"
 git clean -qfdx
 git apply --whitespace=nowarn "$HERE/petclinic-net10.patch"
 
 cd source/dotnet-petclinic-rest
 rm -rf "$DEST"
+# NuGetAudit=false: the audit queries nuget.org, which hangs offline (NAT mode); the advisory is noted below.
 # NU1903: AutoMapper 12.0.1 advisory (DoS via deep object graphs); irrelevant for a local benchmark, and
 # AutoMapper >= 15 needs a commercial license key, so the sample's version is kept.
-dotnet publish PetClinic.Api/PetClinic.Api.csproj -c Release -o "$DEST" "-p:NoWarn=NU1903%3BCS8632" -nologo -v q
+dotnet publish PetClinic.Api/PetClinic.Api.csproj -c Release -o "$DEST" "-p:NoWarn=NU1903%3BCS8632" -p:NuGetAudit=false -nologo -v q
 echo "app: $DEST/PetClinic.Api.dll ($(ls "$DEST"/*.dll | wc -l) dlls, $(du -sh "$DEST" | cut -f1))"

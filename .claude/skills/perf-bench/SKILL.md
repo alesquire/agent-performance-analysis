@@ -9,6 +9,7 @@ Everything under test runs inside the WSL distro `Ubuntu-24.04`. Scripts live on
 `D:\Puzzle\jfr\JFR\results\01-java-agent\scripts` = `/mnt/d/Puzzle/jfr/JFR/results/01-java-agent/scripts` in WSL.
 Runtime files (app, agent, run outputs) live on the Linux filesystem under `/opt/perf`.
 Environment rebuild, host tuning, NAT/mirrored switching and pre-session checks: see the `wsl-bench-env` skill.
+**.NET study (task 02):** distro `Ubuntu-24.04-dotnet`, scripts in `results/02-dontet/scripts` (same structure: `run-one.sh`, `campaign.sh`, `prequal.sh`, `final-chain.sh`; `dotnet-counters` instead of jstat/jcmd; `APP_DB` tmpfs SQLite, `APP_ENV` DATAS off by default). Progress: `wsl -d Ubuntu-24.04-dotnet -- watch -n 5 bash /mnt/d/Puzzle/jfr/JFR/results/02-dontet/scripts/progress.sh`.
 
 ## Calling WSL from the Claude Code Bash tool (Git Bash) — read this first
 - `wsl.exe` re-parses its arguments through the login shell, so `$VAR`s, quotes and backslashes inside
