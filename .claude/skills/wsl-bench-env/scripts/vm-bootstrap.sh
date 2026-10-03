@@ -6,6 +6,7 @@
 #   base    - user al, systemd, timesyncd masked, k6, otelcol, python analysis libs
 #   java    - base + task 01 toolchain (JDK 25, Maven, OTel javaagent) + PetClinic build/extract
 #   dotnet  - base + task 02 toolchain (results/02-dontet/scripts/00-install-toolchain.sh, when present)
+#   go      - base + task 04 toolchain (Go, PostgreSQL 18, otelc) + module prefetch (results/04-golang/scripts/00-, 01-)
 set -euo pipefail
 PROFILE=${1:-base}
 ROOT=/mnt/d/Puzzle/jfr/JFR
@@ -63,6 +64,10 @@ case "$PROFILE" in
   dotnet)
     s="$ROOT/results/02-dontet/scripts"
     if [[ -f $s/00-install-toolchain.sh ]]; then bash "$s/00-install-toolchain.sh"; fi
+    if [[ -f $s/01-build-app.sh ]]; then sudo -u "$BENCH_USER" -H bash "$s/01-build-app.sh"; fi ;;
+  go)
+    s="$ROOT/results/04-golang/scripts"
+    bash "$s/00-install-toolchain.sh"
     if [[ -f $s/01-build-app.sh ]]; then sudo -u "$BENCH_USER" -H bash "$s/01-build-app.sh"; fi ;;
   *) echo "unknown profile: $PROFILE"; exit 1 ;;
 esac

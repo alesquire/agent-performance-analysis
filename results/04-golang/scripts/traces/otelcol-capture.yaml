@@ -1,0 +1,22 @@
+# Trace capture (functional comparison only, not used in performance runs):
+# OTLP in on 4318 (same endpoint the app uses in benchmarks) -> OTLP/HTTP JSON out to sink.py on 4319.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+exporters:
+  otlphttp:
+    endpoint: http://127.0.0.1:4319
+    encoding: json
+    compression: none
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlphttp]
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: none

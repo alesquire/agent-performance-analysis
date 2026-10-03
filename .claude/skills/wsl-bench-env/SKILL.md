@@ -14,6 +14,7 @@ All scripts are in `D:\Puzzle\jfr\JFR\.claude\skills\wsl-bench-env\scripts`
 |---|---|---|
 | `Ubuntu-24.04` | Task 01, Java (Spring PetClinic, OTel javaagent) | `java` |
 | `Ubuntu-24.04-dotnet` | Task 02, .NET (PetClinic REST, OTel .NET auto-instrumentation) | `dotnet` |
+| `Ubuntu-24.04-go` | Task 04, Go (opentelemetry-demo product-catalog, otelc compile-time agent) | `go` |
 
 All WSL2 distros share **one** utility VM: the same kernel, `.wslconfig` (16 vCPUs, 16 GB), vmmemWSL process and
 host affinity. **Only one distro may be running during a measurement**: `wsl --terminate <other>` first
