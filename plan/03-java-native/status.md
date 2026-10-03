@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-02
 
-**State (2026-10-02 09:15): docs approved by the user ("go ahead"); P1 native probe running (09:15–~09:45), final campaign chained after it if P1 is flat (~09:45–~16:05).**
+**State (2026-10-03 09:30): results.md final for the measurements (analysis periods, all charts regenerated). Diagnostics running as `bench-campaign` (`diag-d14-d17.sh`): D14 JFR profiles (09:29–~10:07), D15 ablations (~10:07–~12:40), D17 NMT (~12:40–~13:20). D16 inventory done. Next: results.md §9 from D14–D17.**
 
 ## Goal (from task.md)
 Compare three variants of Spring PetClinic (task 01 app, built from `../spring-petclinic`):
@@ -26,6 +26,9 @@ Results folder: `results/03-java-native/`.
 | Export config | **Mirror the agent:** OTLP http/protobuf to the same discard collector, BSP 65536/4096/200, metrics and logs exporters off, every request sampled. Agent and native differ only in how the library is injected. |
 | Performance scope | **Same as task 01:** same rates (20/40/60% of task 01's calibrated max), 30-minute runs, 60% ×2. All three variants are re-run in one interleaved campaign. No JFR variant. |
 | Environment | The saved Java distro `Ubuntu-24.04`; the .NET distro is shut down (task.md). |
+| Final layout (2026-10-02 21:30) | **Two runs at every RPS point**: 3 variants × 60/40/20% × 2 = 18 runs (~9.5 h). D11 gate before it, which chains automatically if it passes. |
+| Explanation (2026-10-02 22:00) | results.md needs a detailed answer to why native is cheaper than the agent. Inputs: the final campaign + D12 (profile attribution) + D13 (ablations, inventory). Order: final overnight, D12–D13 on 2026-10-03. |
+| Analysis periods (2026-10-03) | Per load level: best continuous 5-min period (lowest CPU CV of the worst run) in each of the two repetitions, keep the better one; only these 3 periods are used for all metrics and shown (shaded) on the charts. Tools: pickwindow.py, windows.py, stable-window.sh. |
 | Process (2026-10-02, mid-task) | setup.md (with an explanation of the native instrumentation and code snippets) and tests.md must be ready **before** real measurements. Keep `raw/smoke/`. |
 
 ## Plan
@@ -38,9 +41,12 @@ Results folder: `results/03-java-native/`.
 | 4 | Trace comparison tool + capture; **accepted: keys 98.2–100%, values 94.7–96.3%, identical span trees**; snapshots in setup.md §2.3 | ✅ |
 | 5 | Scripts made variant-aware (baseline/native/agent), Δ agent vs native, spans/request; smoke test passed | ✅ |
 | 6 | setup.md (incl. §1.5 step-by-step with code) and tests.md | ✅ approved 2026-10-02 |
-| 7 | P1: native burn-in/flatness probe at 60% (~31 min), `probe-then-final.sh` | 🔄 started 09:15 |
-| 8 | Final campaign: baseline/native/agent at 60/40/20%, 60% ×2 (~6.3 h) | ⏳ chained after P1 |
-| 9 | results.md | ⏳ |
+| 7 | P1: native burn-in/flatness probe at 60% (~31 min), `probe-then-final.sh` | ❌ saturated (tests.md §6.3); investigating |
+| 7b | D8–D10 diagnostics (class path), bundle jar built, trace re-check on bundle (PASS, `raw/traces-bundle`) | ✅ |
+| 7c | D11 gate: bundle native vs baseline/agent at 60% ([`raw/diag-bundle`](../../results/03-java-native/raw/diag-bundle/comparison.md)) | ✅ PASS 21:55 (no host.csv data, E4) |
+| 8 | Final campaign: baseline/native/agent, 60/40/20% × 2 = 18 runs (~9.5 h), `final.sh` | ✅ 22:04–07:06, 18/18 flat, all delivered |
+| 8b | Diagnostics (tests.md §11, renumbered D14–D17 because D12/D13 are debug-log entries): D16 inventory ✅; agent-min trace check ✅ (100%/100%); D14 profiles, D15 ablations, D17 NMT | 🔄 started 09:29 |
+| 9 | results.md | ✅ draft 2026-10-03; §9 to finalize after D12–D13 |
 
 ## Findings so far
 - **F1** The agent's 6.15 spans/request come from Tomcat (server span), Spring Data (repository spans), Hibernate (`Session.find`, `SELECT <entity>`, `Transaction.commit`) and JDBC. Controller/view spans are off by default in 2.31.1.
@@ -55,3 +61,19 @@ Results folder: `results/03-java-native/`.
 ## Environment state
 - `Ubuntu-24.04` running in NAT mode with `wsl-keepalive`; `Ubuntu-24.04-dotnet` stopped. Affinity 0x55555555 applied 09:05 (lost on any `wsl --shutdown`). High performance power plan active.
 - **E1** The WSL VM restarted at 09:06:05 (cause unknown, after the affinity had been applied at ~09:05): affinity lost and keep-alive gone. The aborted runs ran without affinity (unused anyway). Re-applied at 09:14; VM uptime checked before launching P1. Check `/proc/uptime` before every launch.
+- **F6** P1: native CPU per request 0.675 ms (+54% vs task-01 baseline, agent +9.8%) at the same 6.15 spans/request → saturated at 60% (4,774 of 5,160 req/s, p50 169 ms). Being profiled.
+- **F8** D8 hypothesis test (60%, 5+3 min, [`raw/diag-classpath`](../../results/03-java-native/raw/diag-classpath/comparison.md)): CPU/request baseline 0.496, `native-off` (152-jar class path, SDK off) 0.593 (+19.5%), native 0.564 (+13.6%), agent 0.493 (≈ baseline). The class path alone explains the native overhead; tracing itself adds ~nothing on top.
+- **F9** D9 trimmed native (134 jars, [`raw/diag-trimmed`](../../results/03-java-native/raw/diag-trimmed/comparison.md)): still 0.616 ms/req (+34% vs baseline 0.459), p99 453 ms → not enough.
+- **F10** D10 JFR at 60% (`/opt/perf/runs/t03/diag-profile60`): classpath lookup (`ClassPathResource.resolveURL` from `PathResourceResolver`) = 41.0% of samples in native vs 28.9% in agent. Fix: OTel library shaded into one jar (`otel-bundle`, 94 libs like baseline+1); built (`/opt/perf/app03-native`, d9ea833), **not yet measured, trace equivalence not yet re-checked**.
+- **F7** Profile (D7/D8): no OTel code hotspot; the extra native CPU sits in classpath resource lookups (one per page link, misses walk all jars). Native's class path has 152 jars vs 93; the agent's jar is outside the app class path. User expectation (2026-10-02): native CPU and RAM should be between baseline and agent, slightly below agent; +50% over agent = a problem to find.
+- **E2** Power outage ~11:25 (last VM boot 11:22–11:23; WSL back 21:25). Affinity reset to ffff, keep-alive inactive, `Ubuntu-24.04-dotnet` found running. No run was in progress (D11 not started).
+- **E3** 21:30 recovery: `Ubuntu-24.04-dotnet` terminated, `vm-verify.sh --start` all OK (NAT, skew 0, keep-alive), High performance plan, affinity 0x55555555 re-applied.
+- **F11** D11 gate (60%, 5+3 min): CPU/req baseline 0.398, native 0.448 (+12.7%), agent 0.475 (+19.4%); p99 1.87 / 3.03 / 3.69 ms; RSS +25 MB native, +67 MB agent; startup native 3.5 s vs agent 5.1 s. All delivered, all flat. Native now sits between baseline and agent, matching the user's expectation.
+- **E4** After the 21:25 boot the `WSLInterop` binfmt entry was missing, so `powershell.exe` could not run from WSL → `host.csv`/`host-cpus.csv` were empty in the D11 runs (no host freq/busy/steal). Re-registered 21:58 (`echo ':WSLInterop:M::MZ::/init:PF' > /proc/sys/fs/binfmt_misc/register`), sampler verified. Add this check to pre-launch.
+- **F12** Final campaign (2 runs per point, ± = between runs). CPU per request vs baseline: native +9.1 / +10.7 / +11.2%, agent +8.0 / +10.3 / +11.3% at 20 / 40 / 60%. **Native vs agent on CPU = +1.0 / +0.3 / −0.1%, i.e. no difference** (the gate's −5.9% was a short single-run effect). Native is lower on memory: live heap −12 to −14 MB, metaspace −10 MB, RSS −39 to −46 MB at 40/60% (at 20% one native run had RSS 1,518 MB, an outlier). Native is also lower on startup: −35 to −41% time to ready, −37 to −44% startup CPU, −2,230 classes. Latency is equal at 20/40%. At 60% native's p90 and p99 are higher (1.43 vs 1.15 ms, 3.66 vs 3.09 ms) and it dropped ~300 requests per run vs ~20; the second native run had a 2-minute CPU bump (2.58–2.62 cores, strict flatness "no").
+- **F13** Headline at 60% (run 1): CPU/req +10.0% native, +12.8% agent (agent vs native +2.5%; with run 2 −2.2%, mean +0.1% → not resolvable). RSS +19 / +47 MB, live heap +7 / +24 MB, p99 +0.93 / +0.83 ms.
+- **F14** On the chosen periods: CPU/req native +8.6 / +10.6 / +11.0%, agent +8.1 / +10.2 / +13.6% (agent vs native −0.5 / −0.3 / +2.4%; sign at 60% not stable across repetitions). Fixed memory (metaspace + code cache + mapped jars) native +20 MB vs agent +43 MB; live heap +7–8 vs +23–24 MB. p99 native/agent +0.03/+0.04, +0.10/+0.12, +0.66/+0.85 ms. 20% native r1 is the RSS-outlier run (+124 MB).
+- **F15** 2026-10-03: whole-window outputs of the final campaign moved to `raw/final/whole-window/` (reference only); every chart and number in results.md now comes from `raw/final/stable/` (chosen periods, 3 analysed runs per variant, startup included). Chart captions are period-aware.
+- **F16** 2026-10-03: RSS conditions added to the period rule (flat ≤ 10 MB, level ≤ 30 MB from the variant median) after the native 20% r1 RSS outlier (+93 MB from startup) and baseline 40% r1 RSS step. Results: CPU/req native +9.5 / +10.3 / +11.0%, agent +7.9 / +9.7 / +13.6%; RSS native +37 / +34 / +17, agent +73 / +62 / +45 MB; RSS + metaspace (user's view; double-counts metaspace) native +51 / +48 / +31, agent +98 / +86 / +69 MB. Charts: error bars on every point (inside-period SD; snapshots: SD across analysed runs), value-only labels, new 07-memory-breakdown.
+- **F17** D16 (2026-10-03): agent loads 180 instrumentation modules, transforms 234 classes (51 JDK executor/thread classes, class loaders, Logback, Hikari background tasks among them); native transforms none, 7 OTel auto-configurations active. `agent-min` (tomcat, servlet, spring-webmvc, spring-data, hibernate, jdbc only) produces identical traces to the agent.
+- **E5** 2026-10-03 09:28: Python edits on Windows had written CRLF into bench.env (and .py/.md files): bash could not source bench.env. All converted back to LF; pre-launch check now rejects CRLF scripts. Affinity re-assert UAC prompt was not confirmed; the VM has not restarted since the affinity was applied (2026-10-02 ~21:35), so it still holds.

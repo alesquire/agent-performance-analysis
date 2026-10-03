@@ -11,6 +11,7 @@
   * setup.md. Describes environment preparation and architecture
   * tests.md describes tests that are performed
   * results.md. Measurements analysis
+  * all images used in setup.md, tests.md, results.md should be stored to dedicated filder `images`, images could be copied if needed. The final image versions should be used.
 
 ### Tasks
 * [Done] [01-java-agent](01-java-agent)
