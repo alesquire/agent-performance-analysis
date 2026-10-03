@@ -2,7 +2,7 @@
 
 Task: [plan/03-java-native/task.md](../../plan/03-java-native/task.md). Environment and instrumentation: [setup.md](setup.md). Results: [results.md](results.md) (after the campaign).
 
-> **Status (2026-10-03): final campaign complete (18/18 runs valid; analysis on the chosen periods in [`raw/final/stable/`](raw/final/stable/comparison.md), whole-window reference in [`raw/final/whole-window/`](raw/final/whole-window/comparison.md)); [results.md](results.md) written. All metrics come from one 5-minute period per load level, chosen by the rule in §8 (D13 in §10). Next: diagnostics D12–D13 (§11).**
+> **Status (2026-10-03 13:30): all measurements and diagnostics done; results.md final. Final campaign complete (18/18 runs valid; analysis on the chosen periods in [`raw/final/stable/`](raw/final/stable/comparison.md), whole-window reference in [`raw/final/whole-window/`](raw/final/whole-window/comparison.md)); [results.md](results.md) written. All metrics come from one 5-minute period per load level, chosen by the rule in §8 (D13 in §10). Next: diagnostics D12–D13 (§11).**
 
 The method is task 01's ([01 tests.md](../01-java-agent/tests.md)), unchanged except for the variants. This document repeats what a reader needs to follow the runs and links to task 01 for the background (why an open-model load test and not JMH, the flatness analysis, the fixes to the environment).
 
@@ -250,10 +250,19 @@ Hypotheses:
 | **D16** | Inventory ([`scripts/diag-inventory.sh`](scripts/diag-inventory.sh)): the agent's loaded instrumentation modules and transformed classes (debug log), the starter's active auto-configurations (condition report); startup + every page 3 times | startup only | H1, H3 (what is instrumented) |
 | **D17** | Native Memory Tracking (`-XX:NativeMemoryTracking=summary`) at 20%: baseline, native, agent; 7 min warmup + 5 min measure | 3 × 12 min | H3, H5 |
 
-Script: [`scripts/diag-d14-d17.sh`](scripts/diag-d14-d17.sh) (D14 → D15 → D17, ~3.7 h). Results go to `raw/diag-d14/`, `raw/diag-ablation/stable/`, `raw/diag-nmt/`, and the conclusions to results.md §9.
+Script: [`scripts/diag-d14-d17.sh`](scripts/diag-d14-d17.sh) (D14 → D15 → D17, ~3.7 h); profile categories [`scripts/diag-categories.py`](scripts/diag-categories.py), chart [`scripts/diag-plots.py`](scripts/diag-plots.py). Results go to `raw/diag-d14/`, `raw/diag-ablation/stable/`, `raw/diag-nmt/`, and the conclusions to results.md §9.
 
 ### D16 result (2026-10-03 09:25): ✅
 
 [`raw/diag-inventory/inventory.md`](raw/diag-inventory/inventory.md):
 - **Agent:** 180 instrumentation modules loaded, each matched against every class the application loads. **234 classes transformed**: 51 JDK executor/thread classes (context propagation), 39 Hibernate, 38 Tomcat/servlet, 32 other Spring, 27 Spring Web MVC, 22 Hikari/H2, plus class loaders (`ClassLoader`, `BuiltinClassLoader`), Logback (`Logger`, `LoggingEvent`) and Hikari's background tasks. Many of these produce no span in PetClinic.
 - **Native:** no bytecode is transformed. 7 OpenTelemetry auto-configurations are active (SDK, Spring Web MVC filter, JDBC `DataSource` wrapper, `@WithSpan` aspect, Logback appender, runtime metrics, scheduling), plus the application's own `tracing` package.
+
+### D14, D15, D17 results (2026-10-03 09:29–13:10): ✅
+
+Analysis and conclusions: [results.md §9](results.md#9-why-native-and-agent-differ-where-they-do).
+- **D14** ([`raw/diag-d14/`](raw/diag-d14/)): OTel code costs **34 µs per request in both** native and agent (instrumentation 13, export 11, context 5, SDK 4–5 µs). Allocations are +11% in both. A bug in the first analysis (the agent's shaded `context` classes were classified as application) was fixed in `diag-categories.py` before the results were written.
+- **D15** ([`raw/diag-ablation/stable/`](raw/diag-ablation/stable/windows.md)): the period rule chose repetition 1, minutes 0–5. Repetition 2 had no period with flat, normal RSS (only 1 candidate per repetition, since the measure window is 5 min).
+  - `agent-min` ≈ agent in CPU (+0.7%), but −20 MB RSS, −0.5 s and −1.7 CPU-s startup;
+  - export costs 0.025 ms (native) and 0.011 ms (agent) per request in this repetition, and 0.010 / 0.031 ms in the other: ±0.01 ms between runs.
+- **D17** ([`raw/diag-nmt/`](raw/diag-nmt/)): JVM-tracked memory +28 MB (native) vs +55 MB (agent) over baseline. The agent has more class metadata (+10 MB vs native), code (+8 MB), instrumentation work memory (+6 MB) and a mapped jar (+10 MB). Native has +15 MB outside the JVM's tracking.

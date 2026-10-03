@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-02
 
-**State (2026-10-03 09:30): results.md final for the measurements (analysis periods, all charts regenerated). Diagnostics running as `bench-campaign` (`diag-d14-d17.sh`): D14 JFR profiles (09:29–~10:07), D15 ablations (~10:07–~12:40), D17 NMT (~12:40–~13:20). D16 inventory done. Next: results.md §9 from D14–D17.**
+**State (2026-10-03 13:30): all measurements and diagnostics done (D14–D17 09:29–13:10); results.md final, incl. §9 why native and agent differ. Task ready for review.**
 
 ## Goal (from task.md)
 Compare three variants of Spring PetClinic (task 01 app, built from `../spring-petclinic`):
@@ -45,8 +45,8 @@ Results folder: `results/03-java-native/`.
 | 7b | D8–D10 diagnostics (class path), bundle jar built, trace re-check on bundle (PASS, `raw/traces-bundle`) | ✅ |
 | 7c | D11 gate: bundle native vs baseline/agent at 60% ([`raw/diag-bundle`](../../results/03-java-native/raw/diag-bundle/comparison.md)) | ✅ PASS 21:55 (no host.csv data, E4) |
 | 8 | Final campaign: baseline/native/agent, 60/40/20% × 2 = 18 runs (~9.5 h), `final.sh` | ✅ 22:04–07:06, 18/18 flat, all delivered |
-| 8b | Diagnostics (tests.md §11, renumbered D14–D17 because D12/D13 are debug-log entries): D16 inventory ✅; agent-min trace check ✅ (100%/100%); D14 profiles, D15 ablations, D17 NMT | 🔄 started 09:29 |
-| 9 | results.md | ✅ draft 2026-10-03; §9 to finalize after D12–D13 |
+| 8b | Diagnostics D14–D17 (tests.md §11): D16 inventory, agent-min trace check (100%/100%), D14 profiles, D15 ablations, D17 NMT | ✅ 13:10 |
+| 9 | results.md | ✅ final 2026-10-03 13:30 |
 
 ## Findings so far
 - **F1** The agent's 6.15 spans/request come from Tomcat (server span), Spring Data (repository spans), Hibernate (`Session.find`, `SELECT <entity>`, `Transaction.commit`) and JDBC. Controller/view spans are off by default in 2.31.1.
@@ -77,3 +77,4 @@ Results folder: `results/03-java-native/`.
 - **F16** 2026-10-03: RSS conditions added to the period rule (flat ≤ 10 MB, level ≤ 30 MB from the variant median) after the native 20% r1 RSS outlier (+93 MB from startup) and baseline 40% r1 RSS step. Results: CPU/req native +9.5 / +10.3 / +11.0%, agent +7.9 / +9.7 / +13.6%; RSS native +37 / +34 / +17, agent +73 / +62 / +45 MB; RSS + metaspace (user's view; double-counts metaspace) native +51 / +48 / +31, agent +98 / +86 / +69 MB. Charts: error bars on every point (inside-period SD; snapshots: SD across analysed runs), value-only labels, new 07-memory-breakdown.
 - **F17** D16 (2026-10-03): agent loads 180 instrumentation modules, transforms 234 classes (51 JDK executor/thread classes, class loaders, Logback, Hikari background tasks among them); native transforms none, 7 OTel auto-configurations active. `agent-min` (tomcat, servlet, spring-webmvc, spring-data, hibernate, jdbc only) produces identical traces to the agent.
 - **E5** 2026-10-03 09:28: Python edits on Windows had written CRLF into bench.env (and .py/.md files): bash could not source bench.env. All converted back to LF; pre-launch check now rejects CRLF scripts. Affinity re-assert UAC prompt was not confirmed; the VM has not restarted since the affinity was applied (2026-10-02 ~21:35), so it still holds.
+- **F18** D14–D17: OTel code = 34 µs/request in both variants (same proportions); allocations +11% in both; agent-min = agent in CPU but −20 MB RSS, −1.7 CPU-s startup; export ≈ 0.01–0.03 ms/request in both; NMT: JVM-tracked +28 MB native vs +55 MB agent (agent: class metadata, code, instrumentation work memory, mapped jar), native +15 MB outside NMT.

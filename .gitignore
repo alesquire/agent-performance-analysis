@@ -32,3 +32,4 @@ bin/
 /jmh/
 /.idea/
 /JFR.iml
+/opentelemetry-demo/

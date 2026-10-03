@@ -1,6 +1,6 @@
 # Results: baseline vs native OpenTelemetry vs OpenTelemetry agent on Spring PetClinic
 
-> **Status: measurements final, explanation preliminary.** The data come from the **final campaign** (2026-10-02 22:04 – 2026-10-03 07:06, 18 runs). Every number, table and chart in §1–§6 and §8 is calculated from **one 5-minute analysis period per load level** (§2, §8). Figures from other data are labelled as such (§7 diagnostics, §8 sensitivity, §10 task 01). §9 ("why the two tracing variants differ where they do") is based on what these runs show. The profiling and ablation runs that test it (D14–D17, [tests.md §11](tests.md#11-why-native-and-agent-differ-diagnostics-d14d17-2026-10-03)) are running.
+> **Status: final.** The data come from the **final campaign** (2026-10-02 22:04 – 2026-10-03 07:06, 18 runs). Every number, table and chart in §1–§6 and §8 is calculated from **one 5-minute analysis period per load level** (§2, §8). Figures from other data are labelled as such (§7 and §9 diagnostics, §8 sensitivity, §10 task 01). §9 explains the differences with the diagnostic runs D14–D17 ([tests.md §11](tests.md#11-why-native-and-agent-differ-diagnostics-d14d17-2026-10-03)).
 > Environment and the two instrumentation approaches: [setup.md](setup.md). Method: [tests.md](tests.md), unchanged from [task 01](../01-java-agent/tests.md).
 > Data and charts: [`raw/final/stable/`](raw/final/stable/). Reference only (not used for the results): the whole measure window of all 18 runs, [`raw/final/whole-window/`](raw/final/whole-window/).
 
@@ -123,7 +123,7 @@
 
 - **Native needs about half of the agent's extra memory**: about half of its RSS overhead, and half of its fixed memory. Native's classes are only the library code the application actually uses. The agent carries its whole toolkit: the bytecode-transformation engine (ByteBuddy), the muzzle safety checks, and helper classes for every instrumentation that matched. It also has its own class loaders and a mapped 20+ MB jar.
 - **Fixed memory is the same at every load level** (±1 MB), so it is the most reliable memory comparison. The rest of RSS (native allocations outside the JVM's tracked areas) varies by ~20 MB between levels in both tracing variants, and is not further attributed (Native Memory Tracking was not used because it costs CPU).
-- **The agent keeps ~13–17 MB more live data on the heap.** Likely candidates are its caches (type-matching caches, `VirtualField` weak maps, class-loader lookups). D14 will check this with an allocation profile (§9).
+- **The agent keeps ~13–17 MB more live data on the heap.** Part of it is the agent's caches. Disabling the unused instrumentations (`agent-min`) removes ~5 MB of it, and switching off export removes another 7–9 MB in both variants (queued spans); see §9.2.
 
 ---
 
@@ -229,20 +229,82 @@ The overheads against baseline agree within ~2 points. The native-vs-agent diffe
 
 ---
 
-## 9. Why native and agent differ where they do (preliminary)
+## 9. Why native and agent differ where they do
 
-**What the data establishes:**
+Four diagnostics answer this ([tests.md §11](tests.md#11-why-native-and-agent-differ-diagnostics-d14d17-2026-10-03)), all run on 2026-10-03 separately from the final campaign:
+- **D14:** a JFR CPU and allocation profile at 60%;
+- **D15:** ablations at 60%, analysed with the period rule;
+- **D16:** an inventory of what each variant instruments;
+- **D17:** Native Memory Tracking at 20%.
 
-1. **Per-request CPU is set by the library, not by how it is attached.** Both variants run the same instrumentation API and SDK code for every span: span creation, attribute extraction, context propagation, the batch span processor and the OTLP exporter. They export the same 6.15 spans per request, so their CPU per request is the same within ~2.5%, with no consistent sign. The agent's extra mechanics on the request path are not resolvable as a cost: bytecode advice inlined into hot methods, `VirtualField` lookups, its hooks into class loading and resource lookup, and instrumentations that run without producing spans (executors, Logback MDC). Neither are native's own extras (Spring AOP and JDK proxies around repositories and the `EntityManager`).
-2. **Fixed costs are set by how the library is attached.** The agent brings a general-purpose machine: a transformation engine, matchers for ~250 instrumentations, muzzle checks, its own class loaders and a 20+ MB jar. Native brings only the library code the application uses, wired by Spring. That's the whole difference in **RSS (−28…−36 MB), fixed memory (+20 vs +43 MB), live heap (−13…−17 MB), classes (−2,230 at ready) and startup (−1.55 s, −4.8 CPU-s)**.
-3. **Packaging can matter more than either** (§7), but only for applications with request-time classpath lookups.
-4. **Not explained yet:** native's larger run-to-run variation at 60% (CPU per request differs by 4% between repetitions, one repetition had a CPU bump and a higher tail), and the one native run with ~90 MB of extra RSS from startup.
+They are single runs per variant (D15: the better of 2 repetitions), so differences of a few µs or a few MB are within run-to-run noise.
 
-**Still open** (D14–D17, [tests.md §11](tests.md#11-why-native-and-agent-differ-diagnostics-d14d17-2026-10-03)), to make points 1, 2 and 4 a measured breakdown rather than an inference:
-- **D14, CPU, allocation and lock/wait profiles** of the current builds at 60%, split by category: app, classpath lookup, OTel SDK/export, instrumentation code, context propagation, GC/JIT. Expected: identical SDK/export share in both, and an agent instrumentation share within a few % of native's proxies. For point 4: thread-park/monitor-wait events and GC pauses over a full run, 
-- **D15, agent ablations:** the agent with only the span-producing instrumentations on (does it get cheaper than native?), and both variants with export off (is the export cost identical?).
-- **D16, the inventory** (done): the agent loads 180 instrumentation modules and transforms 234 classes, 51 of them JDK executor classes; native transforms none and activates 7 OpenTelemetry auto-configurations ([`raw/diag-inventory/inventory.md`](raw/diag-inventory/inventory.md)).
-- **D17, Native Memory Tracking** at 20% for the memory breakdown and native's RSS variability.
+### 9.1 Per-request CPU: the same library code runs in both
+
+![CPU per request by category, D14](images/08-cpu-by-category.png)
+
+| D14, 60%, µs per request | baseline | native | agent |
+|---|---|---|---|
+| CPU per request (measured, JFR on) | 460 | 484 | 503 |
+| **OTel code, total** | 0 | **34** | **34** |
+| of which instrumentation (agent advice / native filter, `DataSource` wrapper, proxies) | – | 13 | 13 |
+| of which API / context | – | 5 | 5 |
+| of which SDK (span start/end, attributes) | – | 4 | 5 |
+| of which export (batch processor, OTLP) | – | 11 | 11 |
+| Classpath resource lookup | 128 | 111 | 131 |
+| Application (Tomcat, Spring, Hibernate, Thymeleaf, H2) | 332 | 340 | 338 |
+| Allocations, relative to baseline (sampled bytes) | 100% | +11.1% | +11.4% |
+| of which by OTel code | – | 6.1% of all | 6.6% of all |
+
+- **The OpenTelemetry code costs exactly the same in both variants: 34 µs per request (~5.5 µs per span), in the same proportions.** Instrumentation is 13 µs, export 11, context 5, SDK 4–5. The agent's way of attaching (advice woven into Tomcat, Spring and Hibernate methods, `VirtualField` lookups) and native's (a servlet filter, a `DataSource` wrapper, AOP and JDK proxies) end up costing the same 13 µs. Neither shows a separate hotspot.
+- **Both allocate ~11% more**, which matches the 10–12% more young GCs in §3. That part of the overhead is paid in GC threads and is not visible in these Java-thread samples.
+- The remaining differences between the variants are in non-OTel code (classpath lookup 111–131 µs, application 332–340 µs). In these single runs that is run-to-run variation, not an effect of tracing.
+
+![D15 ablations at 60%: CPU](images/09-ablation-cpu.png)
+
+| D15, 60%, CPU per request (repetition 1, minutes 0–5)¹ | ms | vs baseline | what it tests |
+|---|---|---|---|
+| baseline | 0.429 | | |
+| native | 0.476 | +0.048 (+11.1%) | |
+| **native-noexport** (spans created, not exported) | 0.452 | +0.023 (+5.4%) | export costs ~0.025 ms of native's overhead |
+| agent | 0.471 | +0.042 (+9.8%) | |
+| **agent-noexport** | 0.460 | +0.031 (+7.3%) | export costs ~0.011 ms of the agent's overhead |
+| **agent-min** (only the span-producing instrumentations: tomcat, servlet, spring-webmvc, spring-data, hibernate, jdbc; identical traces) | 0.474 | +0.046 (+10.6%) | the agent's other instrumentations save nothing measurable |
+
+¹ The period rule (§8) chose repetition 1. Repetition 2 had no period with flat, normal RSS. For reference, repetition 2's whole window gives export costs of 0.010 ms (native) and 0.031 ms (agent), and agent-min 2.8% below the agent. The export cost and the agent-min difference therefore vary by ±0.01 ms between runs, and only their size is meaningful.
+
+- **H1 (always-on agent instrumentation) is rejected for CPU.** The agent loads 180 instrumentation modules and changes 234 classes, including JDK executors, class loaders, Logback and Hikari's background tasks (D16, [`raw/diag-inventory/inventory.md`](raw/diag-inventory/inventory.md)). Turning off everything except the six span-producing instrumentations (`agent-min`, same traces) does not change CPU per request beyond run-to-run noise (+0.7% in the analysed run, −2.8% in the other). In PetClinic those instrumentations run rarely or do nothing on the request path.
+- **H4 (same SDK and exporter) is confirmed.** Export is ~0.01–0.03 ms per request in both, a quarter to a half of the tracing overhead depending on the run. The rest (span creation, attributes, context, instrumentation, extra GC) remains with export off. The profile (D14) puts export at 11 µs in both.
+- **H2 (how the code is attached) makes no measurable difference per request**, as shown by the identical instrumentation share in D14.
+
+### 9.2 Fixed costs: the agent brings a general-purpose machine
+
+![D15 ablations at 60%: memory](images/10-ablation-memory.png)
+
+| D17, 20%, Native Memory Tracking, committed MB | baseline | native | agent | native vs baseline | agent vs baseline |
+|---|---|---|---|---|---|
+| RSS (whole process) | 1,396 | 1,440 | 1,469 | +44 | +73 |
+| **JVM-tracked total (NMT)** | 1,327 | 1,356 | 1,382 | **+28** | **+55** |
+| Java heap (fixed) | 1,024 | 1,024 | 1,024 | 0 | 0 |
+| Class metadata (Class + Metaspace) | 99.5 | 113.6 | 123.9 | +14.1 | +24.4 |
+| Code (JIT code cache, committed) | 63.8 | 71.9 | 79.5 | +8.1 | +15.7 |
+| Symbols | 19.4 | 22.2 | 23.5 | +2.8 | +4.1 |
+| Internal + arena chunks (agent: instrumentation/JVMTI work memory) | 2.3 | 2.3 | 8.3 | 0 | +6.0 |
+| Threads, GC, synchronization, modules, NMT itself | 93.8 | 96.6 | 97.2 | +2.8 | +3.4 |
+| **Outside the JVM's tracking** (RSS − NMT: malloc arenas, mapped files) | 69 | 84 | 87 | **+15** | **+18** (of which mapped agent jar +10) |
+
+- **The agent's extra memory is its machinery.** It has 10 MB more class metadata and 8 MB more compiled code than native, because the agent's own classes come on top of the same library: ByteBuddy, muzzle checks, matchers and helpers for 180 modules. It also needs 6 MB of instrumentation work memory that native doesn't need at all, and a mapped 20+ MB jar (+10 MB resident). Native's JVM-tracked overhead is about half of the agent's (+28 vs +55 MB).
+- **`agent-min` shows how much of this is due to the unused instrumentations.** It is 20 MB smaller in RSS, 3 MB smaller in metaspace, loads 813 fewer classes, and starts 0.5 s and 1.7 CPU-s faster than the full agent (D15). The rest is the agent's fixed cost, whatever is instrumented.
+- **Export holds memory, too.** Without export, the live heap is 7–9 MB smaller in both variants (the batch processor's queued spans) and metaspace ~5 MB smaller (exporter classes not loaded).
+- **The agent's extra live heap** (+13–17 MB over native in §4) is partly its caches. The profile attributes 6.6% of the agent's allocations to OTel code against 6.1% for native. The remaining part is not attributed in these runs.
+- **Native's extra memory outside the JVM's tracking (+15 MB, D17)** explains why native's RSS varies more than its JVM areas. Its JVM-tracked areas are as deterministic as the other variants' (metaspace 111.6 MB in every run). The one native run with +90 MB RSS (§8) is most likely the same kind of native allocation (malloc arenas) grown further. It was not reproduced in D17, so this is not confirmed.
+
+### 9.3 Summary
+
+1. **Per request, native and agent run the same OpenTelemetry code with the same cost** (34 µs of OTel code per request at 6.15 spans, plus ~11% more allocation). The way the library is attached and the agent's extra instrumentations don't change CPU per request measurably (D14, D15).
+2. **The fixed costs are the agent's general-purpose machinery**: its own classes, compiled code, instrumentation work memory, a mapped jar, and bytecode transformation at startup (+1.5 s, +4.8 CPU-s over native). Disabling unused instrumentations (`agent-min`) recovers about a third of that (−20 MB, −1.7 CPU-s), not all of it.
+3. **Packaging can matter more than either** (§7): 59 extra jars on the class path cost more CPU than all the tracing, but only in applications with request-time classpath lookups.
+4. **Export is a quarter to a half of the per-request overhead in both variants.** Sampling or a lower export volume reduces it equally for both.
 
 ---
 
@@ -277,7 +339,9 @@ The agent's overhead reproduces within ~1 point of CPU at 20% and 40%. At 60% th
 1. **Choose between agent and native for operational reasons, not for CPU.** With the same spans, both cost ~10% CPU per request.
 2. **Native saves memory and startup time:** about half of the agent's extra memory (~30 MB RSS, ~23 MB fixed memory, ~15 MB heap), and about four fifths of the agent's extra startup (+0.4 s instead of +1.9 s; +1.2 instead of +6.0 CPU-s). That matters for many small instances, tight memory limits, small CPU limits at startup, or fast scale-out.
 3. **Package native OTel as one jar** (or check the class path) if the application does classpath lookups at request time. Template engines, static resource resolution and `getResource()` in filters all do. 59 extra jars cost +20% CPU per request in PetClinic before any span was created (§7).
-4. **Budget for either variant as task 01 recommends:** ~10% more CPU and CPU headroom near saturation, the raised batch export settings above ~2,000 req/s, and readiness probes with the startup margin of the chosen variant.
+4. **With the agent, disable the instrumentations the application doesn't need** (`otel.instrumentation.common.default-enabled=false` plus the needed ones). In PetClinic this kept the traces identical and saved ~20 MB RSS and ~1.7 CPU-s of startup, but no per-request CPU (§9.2).
+5. **To reduce the per-request cost, reduce what is exported** (sampling, fewer spans). Export is a quarter to a half of the tracing overhead in both variants (§9.1).
+6. **Budget for either variant as task 01 recommends:** ~10% more CPU and CPU headroom near saturation, the raised batch export settings above ~2,000 req/s, and readiness probes with the startup margin of the chosen variant.
 
 ---
 
@@ -290,6 +354,10 @@ The agent's overhead reproduces within ~1 point of CPU at 20% and 40%. At 60% th
 | [`raw/final/runs/`](raw/final/runs/) | Per-run files of all 18 runs |
 | [`raw/diag-bundle/`](raw/diag-bundle/) | D11 gate: the one-jar native build at 60% (single 5 + 3 min runs) |
 | [`raw/diag-trimmed/`](raw/diag-trimmed/), [`raw/diag-classpath/`](raw/diag-classpath/), [`raw/p1-native/`](raw/p1-native/) | Class-path diagnostics (§7): 134-jar build, native-off, the 152-jar burn-in probe |
-| [`raw/traces/`](raw/traces/), [`raw/traces-bundle/`](raw/traces-bundle/) | Trace equivalence (152-jar build and the measured one-jar build) |
+| [`raw/traces/`](raw/traces/), [`raw/traces-bundle/`](raw/traces-bundle/), [`raw/traces-agent-min/`](raw/traces-agent-min/) | Trace equivalence (152-jar build, the measured one-jar build, agent-min vs agent) |
+| [`raw/diag-d14/`](raw/diag-d14/) | D14: JFR profiles at 60%, CPU and allocation by category (`*/categories.json`), lock sites, `08-cpu-by-category.png` |
+| [`raw/diag-ablation/stable/`](raw/diag-ablation/stable/) | D15: ablations at 60% (agent-min, native/agent-noexport) on the analysis period |
+| [`raw/diag-inventory/`](raw/diag-inventory/) | D16: what the agent transforms, what the starter activates |
+| [`raw/diag-nmt/`](raw/diag-nmt/) | D17: Native Memory Tracking at 20% (`runs/*/nmt.txt`) |
 
 Reproduce: [setup.md](setup.md) (environment, builds), then [`scripts/final.sh`](scripts/final.sh) (= `VARIANTS="baseline;native;agent" REPS=2 DIAG=1 WINDOW=60 campaign.sh final 8600 900 900 "60 40 20"`), then [`scripts/stable-window.sh final 300`](scripts/stable-window.sh). It picks the periods ([`pickwindow.py`](scripts/pickwindow.py): `--rss-step 10 --rss-outlier 30` by default) and re-runs `analyze.py`, `flatness.py`, `plots.py` and `timeline.py` on the chosen runs with `ANALYSIS_WINDOWS` ([`windows.py`](scripts/windows.py)).
