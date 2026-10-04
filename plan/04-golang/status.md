@@ -1,8 +1,8 @@
 # Status — 04-golang (baseline vs native OTel vs compile-time agent, Go)
 
-Last updated: 2026-10-04 00:05
+Last updated: 2026-10-04 13:00
 
-**State (2026-10-04 00:05): FINAL CAMPAIGN RUNNING: run 6 of 18 (60% level, agent r2), ETA ~06:25. Affinity re-applied 20:56 (user approved UAC), gate with affinity ✅ 21:20, final started 21:20. No failed runs so far. After the campaign: analysis-period rule, charts, results.md (plan item 8).**
+**State (2026-10-04 13:00): ALL DONE — final campaign analysed, results.md written. Native and agent cost the same: CPU +9–11%/req (Δ ≤ 0.2%), RSS +10–14 MB (agent +1 MB: binary), startup unchanged. Task ready for review.**
 
 Progress: `wsl -d Ubuntu-24.04-go -- watch -n 5 bash /mnt/d/Puzzle/jfr/JFR/results/04-golang/scripts/progress.sh`
 Do **not** stop the hidden `wsl.exe -d Ubuntu-24.04-go -u root -- sleep infinity` process until the campaign is done: it keeps the VM (and the affinity) alive.
@@ -42,8 +42,8 @@ Results folder: `results/04-golang/` (setup.md ✅, tests.md ✅, results.md ⬜
 | 4 | Trace equivalence: **100% keys / 100% values**, 2 spans per request, all 3 methods; setup.md written | ✅ 10-03 |
 | 5 | Harness (run-one, run-matrix, campaign, calibrate, smoke, gate, runstats, progress) and analysis scripts adapted for Go (analyze, flatness, plots, timeline; tested on smoke) | ✅ 10-03 (pickwindow/stable-window: to verify on the final data) |
 | 6 | tests.md; smoke ✅; calibration ✅ max **39,000 req/s** → levels **23,400 / 15,600 / 7,800** | ✅ 10-03 |
-| 7 | Gate (no affinity) ✅ 14:46; gate with affinity ✅ 21:20; **final campaign 18 runs: running since 21:20, ETA ~06:25 10-04** | 🔄 |
-| 8 | Analysis-period rule (stable-window.sh), charts, results.md (incl. comparison with tasks 01–03) | ⬜ after the campaign |
+| 7 | Gate (no affinity) ✅ 14:46; gate with affinity ✅ 21:20; **final campaign 18 runs ✅ 10-03 21:20 → 10-04 06:22** | ✅ |
+| 8 | Analysis-period rule (stable-window.sh: 20% r1 0–5, 40% r2 1–6, 60% r1 7–12), charts → images/, results.md §1–§12 incl. comparison with tasks 01–03 | ✅ 10-04 13:00 |
 
 ## Log
 | When | What |
@@ -62,6 +62,10 @@ Results folder: `results/04-golang/` (setup.md ✅, tests.md ✅, results.md ⬜
 | 10-03 20:56 | User approved UAC: affinity 0x55555555 confirmed → gate → final started |
 | 10-03 21:20 | Gate with affinity ✅ → final campaign started |
 | 10-04 00:02 | Final: 5 runs done, run 6 (60% agent r2) in warmup; no failures |
+| 10-04 06:22 | Final campaign complete (18 runs) |
+| 10-04 12:35 | Analysis started (user request); whole-window outputs moved to raw/final/whole-window/ (reference) |
+| 10-04 12:45 | stable-window.sh final: periods chosen (CPU CV 0.20–0.38%, all candidates RSS-OK) |
+| 10-04 13:00 | results.md written; tests.md status/§6/§7 updated |
 
 ## Results so far
 **Gate with affinity (10-03 20:56–21:20), 23,400 req/s, 300 s warmup + 180 s measure:**
@@ -113,10 +117,23 @@ Implementation and measurement findings:
 | F9 | **WSL shuts the VM down when no wsl.exe session is active**, even with systemd units running → affinity lost. | Hidden `wsl.exe … sleep infinity` holds the VM; worth adding to the wsl-bench-env skill. |
 | F10 | An unanswered UAC prompt closes after ~2 min. | `chain-after-affinity.ps1` re-asks until approved. |
 
+## Final results (analysis periods)
+| vs baseline | 7,800 req/s | 15,600 req/s | 23,400 req/s |
+|---|---|---|---|
+| CPU/req native / agent | +9.3% / +9.5% | +10.5% / +10.4% | +10.8% / +10.7% |
+| CPU per span native / agent | 12.9 / 13.1 µs | 8.9 / 8.9 µs | 6.8 / 6.8 µs |
+| GC share of extra CPU | 19–20% | 28–29% | 52–53% |
+| RSS native / agent | +9.5 / +9.7 MB | +10.1 / +11.4 MB | +12.9 / +14.0 MB |
+| p99 native / agent | +12% / +12% | +56% / +56% | +94% / +82% |
+
+F11: single-run anomaly agent 60% r2 (heap 11 → 15 MB, p99 drifting 8.7 → 15.7 ms, all spans exported, no errors); not selected by the period rule; cause unknown (results.md §8).
+
 ## Open items
 | # | Item |
 |---|---|
-| O1 | After the campaign: run `stable-window.sh final`, verify pickwindow on Go data, charts, results.md. |
+| O1 | ~~Analysis~~ done 10-04 13:00. |
 | O2 | Smoke and calibration ran without the affinity (D5). Gate and final run with it. Mention in results.md limitations. |
 | O3 | Possible diagnostics (as task 03 D14–D17), only if the user wants: pprof profiles native vs agent, `agent-off` / `*-noexport` ablations. |
 | O4 | Add the VM-hold fix (F9) to the wsl-bench-env skill. |
+| O5 | Optional: repeat agent at 60% to check the F11 anomaly. |
+| O6 | Stop the hidden `wsl.exe … sleep infinity` session and the waiter when the user no longer needs the VM. |

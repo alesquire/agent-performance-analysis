@@ -2,7 +2,7 @@
 
 Task: [plan/04-golang/task.md](../../plan/04-golang/task.md). Environment and instrumentation: [setup.md](setup.md). Results: [results.md](results.md) (after the campaign).
 
-> **Status (2026-10-03 14:25): trace equivalence accepted (§2), smoke test done (§4), calibration done: max 39,000 req/s (§5). Gate check without the affinity passed (§6). Waiting for the affinity (UAC, user; re-asked every ~3 min); then the gate is repeated and the final campaign is chained automatically if it passes.**
+> **Status (2026-10-04 13:00): all measurements done. Gate with affinity ✅ (10-03 21:20), final campaign 18/18 runs valid (10-03 21:20 → 10-04 06:22), analysed on one 5-min period per level ([`raw/final/stable/`](raw/final/stable/comparison.md)); [results.md](results.md) written.**
 
 The method is the one of tasks 01 and 03 ([03 tests.md](../03-java-native/tests.md)): an open-model load test per variant at fixed request rates, fresh processes per run, interleaved runs, and analysis on one stable 5-minute period per load level. This document repeats what a reader needs and lists what is different for Go.
 
@@ -106,6 +106,16 @@ A short interleaved check at the heaviest final level (60%), 3 variants × 1, 30
 
 If the gate fails, the campaign is not started, and the cause is diagnosed (§10).
 
+#### Gate with the affinity (2026-10-03 20:56–21:20): ✅ pass
+
+| 23,400 req/s | App cores | CPU ms/req | p99 ms | RSS MB | Spans/req |
+|---|---|---|---|---|---|
+| baseline | 2.91 | 0.1246 | 3.87 | 37.0 | 0 |
+| native | 3.22 | 0.1378 (+10.6%) | 5.68 | 44.3 | 2.000 |
+| agent | 3.24 | 0.1386 (+11.2%) | 5.13 | 45.5 | 2.000 |
+
+The final campaign started automatically after it ([`raw/gate/`](raw/gate/)).
+
 #### Gate check without the affinity (2026-10-03 14:22–14:46): ✅ pass
 
 Run as a check only ([`gate.sh`](scripts/gate.sh)) while the affinity was lost (D5). Raw: [`raw/gate/`](raw/gate/).
@@ -118,7 +128,7 @@ Run as a check only ([`gate.sh`](scripts/gate.sh)) while the affinity was lost (
 
 No failed requests; dropped 0.01–0.02% of 4.2 M (limit 0.5%). The gate is repeated with the affinity on, directly before the final campaign.
 
-## 7. Final campaign
+## 7. Final campaign (done 2026-10-03 21:20 – 2026-10-04 06:22)
 
 [`final.sh`](scripts/final.sh), chained after the gate. Runs are written to `/opt/perf/runs/t04/final/`, results to `raw/final/`.
 
@@ -138,6 +148,8 @@ Environment checklist before the start (`wsl-bench-env` skill, procedure B):
 - High performance power plan, `vmmemWSL` affinity `0x55555555` (set 2026-10-03 13:55, no VM restart since);
 - keep-alive running;
 - WSL can start Windows programs (`/proc/sys/fs/binfmt_misc/WSLInterop`), so `host.csv` is filled.
+
+Result: 18 of 18 runs valid: no failed requests, dropped ≤ 0.13%, 2.000 spans per request in every traced run, every run flat. Analysis periods: 20% r1 min 0–5, 40% r2 min 1–6, 60% r1 min 7–12 ([`windows.md`](raw/final/stable/windows.md)). One anomaly (agent, 60%, r2: heap and p99 grew during the run), not selected; results.md §8.
 
 Progress: `wsl -d Ubuntu-24.04-go -- watch -n 5 bash /mnt/d/Puzzle/jfr/JFR/results/04-golang/scripts/progress.sh`.
 
