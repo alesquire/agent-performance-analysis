@@ -4,6 +4,7 @@
 #   baseline : branch perf-baseline (no OTel)                -> /opt/perf/bin/pc-baseline
 #   agent    : branch perf-baseline, built with otelc        -> /opt/perf/bin/pc-agent   (+ otelc-matched.json)
 #   native   : branch perf-native (OTel in the source code)  -> /opt/perf/bin/pc-native
+#   native-otelgrpc : branch perf-native-otelgrpc (diagnostic D1: otelgrpc defaults) -> /opt/perf/bin/pc-native-otelgrpc
 # The source of each branch is exported with `git archive` (no working-tree changes) into /opt/perf/src/<variant>.
 set -euo pipefail
 export PATH=/usr/local/go/bin:$HOME/go/bin:$PATH
@@ -14,7 +15,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 BIN=/opt/perf/bin
 mkdir -p "$BIN"
 
-branch() { case $1 in baseline|agent) echo perf-baseline ;; native) echo perf-native ;; esac; }
+branch() { case $1 in baseline|agent) echo perf-baseline ;; native) echo perf-native ;; native-otelgrpc) echo perf-native-otelgrpc ;; esac; }
 
 for v in "${@:-baseline agent native}"; do
   for v in $v; do

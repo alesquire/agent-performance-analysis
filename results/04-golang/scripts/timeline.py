@@ -27,7 +27,7 @@ from windows import WINDOWS, bounds  # noqa: E402
 
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]  # reference categorical slots 1-4
 VARIANT_COLORS = {"baseline": "#2a78d6", "native": "#1baf7a", "agent": "#eb6834",  # same as plots.py
-                  "native-off": "#eda100", "agent-min": "#e87ba4", "native-noexport": "#008300", "agent-noexport": "#4a3aa7"}
+                  "native-off": "#eda100", "agent-min": "#e87ba4", "native-otelgrpc": "#e87ba4", "native-noexport": "#008300", "agent-noexport": "#4a3aa7"}
 INK2, GRID, SURFACE, BAND = "#52514e", "#e4e3df", "#fcfcfb", "#f0efec"
 BUCKET = 10
 REP_STYLES = ["-", (0, (5, 2)), (0, (1, 1.5))]  # r1, r2, r3

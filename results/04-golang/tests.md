@@ -197,3 +197,13 @@ Per run, in the analysis period:
 | D4 | 10-03 | k6's gRPC client CPU ≈ app CPU per request (smoke) | k6 7 vCPUs, PostgreSQL 2, collector 1 (§4) |
 | D5 | 10-03 | **The WSL VM shut down when idle** between commands (13:59:10; new `vmmemWSL` 13:59:33), although `wsl-keepalive` (a systemd unit) was running: systemd units don't count as activity. The affinity set at ~13:55 was lost, so the smoke test (§4) and calibration (§5) ran **without** the one-vCPU-per-core affinity | A hidden Windows-side `wsl.exe … sleep infinity` session holds the VM ([`chain-after-affinity.ps1`](scripts/chain-after-affinity.ps1)). The affinity is re-applied (UAC, user) before the gate → final chain; the final campaign starts only after the affinity is confirmed (`0x55555555`). The calibrated max is kept: the levels are fractions of it, and the gate re-checks headroom with the affinity on |
 | D6 | 10-03 | First gate start: k6 refused the scenario: `preAllocatedVUs` = rate/20 = 1,170 > `maxVUs` 1,000; run-one.sh didn't notice | `preAllocatedVUs` = rate/100 (10x the ~1 ms steady state), `maxVUs` ≥ 2× that; run-one.sh fails when k6 writes no summary |
+
+## 11. Diagnostics after the final campaign (user request 2026-10-04)
+
+| # | Question | Variant / runs | Expected answer |
+|---|---|---|---|
+| D1 | How much does the choice of gRPC instrumentation matter? Native in the final uses a lean hand-written stats handler (F1); a typical developer would use `otelgrpc` with defaults | `native-otelgrpc` (branch `perf-native-otelgrpc` `6e576c3`: only the gRPC handler differs from native, `otelgrpc` v0.70.0 defaults). Traces: same 2 spans, newer RPC attribute names (79.5% keys vs agent, [`raw/traces/snapshot-GetProduct-otelgrpc.md`](raw/traces/snapshot-GetProduct-otelgrpc.md)) | CPU per request native-otelgrpc vs native at 60/40/20% |
+| D2 | Is the final's agent r2 anomaly at 60% (heap 11 → 15 MB, p99 drifting to 15.7 ms) a property of the agent or chance? | agent at 60% repeated twice more, interleaved with baseline and native | does heap/p99 drift reappear in agent runs (and not in native)? |
+
+Layout ([`scripts/diag.sh`](scripts/diag.sh)): `diag-60` = 60% × {baseline, native, agent, native-otelgrpc} × 2 (8 runs); `diag-low` = 40%, 20% × {baseline, native, native-otelgrpc} × 1 (6 runs). 15 + 15 min per run, interleaved, `DIAG=1`; ~7 h. Analysis: the analysis-period rule per campaign (`stable-window.sh`), plus the whole-window drift check of heap and p99 for D2.
+

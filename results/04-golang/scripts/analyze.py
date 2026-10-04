@@ -18,7 +18,7 @@ from pathlib import Path
 
 from windows import bounds
 
-ORDER = ("native-off", "native", "native-noexport", "agent", "agent-off", "agent-noexport")
+ORDER = ("native-off", "native", "native-otelgrpc", "native-noexport", "agent", "agent-off", "agent-noexport")
 
 # gctrace (Go 1.27): "gc 12 @3.456s 1%: 0.02+0.5+0.01 ms clock, 0.1+0.2/0.3/0.4+0.05 ms cpu, 4->5->2 MB, 5 MB goal, ..."
 #   @T = seconds since process start; cpu = STW sweep-termination + mark assist / background / idle + STW mark-termination

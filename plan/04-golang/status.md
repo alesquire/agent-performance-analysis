@@ -1,8 +1,8 @@
 # Status — 04-golang (baseline vs native OTel vs compile-time agent, Go)
 
-Last updated: 2026-10-04 13:00
+Last updated: 2026-10-04 12:45 (VM clock)
 
-**State (2026-10-04 13:00): ALL DONE — final campaign analysed, results.md written. Native and agent cost the same: CPU +9–11%/req (Δ ≤ 0.2%), RSS +10–14 MB (agent +1 MB: binary), startup unchanged. Task ready for review.**
+**State (2026-10-04 12:45): DIAGNOSTICS RUNNING (scripts/diag.sh, unit bench-campaign): diag-60 (8 runs: 60% × baseline/native/agent/native-otelgrpc × 2) then diag-low (6 runs: 40/20% × baseline/native/native-otelgrpc). ETA diag-60 ~16:45, all ~19:50. Main results unchanged in results.md.**
 
 Progress: `wsl -d Ubuntu-24.04-go -- watch -n 5 bash /mnt/d/Puzzle/jfr/JFR/results/04-golang/scripts/progress.sh`
 Do **not** stop the hidden `wsl.exe -d Ubuntu-24.04-go -u root -- sleep infinity` process until the campaign is done: it keeps the VM (and the affinity) alive.
@@ -43,6 +43,7 @@ Results folder: `results/04-golang/` (setup.md ✅, tests.md ✅, results.md ⬜
 | 5 | Harness (run-one, run-matrix, campaign, calibrate, smoke, gate, runstats, progress) and analysis scripts adapted for Go (analyze, flatness, plots, timeline; tested on smoke) | ✅ 10-03 (pickwindow/stable-window: to verify on the final data) |
 | 6 | tests.md; smoke ✅; calibration ✅ max **39,000 req/s** → levels **23,400 / 15,600 / 7,800** | ✅ 10-03 |
 | 7 | Gate (no affinity) ✅ 14:46; gate with affinity ✅ 21:20; **final campaign 18 runs ✅ 10-03 21:20 → 10-04 06:22** | ✅ |
+| 9 | Diagnostics (user request 10-04): D1 native-otelgrpc (branch perf-native-otelgrpc 6e576c3/230f12a, otelgrpc v0.70.0 defaults; traces 2 spans, 79.5% keys vs agent as expected), D2 agent repeat at 60%; tests.md §11; running since 12:43, ETA ~19:50 | 🔄 |
 | 8 | Analysis-period rule (stable-window.sh: 20% r1 0–5, 40% r2 1–6, 60% r1 7–12), charts → images/, results.md §1–§12 incl. comparison with tasks 01–03 | ✅ 10-04 13:00 |
 
 ## Log
@@ -66,6 +67,9 @@ Results folder: `results/04-golang/` (setup.md ✅, tests.md ✅, results.md ⬜
 | 10-04 12:35 | Analysis started (user request); whole-window outputs moved to raw/final/whole-window/ (reference) |
 | 10-04 12:45 | stable-window.sh final: periods chosen (CPU CV 0.20–0.38%, all candidates RSS-OK) |
 | 10-04 13:00 | results.md written; tests.md status/§6/§7 updated |
+| 10-04 13:10 | User: run native-otelgrpc variant (D1) and repeat agent at 60% (D2) |
+| 10-04 12:40 (VM clock) | native-otelgrpc built, traces captured (raw/traces/native-otelgrpc/); VM not restarted since affinity (vmmemWSL 13:59:33, affinity set 20:56) |
+| 10-04 12:43 | diag.sh started: diag-60 → diag-low (14 runs, ~7 h) |
 
 ## Results so far
 **Gate with affinity (10-03 20:56–21:20), 23,400 req/s, 300 s warmup + 180 s measure:**

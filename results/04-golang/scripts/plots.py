@@ -16,13 +16,13 @@ from windows import WINDOWS, bounds
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-ALL_VARIANTS = ["baseline", "native-off", "native", "native-noexport", "agent", "agent-off", "agent-noexport"]
+ALL_VARIANTS = ["baseline", "native-off", "native", "native-otelgrpc", "native-noexport", "agent", "agent-off", "agent-noexport"]
 VARIANTS = list(ALL_VARIANTS)  # narrowed in main() to the variants present
 # Reference categorical palette, slots 1-3 (validated all-pairs in light mode): baseline blue, agent orange
 # (as in tasks 01 and 03), native green.
 COLORS = {"baseline": "#2a78d6", "agent": "#eb6834", "native": "#1baf7a", "native-off": "#eda100",
           # diagnostic variants: categorical slots 5-7 of the reference palette (direct labels on every bar)
-          "agent-off": "#e87ba4", "native-noexport": "#008300", "agent-noexport": "#4a3aa7"}
+          "agent-off": "#e87ba4", "native-otelgrpc": "#e87ba4", "native-noexport": "#008300", "agent-noexport": "#4a3aa7"}
 INK, INK2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 plt.rcParams.update({
