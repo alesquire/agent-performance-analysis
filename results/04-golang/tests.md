@@ -207,3 +207,17 @@ Per run, in the analysis period:
 
 Layout ([`scripts/diag.sh`](scripts/diag.sh)): `diag-60` = 60% × {baseline, native, agent, native-otelgrpc} × 2 (8 runs); `diag-low` = 40%, 20% × {baseline, native, native-otelgrpc} × 1 (6 runs). 15 + 15 min per run, interleaved, `DIAG=1`; ~7 h. Analysis: the analysis-period rule per campaign (`stable-window.sh`), plus the whole-window drift check of heap and p99 for D2.
 
+### 11.1 Interim result: diag-60 (2026-10-04 12:43–16:45), whole measure window
+
+| 23,400 req/s | CPU ms/req | p99 ms | RSS MB | Live heap, first → last 200 GCs of the measure window, MB |
+|---|---|---|---|---|
+| baseline r1 / r2 | 0.1252 / 0.1257 | 3.05 / 3.15 | 35.9 / 35.6 | 6.2→6.4 / 6.1→6.7 |
+| native r1 / r2 | 0.1393 / 0.1393 | 5.32 / 5.69 | 46.6 / 47.2 | 9.1→9.7 / 9.3→10.2 |
+| agent r1 / r2 | 0.1394 / 0.1393 | 5.56 / 5.67 | 48.2 / 49.0 | 8.9→10.6 / 9.0→10.3 |
+| native-otelgrpc r1 / r2 | 0.1389 / 0.1402 | 5.92 / 7.86 | 48.1 / 57.2 | 9.3→10.0 / 12.8→13.4 |
+
+- **D1:** `otelgrpc` with defaults costs the same CPU as the hand-written handler (−0.3% / +0.6%).
+- **D2:** the final's agent anomaly did not reappear in two new agent runs. A similar high-heap, high-p99 run occurred in `native-otelgrpc` r2, so it is not specific to the agent.
+
+No failed runs. **diag-low (40%, 20%) was stopped at the user's request (2026-10-04 16:48) during its first run; it has no data.** D1 therefore has results at 60% only.
+
