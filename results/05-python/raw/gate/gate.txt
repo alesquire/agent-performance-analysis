@@ -1,0 +1,5 @@
+run                                               rps   app    pg    k6  ms/req    p50     p99    rss    pss  fail   drop
+rate60pct-1104rps-agent                          1104  2.54  0.29  0.57  2.3013   2.42   10.88  465.1  324.9 0.000      0
+rate60pct-1104rps-baseline                       1104  1.54  0.29  0.57  1.3985   1.67    2.90  370.2  277.8 0.000      0
+rate60pct-1104rps-native                         1104  2.45  0.29  0.57  2.2215   2.35   10.75  417.6  325.1 0.000      0
+True delivered=True spans=True app_headroom=True pg_k6_headroom=True p99_stable=True p50=True || agent: app 2.54 cores, 2.3013 ms/req, pg 0.29, k6 0.57, p99 10.88 ms, spans/req 10.897 | baseline: app 1.54 cores, 1.3985 ms/req, pg 0.29, k6 0.57, p99 2.90 ms, spans/req 0.000 | native: app 2.45 cores, 2.2215 ms/req, pg 0.29, k6 0.57, p99 10.75 ms, spans/req 10.899

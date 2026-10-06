@@ -1,0 +1,9 @@
+2026-10-06 12:16:38 matrix start: max_rps=1840 levels=60 warmup=300s measure=180s variants=baseline;native;agent reps=1 reps_by_level=none runs=3
+2026-10-06 12:16:38 run rate60pct-1104rps-baseline
+done: /opt/perf/runs/t05/gate/matrix/rate60pct-1104rps-baseline (ready 399 ms, spans 0, clock skew -0 ppm)
+2026-10-06 12:24:45 run rate60pct-1104rps-native
+done: /opt/perf/runs/t05/gate/matrix/rate60pct-1104rps-native (ready 372 ms, spans 5125562, clock skew -0 ppm)
+2026-10-06 12:32:52 run rate60pct-1104rps-agent
+done: /opt/perf/runs/t05/gate/matrix/rate60pct-1104rps-agent (ready 451 ms, spans 5124530, clock skew -0 ppm)
+2026-10-06 12:40:58 matrix done
+2026-10-06 12:40:58 GATE: True delivered=True spans=True app_headroom=True pg_k6_headroom=True p99_stable=True p50=True || agent: app 2.54 cores, 2.3013 ms/req, pg 0.29, k6 0.57, p99 10.88 ms, spans/req 10.897 | baseline: app 1.54 cores, 1.3985 ms/req, pg 0.29, k6 0.57, p99 2.90 ms, spans/req 0.000 | native: app 2.45 cores, 2.2215 ms/req, pg 0.29, k6 0.57, p99 10.75 ms, spans/req 10.899

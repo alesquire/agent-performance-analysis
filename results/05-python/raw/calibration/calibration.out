@@ -1,0 +1,7 @@
+vus=8    rps=  3124.9 p50=  2.504ms p99=  4.914ms failed=0  cores: app=3.839 pg=0.62 k6=0.656
+vus=16   rps=  3480.7 p50=  4.483ms p99=  7.659ms failed=0  cores: app=3.998 pg=0.64 k6=0.728
+vus=32   rps=  3474.0 p50=  9.207ms p99= 13.407ms failed=0  cores: app=3.998 pg=0.698 k6=0.765
+vus=64   rps=  3288.0 p50= 16.324ms p99= 60.003ms failed=0  cores: app=3.997 pg=0.896 k6=0.779
+vus=128  rps=  3263.7 p50= 17.114ms p99=227.009ms failed=0  cores: app=3.997 pg=0.894 k6=0.79
+vus=256  rps=  3224.8 p50= 17.347ms p99=532.590ms failed=0  cores: app=3.997 pg=0.882 k6=0.802
+/mnt/d/Puzzle/jfr/JFR/results/05-python/scripts/calibrate.sh: line 27: unexpected EOF while looking for matching `"'

@@ -1,0 +1,32 @@
+{
+ "368": {
+  "offset_s": 60,
+  "length_s": 300,
+  "rep": "r1",
+  "runs": [
+   "rate20pct-368rps-agent-r1",
+   "rate20pct-368rps-baseline-r1",
+   "rate20pct-368rps-native-r1"
+  ]
+ },
+ "736": {
+  "offset_s": 540,
+  "length_s": 300,
+  "rep": "r1",
+  "runs": [
+   "rate40pct-736rps-agent-r1",
+   "rate40pct-736rps-baseline-r1",
+   "rate40pct-736rps-native-r1"
+  ]
+ },
+ "1104": {
+  "offset_s": 0,
+  "length_s": 300,
+  "rep": "r1",
+  "runs": [
+   "rate60pct-1104rps-agent-r1",
+   "rate60pct-1104rps-baseline-r1",
+   "rate60pct-1104rps-native-r1"
+  ]
+ }
+}

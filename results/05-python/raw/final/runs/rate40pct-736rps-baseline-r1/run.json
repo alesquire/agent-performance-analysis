@@ -1,0 +1,10 @@
+{
+  "variant": "baseline", "agent": 0, "traced": 0, "app_cmd": "/opt/perf/venv-baseline/bin/gunicorn petclinic.main:app -k uvicorn_worker.UvicornWorker -w 4 -b 127.0.0.1:8080 --chdir /opt/perf/app-baseline --error-logfile - --log-level warning", "workers": 4,
+  "rate": 736, "closed_vus": "", "warmup_s": 900, "measure_s": 900, "window_s": 60,
+  "noreuse": 1, "app_cpus": "0-3", "pg_cpus": "4-5", "app_env": "DATABASE_URL=postgresql+asyncpg://petclinic:petclinic@127.0.0.1:5432/petclinic PYTHONUNBUFFERED=1",
+  "start_epoch_ms": 1791286897175, "ready_ms": 356,
+  "startup_cpu_usec": 988839, "startup_procs": 5,
+  "startup_rss_kb": 365032, "startup_pss_kb": 261811,
+  "load_start_ms": 1791286898554, "load_end_ms": 1791288701884, "pg_cpu_usec_total": 345807072,
+  "spans_accepted": 0, "clock_skew_ppm": -0
+}

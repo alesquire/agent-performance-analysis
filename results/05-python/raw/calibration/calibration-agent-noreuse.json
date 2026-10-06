@@ -1,0 +1,5 @@
+[
+{"vus":8,"rps":1784.6,"p50_ms":3.919,"p99_ms":14.224,"failed_rate":0,"app_cores":3.884,"pg_cores":0.382,"k6_cores":0.682}
+,{"vus":16,"rps":1843.767,"p50_ms":7.803,"p99_ms":20.713,"failed_rate":0,"app_cores":3.997,"pg_cores":0.478,"k6_cores":0.701}
+,{"vus":32,"rps":1842.683,"p50_ms":16.282,"p99_ms":29.674,"failed_rate":0,"app_cores":3.997,"pg_cores":0.405,"k6_cores":0.713}
+]

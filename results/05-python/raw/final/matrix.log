@@ -1,0 +1,39 @@
+2026-10-06 12:40:58 matrix start: max_rps=1840 levels=60 40 20 warmup=900s measure=900s variants=baseline;native;agent reps=2 reps_by_level=none runs=18
+2026-10-06 12:40:58 run rate60pct-1104rps-baseline-r1
+done: /opt/perf/runs/t05/final/matrix/rate60pct-1104rps-baseline-r1 (ready 335 ms, spans 0, clock skew -0 ppm)
+2026-10-06 13:11:04 run rate60pct-1104rps-native-r1
+done: /opt/perf/runs/t05/final/matrix/rate60pct-1104rps-native-r1 (ready 499 ms, spans 21011072, clock skew -0 ppm)
+2026-10-06 13:41:10 run rate60pct-1104rps-agent-r1
+done: /opt/perf/runs/t05/final/matrix/rate60pct-1104rps-agent-r1 (ready 571 ms, spans 21004786, clock skew -0 ppm)
+2026-10-06 14:11:17 run rate60pct-1104rps-baseline-r2
+done: /opt/perf/runs/t05/final/matrix/rate60pct-1104rps-baseline-r2 (ready 411 ms, spans 0, clock skew -0 ppm)
+2026-10-06 14:41:23 run rate60pct-1104rps-native-r2
+done: /opt/perf/runs/t05/final/matrix/rate60pct-1104rps-native-r2 (ready 510 ms, spans 21008084, clock skew -0 ppm)
+2026-10-06 15:11:30 run rate60pct-1104rps-agent-r2
+done: /opt/perf/runs/t05/final/matrix/rate60pct-1104rps-agent-r2 (ready 567 ms, spans 21007954, clock skew -0 ppm)
+2026-10-06 15:41:36 run rate40pct-736rps-baseline-r1
+done: /opt/perf/runs/t05/final/matrix/rate40pct-736rps-baseline-r1 (ready 356 ms, spans 0, clock skew -0 ppm)
+2026-10-06 16:11:43 run rate40pct-736rps-native-r1
+done: /opt/perf/runs/t05/final/matrix/rate40pct-736rps-native-r1 (ready 440 ms, spans 14008906, clock skew -0 ppm)
+2026-10-06 16:41:49 run rate40pct-736rps-agent-r1
+done: /opt/perf/runs/t05/final/matrix/rate40pct-736rps-agent-r1 (ready 624 ms, spans 14007503, clock skew -0 ppm)
+2026-10-06 17:11:56 run rate40pct-736rps-baseline-r2
+done: /opt/perf/runs/t05/final/matrix/rate40pct-736rps-baseline-r2 (ready 383 ms, spans 0, clock skew -0 ppm)
+2026-10-06 17:42:03 run rate40pct-736rps-native-r2
+done: /opt/perf/runs/t05/final/matrix/rate40pct-736rps-native-r2 (ready 529 ms, spans 14006806, clock skew -0 ppm)
+2026-10-06 18:12:09 run rate40pct-736rps-agent-r2
+done: /opt/perf/runs/t05/final/matrix/rate40pct-736rps-agent-r2 (ready 491 ms, spans 14006958, clock skew -0 ppm)
+2026-10-06 18:42:16 run rate20pct-368rps-baseline-r1
+done: /opt/perf/runs/t05/final/matrix/rate20pct-368rps-baseline-r1 (ready 351 ms, spans 0, clock skew -0 ppm)
+2026-10-06 19:12:22 run rate20pct-368rps-native-r1
+done: /opt/perf/runs/t05/final/matrix/rate20pct-368rps-native-r1 (ready 555 ms, spans 7002762, clock skew -0 ppm)
+2026-10-06 19:42:29 run rate20pct-368rps-agent-r1
+done: /opt/perf/runs/t05/final/matrix/rate20pct-368rps-agent-r1 (ready 591 ms, spans 7004256, clock skew -0 ppm)
+2026-10-06 20:12:35 run rate20pct-368rps-baseline-r2
+done: /opt/perf/runs/t05/final/matrix/rate20pct-368rps-baseline-r2 (ready 456 ms, spans 0, clock skew -0 ppm)
+2026-10-06 20:42:42 run rate20pct-368rps-native-r2
+done: /opt/perf/runs/t05/final/matrix/rate20pct-368rps-native-r2 (ready 507 ms, spans 7002482, clock skew -0 ppm)
+2026-10-06 21:12:48 run rate20pct-368rps-agent-r2
+done: /opt/perf/runs/t05/final/matrix/rate20pct-368rps-agent-r2 (ready 490 ms, spans 7003902, clock skew -0 ppm)
+2026-10-06 21:42:55 matrix done
+2026-10-06 21:42:55 analysis

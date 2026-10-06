@@ -1,0 +1,6 @@
+[
+{"vus":8,"rps":1872.8,"p50_ms":3.91,"p99_ms":14.551,"failed_rate":0,"app_cores":3.924,"pg_cores":0.383,"k6_cores":0.454}
+,{"vus":16,"rps":1939.017,"p50_ms":6.85,"p99_ms":22.361,"failed_rate":0,"app_cores":3.998,"pg_cores":0.404,"k6_cores":0.485}
+,{"vus":32,"rps":1887.583,"p50_ms":15.846,"p99_ms":31.83,"failed_rate":0,"app_cores":3.998,"pg_cores":0.442,"k6_cores":0.498}
+,{"vus":64,"rps":1817.5,"p50_ms":29.633,"p99_ms":116.411,"failed_rate":0,"app_cores":3.998,"pg_cores":0.583,"k6_cores":0.496}
+]

@@ -1,0 +1,8 @@
+[
+{"vus":8,"rps":3124.917,"p50_ms":2.504,"p99_ms":4.914,"failed_rate":0,"app_cores":3.839,"pg_cores":0.62,"k6_cores":0.656}
+,{"vus":16,"rps":3480.717,"p50_ms":4.483,"p99_ms":7.659,"failed_rate":0,"app_cores":3.998,"pg_cores":0.64,"k6_cores":0.728}
+,{"vus":32,"rps":3474.033,"p50_ms":9.207,"p99_ms":13.407,"failed_rate":0,"app_cores":3.998,"pg_cores":0.698,"k6_cores":0.765}
+,{"vus":64,"rps":3288.017,"p50_ms":16.324,"p99_ms":60.003,"failed_rate":0,"app_cores":3.997,"pg_cores":0.896,"k6_cores":0.779}
+,{"vus":128,"rps":3263.733,"p50_ms":17.114,"p99_ms":227.009,"failed_rate":0,"app_cores":3.997,"pg_cores":0.894,"k6_cores":0.79}
+,{"vus":256,"rps":3224.75,"p50_ms":17.347,"p99_ms":532.59,"failed_rate":0,"app_cores":3.997,"pg_cores":0.882,"k6_cores":0.802}
+]

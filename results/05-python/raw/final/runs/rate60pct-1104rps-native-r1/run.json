@@ -1,0 +1,10 @@
+{
+  "variant": "native", "agent": 0, "traced": 1, "app_cmd": "/opt/perf/venv-native/bin/gunicorn petclinic.main:app -k uvicorn_worker.UvicornWorker -w 4 -b 127.0.0.1:8080 --chdir /opt/perf/app-native --error-logfile - --log-level warning", "workers": 4,
+  "rate": 1104, "closed_vus": "", "warmup_s": 900, "measure_s": 900, "window_s": 60,
+  "noreuse": 1, "app_cpus": "0-3", "pg_cpus": "4-5", "app_env": "DATABASE_URL=postgresql+asyncpg://petclinic:petclinic@127.0.0.1:5432/petclinic PYTHONUNBUFFERED=1 OTEL_SERVICE_NAME=petclinic-py OTEL_TRACES_EXPORTER=otlp OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf OTEL_METRICS_EXPORTER=none OTEL_LOGS_EXPORTER=none OTEL_BSP_MAX_QUEUE_SIZE=65536 ",
+  "start_epoch_ms": 1791277864539, "ready_ms": 499,
+  "startup_cpu_usec": 1339997, "startup_procs": 5,
+  "startup_rss_kb": 394728, "startup_pss_kb": 290956,
+  "load_start_ms": 1791277866061, "load_end_ms": 1791279669535, "pg_cpu_usec_total": 507315865,
+  "spans_accepted": 21011072, "clock_skew_ppm": -0
+}

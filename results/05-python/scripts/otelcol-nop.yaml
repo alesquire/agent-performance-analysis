@@ -1,0 +1,33 @@
+# Dummy trace sink: receives OTLP (gRPC 4317 / HTTP 4318), batches, and discards everything.
+# Internal telemetry on :8888 exposes otelcol_receiver_accepted_spans_total, which proves spans arrived.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+      http:
+        endpoint: 127.0.0.1:4318
+
+processors:
+  batch:
+
+exporters:
+  nop:
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [nop]
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: normal
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 127.0.0.1
+                port: 8888

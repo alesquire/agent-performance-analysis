@@ -1,0 +1,4 @@
+vus=8    rps=  1784.6 p50=  3.919ms p99= 14.224ms failed=0  cores: app=3.884 pg=0.382 k6=0.682
+vus=16   rps=  1843.8 p50=  7.803ms p99= 20.713ms failed=0  cores: app=3.997 pg=0.478 k6=0.701
+vus=32   rps=  1842.7 p50= 16.282ms p99= 29.674ms failed=0  cores: app=3.997 pg=0.405 k6=0.713
+max_rps=1843.767

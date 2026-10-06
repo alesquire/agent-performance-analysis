@@ -1,0 +1,2924 @@
+[
+ {
+  "request": "GET /api/owners",
+  "spans": [
+   {
+    "pos": [
+     "SERVER GET /api/owners#1"
+    ],
+    "label": "SERVER GET /api/owners",
+    "depth": 0,
+    "keys": 0.9473684210526315,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.host.port",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/owners",
+     "span.http.url": "http://127.0.0.1:8080/api/owners",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47952,
+     "span.http.route": "/api/owners",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/owners",
+     "span.http.url": "http://127.0.0.1:8080/api/owners",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47858,
+     "span.http.route": "/api/owners",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT connect#1"
+    ],
+    "label": "CLIENT connect",
+    "depth": 1,
+    "keys": 0.9090909090909091,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT SELECT#1"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners ORDER BY owners.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners ORDER BY owners.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT BEGIN;#1"
+    ],
+    "label": "CLIENT BEGIN;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT SELECT#2"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners ORDER BY owners.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners ORDER BY owners.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT SELECT#3"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER) ORDER BY pets.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER) ORDER BY pets.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT SELECT#4"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER) ORDER BY pets.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER) ORDER BY pets.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT SELECT#5"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER, $11::INTEGER, $12::INTEGER, $13::INTEGER) ORDER BY visits.visit_date",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER, $11::INTEGER, $12::INTEGER, $13::INTEGER) ORDER BY visits.visit_date",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT SELECT#6"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER, $11::INTEGER, $12::INTEGER, $13::INTEGER) ORDER BY visits.visit_date",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER, $7::INTEGER, $8::INTEGER, $9::INTEGER, $10::INTEGER, $11::INTEGER, $12::INTEGER, $13::INTEGER) ORDER BY visits.visit_date",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "INTERNAL GET /api/owners http send#1"
+    ],
+    "label": "INTERNAL GET /api/owners http send",
+    "depth": 1,
+    "keys": 0.875,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "INTERNAL GET /api/owners http send#2"
+    ],
+    "label": "INTERNAL GET /api/owners http send",
+    "depth": 1,
+    "keys": 0.8571428571428571,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners#1",
+     "CLIENT ROLLBACK;#1"
+    ],
+    "label": "CLIENT ROLLBACK;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   }
+  ],
+  "keys": 0.9144347976584819,
+  "vals": 1.0
+ },
+ {
+  "request": "GET /api/owners/*/lastname/{last_name}",
+  "spans": [
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1"
+    ],
+    "label": "SERVER GET /api/owners/*/lastname/{last_name}",
+    "depth": 0,
+    "keys": 0.9473684210526315,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.host.port",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/owners/*/lastname/Davis",
+     "span.http.url": "http://127.0.0.1:8080/api/owners/*/lastname/Davis",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47960,
+     "span.http.route": "/api/owners/*/lastname/{last_name}",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/owners/*/lastname/Davis",
+     "span.http.url": "http://127.0.0.1:8080/api/owners/*/lastname/Davis",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47874,
+     "span.http.route": "/api/owners/*/lastname/{last_name}",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT connect#1"
+    ],
+    "label": "CLIENT connect",
+    "depth": 1,
+    "keys": 0.9090909090909091,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT SELECT#1"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners \nWHERE (owners.last_name LIKE $1::VARCHAR || '%' ESCAPE '/') ORDER BY owners.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners \nWHERE (owners.last_name LIKE $1::VARCHAR || '%' ESCAPE '/') ORDER BY owners.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT BEGIN;#1"
+    ],
+    "label": "CLIENT BEGIN;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT SELECT#2"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners \nWHERE (owners.last_name LIKE $1::VARCHAR || '%' ESCAPE '/') ORDER BY owners.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT owners.id, owners.first_name, owners.last_name, owners.address, owners.city, owners.telephone \nFROM owners \nWHERE (owners.last_name LIKE $1::VARCHAR || '%' ESCAPE '/') ORDER BY owners.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT SELECT#3"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER) ORDER BY pets.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER) ORDER BY pets.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT SELECT#4"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER) ORDER BY pets.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER, $2::INTEGER) ORDER BY pets.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT SELECT#5"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER) ORDER BY visits.visit_date",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER) ORDER BY visits.visit_date",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT SELECT#6"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER) ORDER BY visits.visit_date",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER, $2::INTEGER) ORDER BY visits.visit_date",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "INTERNAL GET /api/owners/*/lastname/{last_name} http send#1"
+    ],
+    "label": "INTERNAL GET /api/owners/*/lastname/{last_name} http send",
+    "depth": 1,
+    "keys": 0.875,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "INTERNAL GET /api/owners/*/lastname/{last_name} http send#2"
+    ],
+    "label": "INTERNAL GET /api/owners/*/lastname/{last_name} http send",
+    "depth": 1,
+    "keys": 0.8571428571428571,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/*/lastname/{last_name}#1",
+     "CLIENT ROLLBACK;#1"
+    ],
+    "label": "CLIENT ROLLBACK;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   }
+  ],
+  "keys": 0.9144347976584819,
+  "vals": 1.0
+ },
+ {
+  "request": "GET /api/owners/{owner_id}",
+  "spans": [
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1"
+    ],
+    "label": "SERVER GET /api/owners/{owner_id}",
+    "depth": 0,
+    "keys": 0.9473684210526315,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.host.port",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/owners/1",
+     "span.http.url": "http://127.0.0.1:8080/api/owners/1",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47968,
+     "span.http.route": "/api/owners/{owner_id}",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/owners/1",
+     "span.http.url": "http://127.0.0.1:8080/api/owners/1",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47878,
+     "span.http.route": "/api/owners/{owner_id}",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT connect#1"
+    ],
+    "label": "CLIENT connect",
+    "depth": 1,
+    "keys": 0.9090909090909091,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT SELECT#1"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT owners.id AS owners_id, owners.first_name AS owners_first_name, owners.last_name AS owners_last_name, owners.address AS owners_address, owners.city AS owners_city, owners.telephone AS owners_telephone \nFROM owners \nWHERE owners.id = $1::INTEGER",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT owners.id AS owners_id, owners.first_name AS owners_first_name, owners.last_name AS owners_last_name, owners.address AS owners_address, owners.city AS owners_city, owners.telephone AS owners_telephone \nFROM owners \nWHERE owners.id = $1::INTEGER",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT BEGIN;#1"
+    ],
+    "label": "CLIENT BEGIN;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT SELECT#2"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT owners.id AS owners_id, owners.first_name AS owners_first_name, owners.last_name AS owners_last_name, owners.address AS owners_address, owners.city AS owners_city, owners.telephone AS owners_telephone \nFROM owners \nWHERE owners.id = $1::INTEGER",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT owners.id AS owners_id, owners.first_name AS owners_first_name, owners.last_name AS owners_last_name, owners.address AS owners_address, owners.city AS owners_city, owners.telephone AS owners_telephone \nFROM owners \nWHERE owners.id = $1::INTEGER",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT SELECT#3"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER) ORDER BY pets.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER) ORDER BY pets.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT SELECT#4"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER) ORDER BY pets.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT pets.owner_id AS pets_owner_id, pets.id AS pets_id, pets.name AS pets_name, pets.birth_date AS pets_birth_date, pets.type_id AS pets_type_id, types_1.id AS types_1_id, types_1.name AS types_1_name \nFROM pets LEFT OUTER JOIN types AS types_1 ON types_1.id = pets.type_id \nWHERE pets.owner_id IN ($1::INTEGER) ORDER BY pets.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT SELECT#5"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER) ORDER BY visits.visit_date",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER) ORDER BY visits.visit_date",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT SELECT#6"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER) ORDER BY visits.visit_date",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT visits.pet_id AS visits_pet_id, visits.id AS visits_id, visits.visit_date AS visits_visit_date, visits.description AS visits_description \nFROM visits \nWHERE visits.pet_id IN ($1::INTEGER) ORDER BY visits.visit_date",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "INTERNAL GET /api/owners/{owner_id} http send#1"
+    ],
+    "label": "INTERNAL GET /api/owners/{owner_id} http send",
+    "depth": 1,
+    "keys": 0.875,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "INTERNAL GET /api/owners/{owner_id} http send#2"
+    ],
+    "label": "INTERNAL GET /api/owners/{owner_id} http send",
+    "depth": 1,
+    "keys": 0.8571428571428571,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/owners/{owner_id}#1",
+     "CLIENT ROLLBACK;#1"
+    ],
+    "label": "CLIENT ROLLBACK;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   }
+  ],
+  "keys": 0.9144347976584819,
+  "vals": 1.0
+ },
+ {
+  "request": "GET /api/pettypes",
+  "spans": [
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1"
+    ],
+    "label": "SERVER GET /api/pettypes",
+    "depth": 0,
+    "keys": 0.9473684210526315,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.host.port",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/pettypes",
+     "span.http.url": "http://127.0.0.1:8080/api/pettypes",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47928,
+     "span.http.route": "/api/pettypes",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/pettypes",
+     "span.http.url": "http://127.0.0.1:8080/api/pettypes",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47842,
+     "span.http.route": "/api/pettypes",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1",
+     "CLIENT connect#1"
+    ],
+    "label": "CLIENT connect",
+    "depth": 1,
+    "keys": 0.9090909090909091,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1",
+     "CLIENT SELECT#1"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT types.id, types.name \nFROM types ORDER BY types.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT types.id, types.name \nFROM types ORDER BY types.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1",
+     "CLIENT BEGIN;#1"
+    ],
+    "label": "CLIENT BEGIN;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1",
+     "CLIENT SELECT#2"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT types.id, types.name \nFROM types ORDER BY types.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT types.id, types.name \nFROM types ORDER BY types.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1",
+     "INTERNAL GET /api/pettypes http send#1"
+    ],
+    "label": "INTERNAL GET /api/pettypes http send",
+    "depth": 1,
+    "keys": 0.875,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1",
+     "INTERNAL GET /api/pettypes http send#2"
+    ],
+    "label": "INTERNAL GET /api/pettypes http send",
+    "depth": 1,
+    "keys": 0.8571428571428571,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/pettypes#1",
+     "CLIENT ROLLBACK;#1"
+    ],
+    "label": "CLIENT ROLLBACK;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   }
+  ],
+  "keys": 0.9101137349492613,
+  "vals": 1.0
+ },
+ {
+  "request": "GET /api/specialties",
+  "spans": [
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1"
+    ],
+    "label": "SERVER GET /api/specialties",
+    "depth": 0,
+    "keys": 0.9473684210526315,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.host.port",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/specialties",
+     "span.http.url": "http://127.0.0.1:8080/api/specialties",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47944,
+     "span.http.route": "/api/specialties",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/specialties",
+     "span.http.url": "http://127.0.0.1:8080/api/specialties",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47854,
+     "span.http.route": "/api/specialties",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1",
+     "CLIENT connect#1"
+    ],
+    "label": "CLIENT connect",
+    "depth": 1,
+    "keys": 0.9090909090909091,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1",
+     "CLIENT SELECT#1"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT specialties.id, specialties.name \nFROM specialties ORDER BY specialties.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT specialties.id, specialties.name \nFROM specialties ORDER BY specialties.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1",
+     "CLIENT BEGIN;#1"
+    ],
+    "label": "CLIENT BEGIN;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1",
+     "CLIENT SELECT#2"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT specialties.id, specialties.name \nFROM specialties ORDER BY specialties.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT specialties.id, specialties.name \nFROM specialties ORDER BY specialties.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1",
+     "INTERNAL GET /api/specialties http send#1"
+    ],
+    "label": "INTERNAL GET /api/specialties http send",
+    "depth": 1,
+    "keys": 0.875,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1",
+     "INTERNAL GET /api/specialties http send#2"
+    ],
+    "label": "INTERNAL GET /api/specialties http send",
+    "depth": 1,
+    "keys": 0.8571428571428571,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/specialties#1",
+     "CLIENT ROLLBACK;#1"
+    ],
+    "label": "CLIENT ROLLBACK;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   }
+  ],
+  "keys": 0.9101137349492613,
+  "vals": 1.0
+ },
+ {
+  "request": "GET /api/vets",
+  "spans": [
+   {
+    "pos": [
+     "SERVER GET /api/vets#1"
+    ],
+    "label": "SERVER GET /api/vets",
+    "depth": 0,
+    "keys": 0.9473684210526315,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.host.port",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/vets",
+     "span.http.url": "http://127.0.0.1:8080/api/vets",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47974,
+     "span.http.route": "/api/vets",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.http.scheme": "http",
+     "span.http.host": "127.0.0.1:8080",
+     "span.net.host.port": 8080,
+     "span.http.flavor": "1.1",
+     "span.http.target": "/api/vets",
+     "span.http.url": "http://127.0.0.1:8080/api/vets",
+     "span.http.method": "GET",
+     "span.http.server_name": "127.0.0.1:8080",
+     "span.http.user_agent": "trace-capture",
+     "span.net.peer.ip": "127.0.0.1",
+     "span.net.peer.port": 47886,
+     "span.http.route": "/api/vets",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "CLIENT connect#1"
+    ],
+    "label": "CLIENT connect",
+    "depth": 1,
+    "keys": 0.9090909090909091,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.system": "postgresql",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "CLIENT SELECT#1"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT vets.id, vets.first_name, vets.last_name \nFROM vets ORDER BY vets.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT vets.id, vets.first_name, vets.last_name \nFROM vets ORDER BY vets.id",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "CLIENT BEGIN;#1"
+    ],
+    "label": "CLIENT BEGIN;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "BEGIN;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "CLIENT SELECT#2"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT vets.id, vets.first_name, vets.last_name \nFROM vets ORDER BY vets.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT vets.id, vets.first_name, vets.last_name \nFROM vets ORDER BY vets.id",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "CLIENT SELECT#3"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT vets_1.id AS vets_1_id, specialties.id AS specialties_id, specialties.name AS specialties_name \nFROM vets AS vets_1 JOIN vet_specialties AS vet_specialties_1 ON vets_1.id = vet_specialties_1.vet_id JOIN specialties ON specialties.id = vet_specialties_1.specialty_id \nWHERE vets_1.id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER) ORDER BY specialties.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.db.statement": "SELECT vets_1.id AS vets_1_id, specialties.id AS specialties_id, specialties.name AS specialties_name \nFROM vets AS vets_1 JOIN vet_specialties AS vet_specialties_1 ON vets_1.id = vet_specialties_1.vet_id JOIN specialties ON specialties.id = vet_specialties_1.specialty_id \nWHERE vets_1.id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER) ORDER BY specialties.name",
+     "span.db.system": "postgresql",
+     "span.db.operation": "SELECT",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "CLIENT SELECT#4"
+    ],
+    "label": "CLIENT SELECT",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT vets_1.id AS vets_1_id, specialties.id AS specialties_id, specialties.name AS specialties_name \nFROM vets AS vets_1 JOIN vet_specialties AS vet_specialties_1 ON vets_1.id = vet_specialties_1.vet_id JOIN specialties ON specialties.id = vet_specialties_1.specialty_id \nWHERE vets_1.id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER) ORDER BY specialties.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "SELECT vets_1.id AS vets_1_id, specialties.id AS specialties_id, specialties.name AS specialties_name \nFROM vets AS vets_1 JOIN vet_specialties AS vet_specialties_1 ON vets_1.id = vet_specialties_1.vet_id JOIN specialties ON specialties.id = vet_specialties_1.specialty_id \nWHERE vets_1.id IN ($1::INTEGER, $2::INTEGER, $3::INTEGER, $4::INTEGER, $5::INTEGER, $6::INTEGER) ORDER BY specialties.name",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "INTERNAL GET /api/vets http send#1"
+    ],
+    "label": "INTERNAL GET /api/vets http send",
+    "depth": 1,
+    "keys": 0.875,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.start",
+     "span.http.status_code": 200,
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "INTERNAL GET /api/vets http send#2"
+    ],
+    "label": "INTERNAL GET /api/vets http send",
+    "depth": 1,
+    "keys": 0.8571428571428571,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id"
+    ],
+    "agent": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.asgi.event.type": "http.response.body",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   },
+   {
+    "pos": [
+     "SERVER GET /api/vets#1",
+     "CLIENT ROLLBACK;#1"
+    ],
+    "label": "CLIENT ROLLBACK;",
+    "depth": 1,
+    "keys": 0.9230769230769231,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.telemetry.auto.version"
+    ],
+    "only_native": [],
+    "diff": [],
+    "volatile": [
+     "resource.service.instance.id",
+     "span.net.peer.port"
+    ],
+    "agent": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py",
+     "resource.telemetry.auto.version": "0.66b0"
+    },
+    "native": {
+     "span.db.system": "postgresql",
+     "span.db.name": "petclinic",
+     "span.db.user": "petclinic",
+     "span.net.peer.name": "127.0.0.1",
+     "span.net.peer.port": 5432,
+     "span.net.transport": "ip_tcp",
+     "span.db.statement": "ROLLBACK;",
+     "resource.telemetry.sdk.language": "python",
+     "resource.telemetry.sdk.name": "opentelemetry",
+     "resource.telemetry.sdk.version": "1.45.0",
+     "resource.service.instance.id": "<uuid>",
+     "resource.service.name": "petclinic-py"
+    }
+   }
+  ],
+  "keys": 0.9127063725747936,
+  "vals": 1.0
+ }
+]

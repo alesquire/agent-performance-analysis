@@ -1,0 +1,300 @@
+== pid 320525
+Name:	gunicorn
+Umask:	0022
+State:	S (sleeping)
+Tgid:	320525
+Ngid:	0
+Pid:	320525
+PPid:	1
+TracerPid:	0
+Uid:	1000	1000	1000	1000
+Gid:	1000	1000	1000	1000
+FDSize:	128
+Groups:	4 27 100 1000 
+NStgid:	320525
+NSpid:	320525
+NSpgid:	320525
+NSsid:	320525
+Kthread:	0
+VmPeak:	  193872 kB
+VmSize:	  128352 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	   31424 kB
+VmRSS:	   31152 kB
+RssAnon:	   19504 kB
+RssFile:	   11648 kB
+RssShmem:	       0 kB
+VmData:	   29980 kB
+VmStk:	     132 kB
+VmExe:	   24804 kB
+VmLib:	       0 kB
+VmPTE:	     140 kB
+VmSwap:	       0 kB
+HugetlbPages:	       0 kB
+CoreDumping:	0
+THP_enabled:	1
+untag_mask:	0xffffffffffffffff
+Threads:	2
+SigQ:	1/63929
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigBlk:	0000000000000000
+SigIgn:	0000000001001000
+SigCgt:	0000000108314a07
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	000001ffffffffff
+CapAmb:	0000000000000000
+NoNewPrivs:	0
+Seccomp:	0
+Seccomp_filters:	0
+Speculation_Store_Bypass:	thread vulnerable
+SpeculationIndirectBranch:	conditional enabled
+Cpus_allowed:	000f
+Cpus_allowed_list:	0-3
+Mems_allowed:	00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001
+Mems_allowed_list:	0
+voluntary_ctxt_switches:	1813
+nonvoluntary_ctxt_switches:	2
+== pid 320537
+Name:	gunicorn
+Umask:	0022
+State:	S (sleeping)
+Tgid:	320537
+Ngid:	0
+Pid:	320537
+PPid:	320525
+TracerPid:	0
+Uid:	1000	1000	1000	1000
+Gid:	1000	1000	1000	1000
+FDSize:	64
+Groups:	4 27 100 1000 
+NStgid:	320537
+NSpid:	320537
+NSpgid:	320525
+NSsid:	320525
+Kthread:	0
+VmPeak:	  110652 kB
+VmSize:	  110620 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	   86296 kB
+VmRSS:	   86296 kB
+RssAnon:	   64468 kB
+RssFile:	   21828 kB
+RssShmem:	       0 kB
+VmData:	   66672 kB
+VmStk:	     132 kB
+VmExe:	   30340 kB
+VmLib:	    1868 kB
+VmPTE:	     248 kB
+VmSwap:	       0 kB
+HugetlbPages:	       0 kB
+CoreDumping:	0
+THP_enabled:	1
+untag_mask:	0xffffffffffffffff
+Threads:	1
+SigQ:	1/63929
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigBlk:	0000000000000000
+SigIgn:	0000000001001000
+SigCgt:	0000000000304206
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	000001ffffffffff
+CapAmb:	0000000000000000
+NoNewPrivs:	0
+Seccomp:	0
+Seccomp_filters:	0
+Speculation_Store_Bypass:	thread vulnerable
+SpeculationIndirectBranch:	conditional enabled
+Cpus_allowed:	000f
+Cpus_allowed_list:	0-3
+Mems_allowed:	00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001
+Mems_allowed_list:	0
+voluntary_ctxt_switches:	660436
+nonvoluntary_ctxt_switches:	9
+== pid 320538
+Name:	gunicorn
+Umask:	0022
+State:	S (sleeping)
+Tgid:	320538
+Ngid:	0
+Pid:	320538
+PPid:	320525
+TracerPid:	0
+Uid:	1000	1000	1000	1000
+Gid:	1000	1000	1000	1000
+FDSize:	64
+Groups:	4 27 100 1000 
+NStgid:	320538
+NSpid:	320538
+NSpgid:	320525
+NSsid:	320525
+Kthread:	0
+VmPeak:	  110780 kB
+VmSize:	  110748 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	   86556 kB
+VmRSS:	   86556 kB
+RssAnon:	   64728 kB
+RssFile:	   21828 kB
+RssShmem:	       0 kB
+VmData:	   66800 kB
+VmStk:	     132 kB
+VmExe:	   30340 kB
+VmLib:	    1868 kB
+VmPTE:	     248 kB
+VmSwap:	       0 kB
+HugetlbPages:	       0 kB
+CoreDumping:	0
+THP_enabled:	1
+untag_mask:	0xffffffffffffffff
+Threads:	1
+SigQ:	1/63929
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigBlk:	0000000000000000
+SigIgn:	0000000001001000
+SigCgt:	0000000000304206
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	000001ffffffffff
+CapAmb:	0000000000000000
+NoNewPrivs:	0
+Seccomp:	0
+Seccomp_filters:	0
+Speculation_Store_Bypass:	thread vulnerable
+SpeculationIndirectBranch:	conditional enabled
+Cpus_allowed:	000f
+Cpus_allowed_list:	0-3
+Mems_allowed:	00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001
+Mems_allowed_list:	0
+voluntary_ctxt_switches:	665631
+nonvoluntary_ctxt_switches:	25
+== pid 320539
+Name:	gunicorn
+Umask:	0022
+State:	S (sleeping)
+Tgid:	320539
+Ngid:	0
+Pid:	320539
+PPid:	320525
+TracerPid:	0
+Uid:	1000	1000	1000	1000
+Gid:	1000	1000	1000	1000
+FDSize:	64
+Groups:	4 27 100 1000 
+NStgid:	320539
+NSpid:	320539
+NSpgid:	320525
+NSsid:	320525
+Kthread:	0
+VmPeak:	  110784 kB
+VmSize:	  110752 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	   86552 kB
+VmRSS:	   86552 kB
+RssAnon:	   64724 kB
+RssFile:	   21828 kB
+RssShmem:	       0 kB
+VmData:	   66804 kB
+VmStk:	     132 kB
+VmExe:	   30340 kB
+VmLib:	    1868 kB
+VmPTE:	     248 kB
+VmSwap:	       0 kB
+HugetlbPages:	       0 kB
+CoreDumping:	0
+THP_enabled:	1
+untag_mask:	0xffffffffffffffff
+Threads:	1
+SigQ:	1/63929
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigBlk:	0000000000000000
+SigIgn:	0000000001001000
+SigCgt:	0000000000304206
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	000001ffffffffff
+CapAmb:	0000000000000000
+NoNewPrivs:	0
+Seccomp:	0
+Seccomp_filters:	0
+Speculation_Store_Bypass:	thread vulnerable
+SpeculationIndirectBranch:	conditional enabled
+Cpus_allowed:	000f
+Cpus_allowed_list:	0-3
+Mems_allowed:	00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001
+Mems_allowed_list:	0
+voluntary_ctxt_switches:	977351
+nonvoluntary_ctxt_switches:	592
+== pid 320540
+Name:	gunicorn
+Umask:	0022
+State:	S (sleeping)
+Tgid:	320540
+Ngid:	0
+Pid:	320540
+PPid:	320525
+TracerPid:	0
+Uid:	1000	1000	1000	1000
+Gid:	1000	1000	1000	1000
+FDSize:	64
+Groups:	4 27 100 1000 
+NStgid:	320540
+NSpid:	320540
+NSpgid:	320525
+NSsid:	320525
+Kthread:	0
+VmPeak:	  110800 kB
+VmSize:	  110752 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	   87072 kB
+VmRSS:	   87068 kB
+RssAnon:	   65112 kB
+RssFile:	   21956 kB
+RssShmem:	       0 kB
+VmData:	   66804 kB
+VmStk:	     132 kB
+VmExe:	   30340 kB
+VmLib:	    1868 kB
+VmPTE:	     248 kB
+VmSwap:	       0 kB
+HugetlbPages:	       0 kB
+CoreDumping:	0
+THP_enabled:	1
+untag_mask:	0xffffffffffffffff
+Threads:	1
+SigQ:	1/63929
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigBlk:	0000000000000000
+SigIgn:	0000000001001000
+SigCgt:	0000000000304206
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	000001ffffffffff
+CapAmb:	0000000000000000
+NoNewPrivs:	0
+Seccomp:	0
+Seccomp_filters:	0
+Speculation_Store_Bypass:	thread vulnerable
+SpeculationIndirectBranch:	conditional enabled
+Cpus_allowed:	000f
+Cpus_allowed_list:	0-3
+Mems_allowed:	00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001
+Mems_allowed_list:	0
+voluntary_ctxt_switches:	3699284
+nonvoluntary_ctxt_switches:	6162
