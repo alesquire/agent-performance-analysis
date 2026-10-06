@@ -7,6 +7,7 @@
 #   java    - base + task 01 toolchain (JDK 25, Maven, OTel javaagent) + PetClinic build/extract
 #   dotnet  - base + task 02 toolchain (results/02-dontet/scripts/00-install-toolchain.sh, when present)
 #   go      - base + task 04 toolchain (Go, PostgreSQL 18, otelc) + module prefetch (results/04-golang/scripts/00-, 01-)
+#   ebpf    - base + task 06 toolchain (task 04's Go/PG/otelc + Beyla + bpftool) + module prefetch (results/06-golang-ebpf/scripts/00-, 01-)
 #   py      - base + task 05 toolchain (PostgreSQL 18, uv, CPython 3.14) + app venvs (results/05-python/scripts/00-, 01-)
 set -euo pipefail
 PROFILE=${1:-base}
@@ -70,6 +71,10 @@ case "$PROFILE" in
     s="$ROOT/results/04-golang/scripts"
     bash "$s/00-install-toolchain.sh"
     if [[ -f $s/01-build-app.sh ]]; then sudo -u "$BENCH_USER" -H bash "$s/01-build-app.sh"; fi ;;
+  ebpf)
+    s="$ROOT/results/06-golang-ebpf/scripts"
+    bash "$s/00-install-toolchain.sh"
+    sudo -u "$BENCH_USER" -H bash "$s/01-build-app.sh" ;;
   py)
     s="$ROOT/results/05-python/scripts"
     bash "$s/00-install-toolchain.sh"

@@ -18,4 +18,5 @@
 * [Done] [02-dontet](02-dontet)
 * [Done] [03-java-native](03-java-native)
 * [Done] [04-golang](04-golang)
-* [In Progress] [05-python](05-python)
+* [Done] [05-python](05-python)
+* [In Progress] [06-golang-ebpf](06-golang-ebpf)
