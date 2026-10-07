@@ -22,8 +22,8 @@ All values: variant minus baseline (no tracing), at the same request rate. Range
 | Spans per request | 6.2 | 6.2 | 2 | 2 | 2 | 13.7 | 10.9 | 10.9 |
 | **CPU per request** (service + Beyla) | **+9.5 … +11.0%** | **+7.9 … +13.6%** | **+9.3 … +10.8%** | **+9.5 … +10.7%** | **+28.6 … +36.7%** | **+12.2 … +15.1%** | **+54.4 … +58.7%** | **+59.7 … +65.0%** |
 | CPU per span | 7–8 µs | 6–9 µs | 7–13 µs | 7–13 µs | **31–40 µs** | 7–9 µs | **72–75 µs** | **79–84 µs** |
-| **RAM (RSS)** (service + Beyla) | **+17 … +37 MB** | **+45 … +73 MB** | **+10 … +13 MB** | **+10 … +14 MB** | **+129 … +141 MB** | **+42 … +59 MB** | **+46 … +51 MB** (PSS, 5 processes) | **+34 … +50 MB** (PSS) |
-| of which fixed (classes, code, mapped files) | +20 MB | +43 MB | +4 MB (binary) | +5 MB (binary) | ~+80 MB (Beyla process, idle) | ~+20 MB (JIT code) | +28 MB after startup (modules in every worker) | −43 MB after startup (modules shared from the master) |
+| **RAM (RSS)** (service + Beyla) | **+17 … +37 MB** | **+45 … +73 MB** | **+10 … +13 MB** | **+10 … +14 MB** | **+314 … +327 MB** (Beyla's cgroup incl. ~245 MB BPF maps) | **+42 … +59 MB** | **+46 … +51 MB** (PSS, 5 processes) | **+34 … +50 MB** (PSS) |
+| of which fixed (classes, code, mapped files) | +20 MB | +43 MB | +4 MB (binary) | +5 MB (binary) | ~+265 MB (Beyla idle: ~245 MB BPF maps in the kernel + process; per host, shared by all services) | ~+20 MB (JIT code) | +28 MB after startup (modules in every worker) | −43 MB after startup (modules shared from the master) |
 | **Latency p50** | +4 … +8% | +4 … +14% | +3 … +23% | +4 … +21% | +10 … +15% | +11 … +49% | +31 … +41% | +34 … +46% |
 | **Latency p99** | +3 … +29% | +2 … +38% | +12 … +94% | +12 … +82% | +25 … +109% | +27 … +61% | ×3.7 … ×4.0 | ×3.8 … ×3.9 |
 | **Startup** | **+0.38 s** (+1.2 CPU-s) | **+1.93 s** (+6.0 CPU-s) | **none** (+3 ms CPU) | **none** (+4 ms CPU) | **none** for the service; Beyla attaches in ~2.5 s (1.2 CPU-s) | **+0.91 s** (+1.0 CPU-s) | **+0.15 s** (+0.39 CPU-s) | **+0.25 s** (−0.24 CPU-s) |
@@ -36,7 +36,7 @@ All values: variant minus baseline (no tracing), at the same request rate. Range
   - The **Go agent** costs **the same as native** (+1 MB, no startup cost).
 - **Latency: no consistent winner.** Both modes follow the same curve: small with headroom, the tail grows sharply near capacity.
 - **Python: agent ≈ native, but tracing itself is expensive.** The agent costs ~4% more CPU than native (same instrumentation libraries, different loading); both cost +55…+65% CPU per request, ~75–84 µs per span (~10× the other runtimes), and ×4 p99.
-- **eBPF (Go, Beyla) is the most expensive way to trace**, but the only one without any change to the service: **3.4× the Go agent's CPU** (+29…+37%), **~12× its memory** (Beyla's own process, ~130 MB), twice its tail latency, and **30% less maximum throughput**. The cost is mostly kernel time inside the service's threads, from ~77 probe hits per request; exporting adds almost nothing.
+- **eBPF (Go, Beyla) is the most expensive way to trace**, but the only one without any change to the service: **3.4× the Go agent's CPU** (+29…+37%), **~29× its memory for one service** (Beyla ~320 MB, mostly BPF maps in the kernel; per host, so shared by all instrumented services), twice its tail latency, and **30% less maximum throughput**. The cost is mostly kernel time inside the service's threads, from ~77 probe hits per request; exporting adds almost nothing.
 
 | Java: native vs agent | Go: native vs agent |
 |---|---|
@@ -58,6 +58,8 @@ All values: variant minus baseline (no tracing), at the same request rate. Range
 | Go (7,800 / 15,600 / 23,400 req/s) | 0.277 → 0.303 / 0.303 | 0.170 → 0.187 / 0.187 | 0.126 → 0.140 / 0.140 |
 | .NET (1,200 / 2,400 / 3,600 req/s), agent only | 0.800 → 0.921 | 0.778 → 0.876 | 0.733 → 0.823 |
 | Python (368 / 736 / 1,104 req/s)\* | 1.440 → 2.222 / 2.300 | 1.440 → 2.228 / 2.316 | 1.403 → 2.225 / 2.314 |
+
+*Why Go's CPU per request falls as the load rises (0.277 → 0.126 ms): mostly kernel time for waking parked threads. At a low rate the worker threads sleep after each request and must be woken (4.7 voluntary context switches per request at 7,800 req/s); at higher rates they find the next request before sleeping (1.9 at 15,600 req/s) and one network poll returns several requests (task 06 results §12.8). The overhead charts rise in percent because a roughly constant extra cost is divided by this falling baseline.*
 
 \* Python levels are 20 / 40 / 60% of the **agent's** maximum (1,840 req/s); the traced variants could not reach 60% of the baseline's (3,480 req/s).
 
@@ -189,7 +191,7 @@ Same service, machine and method as task 04; Beyla on its own vCPU and cgroup, s
 | … of which in the service (probes, kernel traps) / in Beyla | +0.064 / +0.015 ms | +0.054 / +0.015 ms | +0.047 / +0.015 ms |
 | **Total CPU per request, transparent** (no export) | 0.355 (+27.5%) | 0.275 (+30.9%) | 0.226 (+33.4%) |
 | **CPU per request, agent** | – | – | **0.187 (+10.5%)** |
-| **RAM: eBPF** (service + Beyla) / agent | +129 MB (Beyla 128) / – | +136 MB / – | **+141 MB (Beyla 139) / +11 MB** |
+| **RAM: eBPF** (service + Beyla cgroup) / agent | +314 MB (Beyla 314) / – | +324 MB (Beyla 324) / – | **+327 MB (Beyla 326) / +11 MB** |
 | Latency p99: eBPF / agent | +25% / – | +71% / – | **+109% / +52%** |
 
 | Overhead vs rate (agent, transparent, eBPF) | CPU per request: where it goes |
@@ -202,7 +204,7 @@ Same service, machine and method as task 04; Beyla on its own vCPU and cgroup, s
 
 **How eBPF differs from the agent:**
 - **CPU: 3.4× the agent's** (+0.062 vs +0.018 ms per request at 15,600 req/s). **75–80% of it is in the service itself**, as kernel time (the service's system-time share rises from 46% to 64%); Beyla's own process adds only 0.011–0.015 ms per request.
-- **RAM: ~12× the agent's**, but almost all of it in Beyla's process (120–140 MB under load, ~80 MB idle). The service's own heap and GC are unchanged; the agent instead adds GC work (+67% GC CPU) and +11 MB inside the service.
+- **RAM: ~29× the agent's for one service**, almost all of it Beyla's: ~310–330 MB under load, ~265 MB idle, of which ~245 MB are BPF maps that Beyla pre-allocates in the kernel (not visible in its RSS). It is per host: the same with two different services under one Beyla. The service's own heap and GC are unchanged; the agent instead adds GC work (+67% GC CPU) and +11 MB inside the service.
 - **Latency: about twice the agent's tail** (p99 +109% vs +52% at 15,600 req/s); the median +0.05–0.08 ms.
 - **Throughput: −30%.** The probes' fixed cost per request caps the service at 27,040 req/s (baseline 38,600).
 - **Startup: none for the service.** Beyla attaches to the running process in ~2.5 s; idle it uses 1.5 millicores.
@@ -212,7 +214,22 @@ Same service, machine and method as task 04; Beyla on its own vCPU and cgroup, s
 - **Every probe hit is a trap into the kernel.** Each request triggers ~77 eBPF program runs (~38 µs of program time) plus the traps and returns, on the service's own threads, before it can continue. That is several times the cost of creating two spans in process.
 - **Following a request across goroutines is the expensive part in Go:** the probe on the scheduler's goroutine state changes (`runtime.casgstatus`) fires 45 times per request and takes 29% of the probe time.
 - **Capturing costs, exporting doesn't:** transparent and eBPF cost the service the same; sampling in Beyla does not reduce the probe cost.
-- **Beyla is a separate Go program** with its own buffers, BPF maps and pipeline: a fixed ~80 MB that grows with traffic. On a host with many services it can be shared; the probe cost inside each service cannot.
+- **Beyla is a separate program** with its own pipeline and ~245 MB of BPF maps in the kernel: a fixed ~265 MB that grows a little with traffic. On a host with many services it is shared, so its memory per service falls with the number of services; the probe cost inside each service does not.
+- **Why the probes hurt latency although Beyla is asynchronous:** the eBPF programs run inline, in the service's own threads, at ~77 points of every request (≈ 46 µs at 15,600 req/s); only Beyla's span building and export are asynchronous. The inline part is the fixed +0.05–0.08 ms at the median; the tail grows because the service's CPUs are busier (3.36 vs 2.64 cores), so requests wait longer for each other.
+
+| One request's CPU (15,600 req/s) | One request's latency (p50 / p95 / p99) |
+|---|---|
+| ![CPU budget](results/06-golang-ebpf/images/19-request-cpu-budget.png) | ![Latency budget](results/06-golang-ebpf/images/20-request-latency-budget.png) |
+
+**Detailed analysis (task 06 step 2):**
+- **A fixed cost per request, not a percentage:** the probes add ~+0.04–0.07 ms of latency at the median whether the request takes 0.2 ms (+20%) or 10.5 ms (+0.6%), and the same for 0 B or 64 KB responses.
+- **Half of it is the uprobe mechanism itself** (~300 ns per probe hit, 77 hits per request), half the eBPF programs; goroutine tracking alone is ~40%.
+- **The tail growth is a utilisation effect:** at the same app CPU the eBPF variants have no worse p95 / p99 than the baseline; they just reach that CPU at ~30% less traffic.
+- **Each instrumented service pays its own tax:** with 3 services under one Beyla, the cost per request is unchanged; only Beyla's process (and its memory) is shared.
+
+| Static per-request overhead | Tail vs utilisation |
+|---|---|
+| ![Duration](results/06-golang-ebpf/images/15-step2-duration.png) | ![Utilisation](results/06-golang-ebpf/images/16-latency-vs-utilisation.png) |
 
 ---
 

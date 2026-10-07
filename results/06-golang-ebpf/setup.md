@@ -312,3 +312,16 @@ PostgreSQL: its own cluster (`/opt/perf/pgdata`, [`pg-init.sh`](scripts/pg-init.
 | [`bpf-programs.py`](scripts/bpf-programs.py) | per-program eBPF run counts and time per request (`BPF_STATS=1` runs) |
 | [`traces/`](scripts/traces/) | capture, comparison (`tracetool.py`, `MATCH=kind`), attribute mapping (`mapping.py`) |
 | [`progress.sh`](scripts/progress.sh) | live progress |
+
+## 9. Step 2: scenario service and harness additions (2026-10-07)
+
+Step 2 of the task (detailed analysis: why Beyla costs so much CPU and latency, and what it depends on) needed scenarios that product-catalog can't provide. Prepared before the test hour (tests.md §11):
+
+| Addition | What | Why |
+|---|---|---|
+| [`scenario-svc/`](scenario-svc/main.go) | Minimal Go 1.27.1 service, standard library `net/http` only, no database, no tracing: `GET /payload?bytes=N` (a pre-built body of N bytes), `GET /work?ms=N` (responds after `time.Sleep(N ms)`: a longer request without extra CPU), `GET /health`. Built offline by [`03-build-scenario.sh`](scripts/03-build-scenario.sh) (`go build -trimpath`, symbols kept) → `/opt/perf/bin/scenario-svc` (8.7 MB), listens on 127.0.0.1:8090, runs on the app vCPUs 0–3 | Vary the response size and the request duration independently of any application work. Plain HTTP: adding gRPC methods to product-catalog would need proto regeneration (no `protoc` offline); Beyla instruments Go HTTP servers with the same kind of uprobes |
+| [`scenario.js`](scripts/scenario.js) | k6 HTTP load on one endpoint per run (`SPATH`), same open-model engine and tags as productcatalog.js; HTTP/1.1 keep-alive; the request duration is recorded under the metric name `grpc_req_duration` so the analysis scripts work unchanged | – |
+| `run-one.sh` `APP=scenario` | scenario-svc instead of product-catalog, no PostgreSQL; Beyla targets `*/scenario-svc` on port 8090 with `instrumentations: ["http"]` | Beyla config via `BEYLA_EXE` / `BEYLA_PORTS` / `BEYLA_NAME` / `BEYLA_INSTR` in [`beyla-config.sh`](scripts/beyla-config.sh) |
+| `run-one.sh` `INSTANCES=3` | three product-catalog processes (ports 3550–3552) in the one app unit / cgroup ([`multi-instance.sh`](scripts/multi-instance.sh)); k6 spreads its VUs over the three addresses (`ADDRS` in productcatalog.js); one Beyla with `open_ports: 3550-3552` | E4: does the cost split when one Beyla serves several services? Beyla attaches its uprobes per executable file and logs "instrumenting process" once; its internal metric `beyla_instrumented_processes` shows 3 |
+| Short run profile | 30 s warmup + 120 s measure (~3 min per run) | 1-hour test budget (user); Go has no JIT warmup and step 1's runs were very stable (CV < 0.4%) |
+| [`step2.sh`](scripts/step2.sh), [`step2.py`](scripts/step2.py) | run list with a hard 60-minute deadline; analysis and charts 14–18 | – |

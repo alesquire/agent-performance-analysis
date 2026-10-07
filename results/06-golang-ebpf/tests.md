@@ -179,4 +179,27 @@ Per run, in the analysis period:
 | D2 | 10-06 | Beyla's batch arrived after the capture's 6 s wait; a 12 s wait in the mode check showed 0 exported spans | Beyla exports ~15 s after span creation: capture waits 12 s, the mode check 20 s, run-one reads the collector 17 s after the load |
 | D3 | 10-06 | `OTEL_RESOURCE_ATTRIBUTES` values with `%20` kept the escapes (Beyla doesn't percent-decode) | systemd `EnvironmentFile` with real spaces |
 | D4 | 10-06 | Span names differ between the tools, so name-based matching paired nothing | `tracetool.py` `MATCH=kind` (position + kind), request key without a leading '/' |
+| D6 | 10-07 | progress.sh printed a jq error for folders without matrix.log whose runs use `reqs` / `grpc_req_duration` (step 2 check) | jq reads `reqs` / `grpc_req_duration` with fallbacks (cosmetic) |
 | D5 | 10-06 | Gate 1 at 23,400 req/s: transparent / ebpf saturate (app 3.87 cores, 2.4–4.5% dropped) | Beyla levels 15,600 / 11,700 / 7,800 req/s (user decision); gate 2 at 15,600 |
+
+## 11. Step 2: detailed analysis (2026-10-07)
+
+Task.md step 2 asks why Beyla affects CPU and latency so much and whether there is an optimisation path, with four ideas: (H1) one service pays all the taxes, (H2) no latency split between app and Beyla, (H3) p99 doubles even in transparent mode: report p90 / p95, check whether the addition is static or proportional (longer requests), and how the response size matters.
+
+**Plan (user decisions 2026-10-07):** no configuration ablations (E5 "dangerous", dropped); a test-application extension first (setup.md §9); **≤ 60 minutes of test runs**. Short runs (30 s + 120 s), baseline → transparent pairs back to back, one run per point; transparent only (step 1: transparent ≈ ebpf for the app). [`step2.sh`](scripts/step2.sh), unit `bench-step2`, started 09:18, deadline 10:18.
+
+| # | Test | Answers | Runs |
+|---|---|---|---|
+| E0 / E1 | Re-analysis of step 1: p95 added everywhere; latency vs app utilisation, incl. the equal-utilisation pair baseline 15,600 req/s (2.64 cores) vs transparent 7,800 req/s (2.68 cores) and gate 1. The planned baseline at "3.36 cores" is impossible (the baseline plateaus at ~3.1 cores, tests.md §5), so E1 needs no new run | H2 / H3 | 0 |
+| E2 | product-catalog transparent 15,600 req/s with BPF statistics: per-program runs and time per request, program time vs uprobe mechanism | H2 | 1 |
+| E3a | scenario-svc `/payload` 0 / 200 / 4,096 / 65,536 bytes, 5,000 req/s | H3 traffic | 8 |
+| E3b | scenario-svc `/work` 1 / 10 ms, 5,000 req/s (0 ms = E3a 0 B) | H3 static vs proportional | 4 |
+| E3c | scenario-svc `/payload` 0 B at 15,000 req/s | rate dependence | 2 |
+| E4 | 3 product-catalog instances under one Beyla, 7,800 req/s in total, vs step 1's single instance | H1 | 2 |
+| | **Total** | | **17 runs, ~51 min** |
+
+Harness check (09:15, 20 s + 30 s runs, not results): scenario-svc baseline / transparent and the 3-instance mode work; Beyla instruments scenario-svc (`http`) and all three product-catalog processes.
+
+**Result (2026-10-07 09:18 → 10:04): 17 of 17 runs valid, nothing skipped** (no failed requests; dropped ≤ 258 per run). Analysis: [`step2.py`](scripts/step2.py) → [`raw/step2/step2.md`](raw/step2/step2.md), charts 14–18; [results.md §12](results.md#12-step-2-why-ebpf-costs-what-it-costs-detailed-analysis).
+
+User question during the runs: is Beyla short of CPU on one vCPU (try 2)? Checked from the data instead of a run (results.md §12.5): no. Found while checking: Beyla enables BPF run-time statistics itself for its internal metrics (results.md §12.6).

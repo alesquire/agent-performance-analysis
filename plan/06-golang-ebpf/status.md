@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-06
 
-**State (2026-10-07 07:30): campaign complete (17 runs, 23:54 → 07:23, nothing skipped), analysis + 16 charts in images/, results.md written. Task ready for review.**
+**State (2026-10-07 10:30): Step 2 done: 17 runs (09:18 → 10:04), step2.py analysis, charts 14–18, results.md §12 (+ p95 in §6, summary, limitations, recommendations), tests.md §11 result, summary.md §5 note. Agent runs at 11,700 / 7,800 running (22:07 → ~23:09), then all charts with four variants at every level.**
 
 ## Goal (from task.md)
 Same Go service as task 04 (product-catalog, gRPC + PostgreSQL). Variants:
@@ -44,6 +44,40 @@ Results folder: `results/06-golang-ebpf/` (setup.md ✅, tests.md ✅, results.m
 | R7 | Go context propagation is library-level (uprobes, goroutine tracking). Parent-child of the Go `database/sql` span under the gRPC server span is not documented | Verify in the trace capture (must be 2 spans in one trace, like the agent) |
 | R8 | Beyla needs symbols in the binary: task 04 builds use `go build -trimpath` without `-s -w` (symbols kept) | Same build scripts as task 04 |
 | R9 | Measurement means: Beyla process CPU/RSS via its own cgroup (vCPU 14); probe time inside the app's threads (app cgroup); **eBPF program run time via `kernel.bpf_stats_enabled=1` + `bpftool prog show` (`run_time_ns`, `run_cnt`)**; Beyla internal metrics (Prometheus endpoint) for events / exported spans | Add bpftool (static release binary) + BPF stats + Beyla internal metrics to the sampler |
+
+## Step 2 (task.md: detailed analysis) — proposed plan (2026-10-07, pending user decision)
+| Hypothesis (task.md) | Existing data says |
+|---|---|
+| H1 one service pays all the taxes | Only Beyla's process part (20–25% of extra CPU, 0.011–0.015 ms/req) and its fixed ~80 MB / 1.5 millicores are per host; 75–80% (uprobe traps + programs in the app's threads) is per instrumented process |
+| H2 no latency split app vs Beyla | Beyla's userspace is off the request path (ring buffer, own vCPU): added latency = in-app probes + queueing from higher app utilisation |
+| H3 p99 ×2, static or proportional; p90/p95 | Δp50 ≈ +0.05–0.08 ms ≈ in-app probe CPU per request (static); Δp95 +0.10 / +0.27 / +0.88 ms, Δp99 +0.22 / +0.74 / +1.59 ms grow with app utilisation (2.68 / 3.09 / 3.36 cores); baseline at 23,400 (2.92 cores) already p99 3.8 ms → tail ≈ utilisation. p95 exists in k6 summaries (not yet reported) |
+
+| # | Experiment | Answers | Runs / time |
+|---|---|---|---|
+| E0 | Re-analysis: p95 in tables/charts, Δlatency vs utilisation | H3 | 0 |
+| E1 | Baseline at equal app utilisation (~21,000 req/s ≈ 3.36 cores) vs transparent 15,600: p95/p99 | H2/H3 | 2 runs, ~25 min |
+| E2 | BPF stats under load (7,800, 15,600): per-program µs/req, program time vs trap overhead | H2 | 2 runs, ~25 min |
+| E3 | Go test server (gRPC + HTTP): 0 B / 200 B / 4 KB / 64 KB responses; 1 ms / 10 ms server work; baseline vs transparent | H3 static vs proportional, payload | ~16 runs, ~3 h |
+| E4 | 3 product-catalog instances under one Beyla vs 1, same total rate | H1 | 4 runs, ~45 min |
+| E5 | Ablations: grpc-only, sql-only, goroutine tracking / context propagation off, Beyla 3.38 | optimisation path | 4–5 runs, ~1 h |
+| E6 | (optional) custom WSL kernel ≥ 6.12 (uretprobe syscall, faster uprobes) | kernel dependence | ~0.5 day + 3 runs |
+
+Recommended order E0 → E1 → E2 → E5 → E4 → E3 (→ E6); diagnostic runs 300 s + 300 s.
+
+**Revised (user 2026-10-07): E5 dropped (dangerous); add a preparation step extending the test application; tests ≤ 60 min.**
+| # | Step | Runs / time |
+|---|---|---|
+| P1 | Scenario test app `scenario-svc` (Go 1.27.1 net/http, no DB): `/payload?bytes=N`, `/work?ms=N`; vCPUs 0–3 | prep |
+| P2 | Harness: k6 scenario script, Beyla HTTP config, variants baseline / transparent for scenario-svc; 3-instance product-catalog for E4 | prep |
+| P3 | Short run profile 30 s warmup + 120 s measure (~3 min/run) | prep |
+| E0 | Re-analysis: p95, Δlatency vs utilisation | 0 |
+| E3a | Payload 0 B / 200 B / 4 KB / 64 KB at 5,000 req/s, baseline vs transparent | 8 runs, 24 min |
+| E3b | Server work 1 ms / 10 ms at 5,000 req/s, baseline vs transparent | 4 runs, 12 min |
+| E1 | product-catalog baseline ~21,000 req/s vs transparent 15,600 (equal utilisation), p95/p99 | 2 runs, 6 min |
+| E2 | transparent 15,600 with BPF stats: per-program µs/req | 1 run, 3 min |
+| E4 | 3 product-catalog instances under one Beyla vs 1, 7,800 req/s total | 2 runs, 6 min |
+| | Total | 17 runs, ~51 min (+ margin) |
+**User 09:10: go ahead, work autonomously (~12 h).** Admin check: VM up since 10-06 22:11, affinity set 22:36 → still valid, nothing needs admin. E1 replaced by existing data (baseline can't reach 3.36 cores); freed time → E3c (rate). Final run list in tests.md §11.
 
 ## Findings
 | # | Finding |
@@ -88,6 +122,13 @@ Results folder: `results/06-golang-ebpf/` (setup.md ✅, tests.md ✅, results.m
 | 10-06 23:45 | Gate 1 ❌ (F12); user: Beyla levels 15,600 / 11,700 / 7,800, baseline + agent repeat at 23,400 |
 | 10-06 23:50 | **User: only 8 h for all runs, most important first, then results.md** → gate 2 stopped (no result), re-plan: 15,600 baseline/transparent/ebpf/agent → 7,800 baseline/transparent/ebpf → idle (4 × 60+300 s) → 11,700 baseline/transparent/ebpf → r2 transparent/ebpf at 15,600 and 7,800; DEADLINE in run-matrix skips runs that can't finish; no 23,400 full-length repeat (gate 1 shows task 04 within 0.3%) |
 | 10-06 23:54 | Re-planned final started |
+| 10-07 22:07 | User: charts lack agent at 7,800 / 11,700 → agent runs added (final-c.sh: 11,700 + 7,800, 900 + 900 s, ~62 min, VM up since 10-06 22:11 → affinity valid); request_budget.py rewritten for all levels (eBPF phases per level from Beyla internal metrics; per-hit mechanism 0.45 / 0.36 / 0.30 µs at 7,800 / 11,700 / 15,600); analysis-all KEEP_WINDOWS (existing periods kept, applied to the added runs) |
+| 10-07 | User questions: (1) CPU/req falls with load: explained with kernel time + voluntary context switches per request (4.7 → 2.8 → 1.9; kernel 156 → 106 → 79 µs), results §12.8; (2) profiler-like explanation: PlantUML sequence diagrams (eBPF vs agent request path) + 19-request-cpu-budget.png + 20-request-latency-budget.png (user: latency like 19), results §12.7; (3) Beyla memory test 1 vs 2 distinct services (raw/step2/memory): **Beyla cgroup 265–267 MB idle, of which ~245 MB BPF maps (kernel, not in RSS), same for 1 or 2 services** → Beyla memory per host; **correction**: Beyla memory = cgroup memory 308–326 MB under load (was RSS 120–140) → eBPF +314…+327 MB, ~29× agent; analyze/plots/idle/charts06 switched to cgroup memory; results.md §1/§5/§7/§12.4/§12.9/§14 and summary.md corrected |
+| 10-07 10:04–10:30 | Step 2 runs complete (17/17); analysis-all re-run (p95), step2.py; results.md §12: overhead is a fixed cost per request (Δp50 +0.036–0.074 ms at 0.2–10.5 ms requests; payload 0 B–64 KB no effect), half eBPF programs (22.4 µs) half uprobe mechanism (~23 µs, ~300 ns/hit) at 15,600; casgstatus ≈ 40%; tail = utilisation (at ~2.65 cores Beyla tail ≤ baseline); 3 instances: same per-request cost (+0.0644 vs +0.0652 ms), Beyla process shared |
+| 10-07 09:25 | User: check whether Beyla starves on 1 vCPU (maybe 2). Evidence: Beyla 1-s CPU p99 0.13 / 0.26 / 0.39 cores (7,800 / 15,600 / 23,400), max ~0.85 once per run (start), queue_capacity_ratio 0, 2.000 spans/req exported → **not starving**; Beyla reads the ring buffer asynchronously, so it can't add app latency (only lose spans; none lost) → no 2-vCPU run. **Found: Beyla enables BPF run-time statistics itself** (BPF_ENABLE_STATS; sysctl stays 0) for its internal metric beyla_bpf_probe_latency_seconds_total (we configured internal_metrics) → all Beyla runs carry the stats' timestamp per program run (~2–4 µs/req, same in transparent and ebpf; caveat); per-probe executions / time per request available for every step-1 run (step2.py E2b) |
+| 10-07 09:10–09:18 | P1 scenario-svc (Go net/http, /payload, /work) built; P2 scenario.js, run-one APP=scenario / INSTANCES=3 (multi-instance.sh), Beyla target parameters; harness check OK (Beyla instruments 3 processes: one log line per executable, metric = 3); progress.sh jq fix (user-reported console error, cosmetic); step2.sh started 09:18 |
+| 10-07 | User: E5 dangerous → dropped; add a test-app extension step; 1 h for tests → plan revised (17 short runs) |
+| 10-07 | User added Step 2 to task.md (detailed analysis); analysed against existing data, experiment plan E0–E6 proposed |
 | 10-07 | User: task 06 results added to root summary.md (column Go eBPF in the key table, In short bullet, new §5 with 4 task 06 charts, measured/limits updated) |
 | 10-07 07:23 | Campaign final-b complete (r2 of transparent / ebpf: within 1% of r1); analysis re-run incl. r2; results.md §10 completed; tests.md §7.2 |
 | 10-07 05:45 | All r1 runs + idle done; analysis-all.sh run on r1 (periods 15,600 min 4–9, 11,700 min 10–15, 7,800 min 7–12; all flat strict); charts 01–13 generated → images/; results.md drafted (r2 section pending). Key: ebpf total CPU +28.6 / +32.7 / +36.7%, transparent +27.5 / +30.9 / +33.4%, agent +10.5% (15,600); extra app CPU = kernel time (+59–73 µs/req); Beyla 0.011–0.015 ms/req, 121–139 MB; idle Beyla 1.5 millicores, ~80 MB; task 04 reproduced within 0.5% |
