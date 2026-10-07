@@ -2,7 +2,7 @@
 
 Task: [plan/06-golang-ebpf/task.md](../../plan/06-golang-ebpf/task.md). Environment and instrumentation: [setup.md](setup.md). Results: [results.md](results.md) (after the campaign).
 
-> **Status (2026-10-06 23:12): trace comparison done (setup.md §3), smoke ✅, calibration ✅ (baseline 38,600, eBPF 27,040 req/s); gate → final campaign → idle runs started.**
+> **Status (2026-10-07 07:30): all measurements done. Gate 1 (23,400) ❌ → Beyla levels 15,600 / 11,700 / 7,800; re-planned 8-hour campaign 23:54 → 07:23: 17 of 17 runs + 4 idle runs valid, nothing skipped; analysed on one 5-min period per level (repetition 1, [`raw/all/stable/`](raw/all/stable/comparison.md)); [results.md](results.md) written.**
 
 The method is task 04's ([04 tests.md](../04-golang/tests.md)): open-model load at fixed request rates, fresh processes per run, interleaved runs, analysis on one stable 5-minute period per load level. This document lists what is new for eBPF.
 
@@ -83,40 +83,60 @@ No failures, no drops. The probes cost the app the same with and without export 
 
 - **Baseline max 38,600 req/s**, 1.6% below task 04 (39,240): the same plateau (database side, app at ~3.1 cores). By the agreed rule, task 04's levels are kept: **23,400 / 15,600 / 7,800 req/s** (`scripts/max_rps` = 39,000).
 - **eBPF max 27,040 req/s = 70% of the baseline's**, limited by the app's CPU (3.8–3.9 cores): the probe overhead per request.
-- 23,400 req/s is 87% of eBPF's capacity. **User decision (2026-10-06): keep task 04's levels for direct comparability and relax the gate for the Beyla variants** (§6). Expect high CPU and inflated latency for transparent / ebpf at 60%.
+- 23,400 req/s is 87% of eBPF's capacity. First user decision: keep task 04's levels and relax the gate for the Beyla variants. **Gate 1 failed** (§6.1): at 23,400 req/s the Beyla variants saturate.
+- **User decision (2026-10-06 23:45): Beyla levels 40 / 30 / 20% of 39,000 = 15,600 / 11,700 / 7,800 req/s.** 15,600 and 7,800 are task 04's own rates (direct comparison); 15,600 = 58% of eBPF's max. Baseline and agent are repeated at 23,400 req/s (task 04's 60%) as the repeatability check.
 
 ## 6. Gate (before the final campaign)
 
-4 variants × 1 at 23,400 req/s, 300 s warmup + 180 s measure ([`gate-then-final.sh`](scripts/gate-then-final.sh), [`gate.py`](scripts/gate.py)):
+### 6.1 Gate 1 at 23,400 req/s (2026-10-06 23:12–23:45): ❌ failed
 
-| Condition | Applies to |
+4 variants × 1, 300 s warmup + 180 s measure, relaxed rules for the Beyla variants (no app-CPU headroom, no p99 ≤ 3 × baseline). Raw: [`raw/gate-23400/`](raw/gate-23400/).
+
+| 23,400 req/s | Delivered req/s | Dropped | App cores | CPU ms/req | Beyla cores | p50 ms | p99 ms | Spans/req |
+|---|---|---|---|---|---|---|---|---|
+| baseline | 23,385 | 4,106 | 2.92 | 0.1248 | – | 0.59 | 3.8 | 0 |
+| agent | 23,383 | 4,341 | 3.23 | 0.1382 (+10.7%) | – | 0.77 | 6.5 | 2.000 |
+| transparent | **22,344** | **701,272 (4.5%)** | **3.87** | 0.1733 (+39%) | 0.28 | **23.4** | **134** | 0 |
+| ebpf | **22,846** | **217,111 (2.4%)** | **3.87** | 0.1692 (+36%) | 0.37 | **22.7** | **124** | 2.000 |
+
+- **The Beyla variants saturate the app** (3.87 of 4 cores): requests queue (p50 ×40) and k6 drops 2.4–4.5% → not valid measurements at this rate.
+- **Baseline and agent reproduce task 04** (0.1248 / 0.1382 ms per request vs task 04's gate 0.1246 / 0.1386: within 0.3%).
+
+### 6.2 Gate 2 at 15,600 req/s: stopped (re-plan, §7.1)
+
+Started 23:48, **stopped at 23:53 before a result** when the user limited the runs to 8 hours. The rules below were prepared for it; the final campaign's runs at 15,600 req/s are checked against them in the analysis instead.
+
+baseline / transparent / ebpf × 1 at 15,600 req/s (the heaviest Beyla level), 300 s warmup + 180 s measure ([`gate-then-final.sh`](scripts/gate-then-final.sh), [`gate.py`](scripts/gate.py)), **task 04's full rules for every variant**:
+
+| Condition | Why |
 |---|---|
-| No failed requests, dropped ≤ 0.5% | all |
-| Spans per request: agent 2.000 ± 0.005, ebpf 2.00 ± 0.02, transparent 0 exported | traced |
-| App CPU < 3.6 cores | baseline, agent (**waived for transparent / ebpf**, user decision) |
-| PostgreSQL < 1.8, k6 < 6.3 cores; Beyla < 0.9 cores (its single vCPU) | all |
-| Agent p99 ≤ 3 × baseline p99 | agent |
-| No 1-minute window's p99 above 3 × the run's median window p99 (no growing queue) | all |
+| No failed requests, dropped ≤ 0.5% | load delivered |
+| ebpf 2.00 ± 0.02 spans per request, transparent 0 exported | every span exported / none |
+| App CPU < 3.6 cores; PostgreSQL < 1.8, k6 < 6.3, Beyla < 0.9 cores | headroom |
+| Traced p99 ≤ 3 × baseline p99; no minute's p99 > 3 × the run's median minute | no queueing |
 
 ## 7. Final campaign and idle runs
 
-### 7.1 Loaded runs
+### 7.1 Re-planned order (8-hour budget, user 2026-10-06 23:50)
 
-[`final.sh`](scripts/final.sh), chained after the gate. Runs: `/opt/perf/runs/t06/final/`, results: `raw/final/`.
+[`final.sh`](scripts/final.sh) runs the most important measurements first; [`run-matrix.sh`](scripts/run-matrix.sh) skips any run that could not finish before the deadline (start + 8 h − 15 min). 15 min warmup + 15 min measure per loaded run, `DIAG=1`.
 
-| Parameter | Value |
-|---|---|
-| Levels | 60 → 40 → 20% of 39,000 = **23,400 / 15,600 / 7,800 req/s** (task 04's), heaviest first |
-| transparent, ebpf | **2 repetitions at every level** (full scale) |
-| baseline | **1 repetition at every level** (same-VM reference; user decision) |
-| agent | **1 repetition at 60% only** (repeat of task 04; user decision) |
-| Order | per level: r1 = baseline → (agent) → transparent → ebpf, r2 = transparent → ebpf |
-| Warmup / measure | 900 s / 900 s, 60 s latency windows; `DIAG=1` |
-| Runs / duration | 16 runs, ~8.5 h |
+| # | Runs | Purpose |
+|---|---|---|
+| 1 | 15,600 req/s: baseline, transparent, ebpf (r1) | core comparison: probe cost, export cost |
+| 2 | 15,600 req/s: agent (r1) | ebpf vs agent at the same rate; repeat of task 04's 40% level |
+| 3 | 7,800 req/s: baseline, transparent, ebpf (r1) | low load (task 04's 20% level) |
+| 4 | idle: 4 variants × 1, 60 s + 300 s ([`idle.sh`](scripts/idle.sh)) | Beyla's cost without requests |
+| 5 | 11,700 req/s: baseline, transparent, ebpf (r1) | middle level |
+| 6 | r2: transparent, ebpf at 15,600, then 7,800 | reproducibility |
 
-### 7.2 Idle runs
+Dropped from the earlier plan: gate 2 (the configuration is validated by the smoke test and gate 1; 15,600 req/s leaves headroom), the full-length 23,400 req/s repeat of baseline / agent (gate 1 already matches task 04 within 0.3%), and the 2nd idle repetition.
 
-[`idle.sh`](scripts/idle.sh), after the loaded runs: all processes started as in a loaded run, **no requests**, 60 s to settle + 900 s measured; 4 variants × 2 repetitions, interleaved; 8 runs, ~2.2 h. Output: `raw/idle/` ([`idle.py`](scripts/idle.py)).
+Matrices: `/opt/perf/runs/t06/final/` (steps 1–3), `/opt/perf/runs/t06/idle/`, `/opt/perf/runs/t06/final-b/` (steps 5–6); results: `raw/final/`, `raw/idle/`, `raw/final-b/`.
+
+### 7.2 Result (2026-10-06 23:54 → 2026-10-07 07:23)
+
+All 17 runs (13 loaded + 4 idle) completed before the deadline; none skipped. No failed requests, dropped ≤ 0.07% per run, ebpf 2.0 spans per request, transparent 0; every loaded run flat (strict). Analysis periods (repetition 1): 15,600 min 4–9, 11,700 min 10–15, 7,800 min 7–12 ([`windows.md`](raw/all/stable/windows.md)). Repetition 2 of transparent / ebpf agrees within 1% on CPU per request. Results: [results.md](results.md).
 
 ### 7.3 Environment checklist
 
@@ -146,8 +166,8 @@ Per run, in the analysis period:
 
 | Step | Duration |
 |---|---|
-| Gate | ~35 min |
-| Final campaign | ~8.5 h |
+| Gate 2 | ~25 min |
+| Final campaign | ~9 h |
 | Idle runs | ~2.2 h |
 | Analysis, results.md | afterwards |
 
@@ -159,3 +179,4 @@ Per run, in the analysis period:
 | D2 | 10-06 | Beyla's batch arrived after the capture's 6 s wait; a 12 s wait in the mode check showed 0 exported spans | Beyla exports ~15 s after span creation: capture waits 12 s, the mode check 20 s, run-one reads the collector 17 s after the load |
 | D3 | 10-06 | `OTEL_RESOURCE_ATTRIBUTES` values with `%20` kept the escapes (Beyla doesn't percent-decode) | systemd `EnvironmentFile` with real spaces |
 | D4 | 10-06 | Span names differ between the tools, so name-based matching paired nothing | `tracetool.py` `MATCH=kind` (position + kind), request key without a leading '/' |
+| D5 | 10-06 | Gate 1 at 23,400 req/s: transparent / ebpf saturate (app 3.87 cores, 2.4–4.5% dropped) | Beyla levels 15,600 / 11,700 / 7,800 req/s (user decision); gate 2 at 15,600 |

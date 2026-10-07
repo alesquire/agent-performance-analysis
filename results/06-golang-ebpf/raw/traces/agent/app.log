@@ -1,0 +1,25 @@
+{"time":"2026-10-06T22:12:45.562917001+04:00","level":"INFO","msg":"trace provider initialized with auto-export"}
+{"time":"2026-10-06T22:12:45.563160126+04:00","level":"INFO","msg":"OpenTelemetry initialized","instrumentation_name":"go.opentelemetry.io/otelc","instrumentation_version":"dev"}
+{"time":"2026-10-06T22:12:45.563749325+04:00","level":"INFO","msg":"runtime metrics enabled"}
+{"time":"2026-10-06T22:12:45.563940054+04:00","level":"INFO","msg":"DB client instrumentation initialized"}
+{"time":"2026-10-06T22:12:45.569413304+04:00","level":"INFO","msg":"Database connection established"}
+{"time":"2026-10-06T22:12:45.569581298+04:00","level":"INFO","msg":"Product Catalog gRPC server started on port: 3550"}
+{"time":"2026-10-06T22:12:45.571210524+04:00","level":"INFO","msg":"gRPC server instrumentation initialized"}
+gc 1 @0.015s 1%: 0.25+0.68+0.059{"time":"2026-10-06T22:12:45.577662345+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+ ms clock, 4.0+0.074/1.1/0.033+0.95 ms cpu, 3->4->2 MB, 4 MB goal, 0 MB stacks, 0 MB globals, 16 P
+{"time":"2026-10-06T22:12:45.583220086+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:12:45.587723905+04:00","level":"INFO","msg":"Product Found","demo.product.name":"National Park Foundation Explorascope","demo.product.id":"OLJCESPC7Z"}
+{"time":"2026-10-06T22:12:45.592211274+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:12:45.596399897+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:12:45.600672571+04:00","level":"INFO","msg":"Product Found","demo.product.name":"National Park Foundation Explorascope","demo.product.id":"OLJCESPC7Z"}
+{"time":"2026-10-06T22:12:45.605001426+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:12:45.608501642+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:12:45.612073672+04:00","level":"INFO","msg":"Product Found","demo.product.name":"National Park Foundation Explorascope","demo.product.id":"OLJCESPC7Z"}
+{"time":"2026-10-06T22:12:45.616334184+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:12:51.623679583+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:12:51.929849981+04:00","level":"INFO","msg":"Product Found","demo.product.name":"Starsense Explorer Refractor Telescope","demo.product.id":"66VCHSJNUP"}
+{"time":"2026-10-06T22:12:52.236890257+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:12:58.24609557+04:00","level":"INFO","msg":"received signal, flushing telemetry","signal":"terminated"}
+{"time":"2026-10-06T22:12:58.246376031+04:00","level":"INFO","msg":"OpenTelemetry SDK shutdown completed successfully"}
+{"time":"2026-10-06T22:12:58.246137055+04:00","level":"INFO","msg":"Product Catalog gRPC server stopped"}
+{"time":"2026-10-06T22:12:58.247068956+04:00","level":"INFO","msg":"Database connection closed"}

@@ -1,0 +1,572 @@
+[
+ {
+  "request": "oteldemo.ProductCatalogService/GetProduct",
+  "spans": [
+   {
+    "pos": [
+     "SERVER#1"
+    ],
+    "label": "SERVER",
+    "depth": 0,
+    "name_a": "oteldemo.ProductCatalogService/GetProduct",
+    "name_b": "/oteldemo.ProductCatalogService/GetProduct",
+    "keys": 0.43333333333333335,
+    "vals": 0.9,
+    "only_agent": [
+     "resource.process.pid",
+     "span.client.port",
+     "span.rpc.grpc.status_code",
+     "span.rpc.service",
+     "span.rpc.system"
+    ],
+    "only_native": [
+     "resource.host.id",
+     "resource.otel.scope.name",
+     "resource.service.instance.id",
+     "resource.telemetry.distro.name",
+     "resource.telemetry.distro.version",
+     "resource.telemetry.sdk.language",
+     "resource.telemetry.sdk.name",
+     "resource.telemetry.sdk.version",
+     "span.rpc.response.status_code",
+     "span.rpc.system.name",
+     "span.server.address",
+     "span.server.port"
+    ],
+    "diff": [
+     [
+      "span.rpc.method",
+      "GetProduct",
+      "/oteldemo.ProductCatalogService/GetProduct"
+     ]
+    ],
+    "volatile": [
+     "resource.process.command_args",
+     "resource.process.executable.name",
+     "resource.process.executable.path"
+    ],
+    "agent": {
+     "span.rpc.system": "grpc",
+     "span.rpc.service": "oteldemo.ProductCatalogService",
+     "span.rpc.method": "GetProduct",
+     "span.client.address": "127.0.0.1",
+     "span.client.port": 53058,
+     "span.rpc.grpc.status_code": 0,
+     "resource.host.name": "main-pc",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.os.type": "linux",
+     "resource.process.command_args": [
+      "/opt/perf/bin/pc-agent"
+     ],
+     "resource.process.executable.name": "pc-agent",
+     "resource.process.executable.path": "/opt/perf/bin/pc-agent",
+     "resource.process.owner": "al",
+     "resource.process.pid": 13808,
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.service.name": "product-catalog"
+    },
+    "native": {
+     "span.rpc.method": "/oteldemo.ProductCatalogService/GetProduct",
+     "span.rpc.system.name": "grpc",
+     "span.client.address": "127.0.0.1",
+     "span.server.address": "product-catalog",
+     "span.server.port": 3550,
+     "span.rpc.response.status_code": "OK",
+     "resource.service.name": "product-catalog",
+     "resource.telemetry.sdk.language": "go",
+     "resource.telemetry.sdk.name": "beyla",
+     "resource.telemetry.sdk.version": "v1.46.0",
+     "resource.telemetry.distro.name": "opentelemetry-ebpf-instrumentation",
+     "resource.telemetry.distro.version": "unset",
+     "resource.host.name": "main-pc",
+     "resource.host.id": "b6dfea7b43684d3ba2d34b3609efa59f",
+     "resource.os.type": "linux",
+     "resource.service.instance.id": "main-pc.localdomain:15453",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.process.owner": "al",
+     "resource.process.executable.name": "pc-baseline",
+     "resource.process.executable.path": "/opt/perf/bin/pc-baseline",
+     "resource.process.command_args": "/opt/perf/bin/pc-baseline",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.otel.scope.name": "github.com/grafana/beyla"
+    }
+   },
+   {
+    "pos": [
+     "SERVER#1",
+     "CLIENT#1"
+    ],
+    "label": "CLIENT",
+    "depth": 1,
+    "name_a": "SELECT",
+    "name_b": "SELECT catalog.products",
+    "keys": 0.5517241379310345,
+    "vals": 0.9230769230769231,
+    "only_agent": [
+     "resource.process.pid",
+     "span.db.namespace",
+     "span.network.transport"
+    ],
+    "only_native": [
+     "resource.host.id",
+     "resource.otel.scope.name",
+     "resource.service.instance.id",
+     "resource.telemetry.distro.name",
+     "resource.telemetry.distro.version",
+     "resource.telemetry.sdk.language",
+     "resource.telemetry.sdk.name",
+     "resource.telemetry.sdk.version",
+     "span.db.collection.name",
+     "span.service.peer.name"
+    ],
+    "diff": [
+     [
+      "span.server.port",
+      5432,
+      0
+     ]
+    ],
+    "volatile": [
+     "resource.process.command_args",
+     "resource.process.executable.name",
+     "resource.process.executable.path"
+    ],
+    "agent": {
+     "span.db.operation.name": "SELECT",
+     "span.db.namespace": "astronomy_db",
+     "span.server.address": "127.0.0.1",
+     "span.network.transport": "tcp",
+     "span.db.query.text": "\n\t\tSELECT p.id, p.name, p.description, p.picture, \n\t\t       p.price_currency_code, p.price_units, p.price_nanos, p.categories\n\t\tFROM catalog.products p\n\t\tWHERE p.id = $1\n\t",
+     "span.server.port": 5432,
+     "span.db.system.name": "postgresql",
+     "resource.host.name": "main-pc",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.os.type": "linux",
+     "resource.process.command_args": [
+      "/opt/perf/bin/pc-agent"
+     ],
+     "resource.process.executable.name": "pc-agent",
+     "resource.process.executable.path": "/opt/perf/bin/pc-agent",
+     "resource.process.owner": "al",
+     "resource.process.pid": 13808,
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.service.name": "product-catalog"
+    },
+    "native": {
+     "span.server.address": "127.0.0.1",
+     "span.server.port": 0,
+     "span.db.system.name": "postgresql",
+     "span.service.peer.name": "127.0.0.1",
+     "span.db.query.text": "\n\t\tSELECT p.id, p.name, p.description, p.picture, \n\t\t       p.price_currency_code, p.price_units, p.price_nanos, p.categories\n\t\tFROM catalog.products p\n\t\tWHERE p.id = $1\n\t",
+     "span.db.operation.name": "SELECT",
+     "span.db.collection.name": "catalog.products",
+     "resource.service.name": "product-catalog",
+     "resource.telemetry.sdk.language": "go",
+     "resource.telemetry.sdk.name": "beyla",
+     "resource.telemetry.sdk.version": "v1.46.0",
+     "resource.telemetry.distro.name": "opentelemetry-ebpf-instrumentation",
+     "resource.telemetry.distro.version": "unset",
+     "resource.host.name": "main-pc",
+     "resource.host.id": "b6dfea7b43684d3ba2d34b3609efa59f",
+     "resource.os.type": "linux",
+     "resource.service.instance.id": "main-pc.localdomain:15453",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.process.owner": "al",
+     "resource.process.executable.name": "pc-baseline",
+     "resource.process.executable.path": "/opt/perf/bin/pc-baseline",
+     "resource.process.command_args": "/opt/perf/bin/pc-baseline",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.otel.scope.name": "github.com/grafana/beyla"
+    }
+   }
+  ],
+  "keys": 0.4925287356321839,
+  "vals": 0.9115384615384616
+ },
+ {
+  "request": "oteldemo.ProductCatalogService/ListProducts",
+  "spans": [
+   {
+    "pos": [
+     "SERVER#1"
+    ],
+    "label": "SERVER",
+    "depth": 0,
+    "name_a": "oteldemo.ProductCatalogService/ListProducts",
+    "name_b": "/oteldemo.ProductCatalogService/ListProducts",
+    "keys": 0.43333333333333335,
+    "vals": 0.9,
+    "only_agent": [
+     "resource.process.pid",
+     "span.client.port",
+     "span.rpc.grpc.status_code",
+     "span.rpc.service",
+     "span.rpc.system"
+    ],
+    "only_native": [
+     "resource.host.id",
+     "resource.otel.scope.name",
+     "resource.service.instance.id",
+     "resource.telemetry.distro.name",
+     "resource.telemetry.distro.version",
+     "resource.telemetry.sdk.language",
+     "resource.telemetry.sdk.name",
+     "resource.telemetry.sdk.version",
+     "span.rpc.response.status_code",
+     "span.rpc.system.name",
+     "span.server.address",
+     "span.server.port"
+    ],
+    "diff": [
+     [
+      "span.rpc.method",
+      "ListProducts",
+      "/oteldemo.ProductCatalogService/ListProducts"
+     ]
+    ],
+    "volatile": [
+     "resource.process.command_args",
+     "resource.process.executable.name",
+     "resource.process.executable.path"
+    ],
+    "agent": {
+     "span.rpc.system": "grpc",
+     "span.rpc.service": "oteldemo.ProductCatalogService",
+     "span.rpc.method": "ListProducts",
+     "span.client.address": "127.0.0.1",
+     "span.client.port": 53044,
+     "span.rpc.grpc.status_code": 0,
+     "resource.host.name": "main-pc",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.os.type": "linux",
+     "resource.process.command_args": [
+      "/opt/perf/bin/pc-agent"
+     ],
+     "resource.process.executable.name": "pc-agent",
+     "resource.process.executable.path": "/opt/perf/bin/pc-agent",
+     "resource.process.owner": "al",
+     "resource.process.pid": 13808,
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.service.name": "product-catalog"
+    },
+    "native": {
+     "span.rpc.method": "/oteldemo.ProductCatalogService/ListProducts",
+     "span.rpc.system.name": "grpc",
+     "span.client.address": "127.0.0.1",
+     "span.server.address": "product-catalog",
+     "span.server.port": 3550,
+     "span.rpc.response.status_code": "OK",
+     "resource.service.name": "product-catalog",
+     "resource.telemetry.sdk.language": "go",
+     "resource.telemetry.sdk.name": "beyla",
+     "resource.telemetry.sdk.version": "v1.46.0",
+     "resource.telemetry.distro.name": "opentelemetry-ebpf-instrumentation",
+     "resource.telemetry.distro.version": "unset",
+     "resource.host.name": "main-pc",
+     "resource.host.id": "b6dfea7b43684d3ba2d34b3609efa59f",
+     "resource.os.type": "linux",
+     "resource.service.instance.id": "main-pc.localdomain:15453",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.process.owner": "al",
+     "resource.process.executable.name": "pc-baseline",
+     "resource.process.executable.path": "/opt/perf/bin/pc-baseline",
+     "resource.process.command_args": "/opt/perf/bin/pc-baseline",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.otel.scope.name": "github.com/grafana/beyla"
+    }
+   },
+   {
+    "pos": [
+     "SERVER#1",
+     "CLIENT#1"
+    ],
+    "label": "CLIENT",
+    "depth": 1,
+    "name_a": "SELECT",
+    "name_b": "SELECT catalog.products",
+    "keys": 0.5517241379310345,
+    "vals": 1.0,
+    "only_agent": [
+     "resource.process.pid",
+     "span.db.namespace",
+     "span.network.transport"
+    ],
+    "only_native": [
+     "resource.host.id",
+     "resource.otel.scope.name",
+     "resource.service.instance.id",
+     "resource.telemetry.distro.name",
+     "resource.telemetry.distro.version",
+     "resource.telemetry.sdk.language",
+     "resource.telemetry.sdk.name",
+     "resource.telemetry.sdk.version",
+     "span.db.collection.name",
+     "span.service.peer.name"
+    ],
+    "diff": [],
+    "volatile": [
+     "resource.process.command_args",
+     "resource.process.executable.name",
+     "resource.process.executable.path"
+    ],
+    "agent": {
+     "span.db.operation.name": "SELECT",
+     "span.db.namespace": "astronomy_db",
+     "span.server.address": "127.0.0.1",
+     "span.network.transport": "tcp",
+     "span.db.query.text": "\n\t\tSELECT p.id, p.name, p.description, p.picture, \n\t\t       p.price_currency_code, p.price_units, p.price_nanos, p.categories\n\t\tFROM catalog.products p\n\t\tORDER BY p.id\n\t",
+     "span.server.port": 5432,
+     "span.db.system.name": "postgresql",
+     "resource.host.name": "main-pc",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.os.type": "linux",
+     "resource.process.command_args": [
+      "/opt/perf/bin/pc-agent"
+     ],
+     "resource.process.executable.name": "pc-agent",
+     "resource.process.executable.path": "/opt/perf/bin/pc-agent",
+     "resource.process.owner": "al",
+     "resource.process.pid": 13808,
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.service.name": "product-catalog"
+    },
+    "native": {
+     "span.server.address": "127.0.0.1",
+     "span.server.port": 5432,
+     "span.db.system.name": "postgresql",
+     "span.service.peer.name": "127.0.0.1",
+     "span.db.query.text": "\n\t\tSELECT p.id, p.name, p.description, p.picture, \n\t\t       p.price_currency_code, p.price_units, p.price_nanos, p.categories\n\t\tFROM catalog.products p\n\t\tORDER BY p.id\n\t",
+     "span.db.operation.name": "SELECT",
+     "span.db.collection.name": "catalog.products",
+     "resource.service.name": "product-catalog",
+     "resource.telemetry.sdk.language": "go",
+     "resource.telemetry.sdk.name": "beyla",
+     "resource.telemetry.sdk.version": "v1.46.0",
+     "resource.telemetry.distro.name": "opentelemetry-ebpf-instrumentation",
+     "resource.telemetry.distro.version": "unset",
+     "resource.host.name": "main-pc",
+     "resource.host.id": "b6dfea7b43684d3ba2d34b3609efa59f",
+     "resource.os.type": "linux",
+     "resource.service.instance.id": "main-pc.localdomain:15453",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.process.owner": "al",
+     "resource.process.executable.name": "pc-baseline",
+     "resource.process.executable.path": "/opt/perf/bin/pc-baseline",
+     "resource.process.command_args": "/opt/perf/bin/pc-baseline",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.otel.scope.name": "github.com/grafana/beyla"
+    }
+   }
+  ],
+  "keys": 0.4925287356321839,
+  "vals": 0.95
+ },
+ {
+  "request": "oteldemo.ProductCatalogService/SearchProducts",
+  "spans": [
+   {
+    "pos": [
+     "SERVER#1"
+    ],
+    "label": "SERVER",
+    "depth": 0,
+    "name_a": "oteldemo.ProductCatalogService/SearchProducts",
+    "name_b": "/oteldemo.ProductCatalogService/SearchProducts",
+    "keys": 0.43333333333333335,
+    "vals": 0.9,
+    "only_agent": [
+     "resource.process.pid",
+     "span.client.port",
+     "span.rpc.grpc.status_code",
+     "span.rpc.service",
+     "span.rpc.system"
+    ],
+    "only_native": [
+     "resource.host.id",
+     "resource.otel.scope.name",
+     "resource.service.instance.id",
+     "resource.telemetry.distro.name",
+     "resource.telemetry.distro.version",
+     "resource.telemetry.sdk.language",
+     "resource.telemetry.sdk.name",
+     "resource.telemetry.sdk.version",
+     "span.rpc.response.status_code",
+     "span.rpc.system.name",
+     "span.server.address",
+     "span.server.port"
+    ],
+    "diff": [
+     [
+      "span.rpc.method",
+      "SearchProducts",
+      "/oteldemo.ProductCatalogService/SearchProducts"
+     ]
+    ],
+    "volatile": [
+     "resource.process.command_args",
+     "resource.process.executable.name",
+     "resource.process.executable.path"
+    ],
+    "agent": {
+     "span.rpc.system": "grpc",
+     "span.rpc.service": "oteldemo.ProductCatalogService",
+     "span.rpc.method": "SearchProducts",
+     "span.client.address": "127.0.0.1",
+     "span.client.port": 53072,
+     "span.rpc.grpc.status_code": 0,
+     "resource.host.name": "main-pc",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.os.type": "linux",
+     "resource.process.command_args": [
+      "/opt/perf/bin/pc-agent"
+     ],
+     "resource.process.executable.name": "pc-agent",
+     "resource.process.executable.path": "/opt/perf/bin/pc-agent",
+     "resource.process.owner": "al",
+     "resource.process.pid": 13808,
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.service.name": "product-catalog"
+    },
+    "native": {
+     "span.rpc.method": "/oteldemo.ProductCatalogService/SearchProducts",
+     "span.rpc.system.name": "grpc",
+     "span.client.address": "127.0.0.1",
+     "span.server.address": "product-catalog",
+     "span.server.port": 3550,
+     "span.rpc.response.status_code": "OK",
+     "resource.service.name": "product-catalog",
+     "resource.telemetry.sdk.language": "go",
+     "resource.telemetry.sdk.name": "beyla",
+     "resource.telemetry.sdk.version": "v1.46.0",
+     "resource.telemetry.distro.name": "opentelemetry-ebpf-instrumentation",
+     "resource.telemetry.distro.version": "unset",
+     "resource.host.name": "main-pc",
+     "resource.host.id": "b6dfea7b43684d3ba2d34b3609efa59f",
+     "resource.os.type": "linux",
+     "resource.service.instance.id": "main-pc.localdomain:15453",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.process.owner": "al",
+     "resource.process.executable.name": "pc-baseline",
+     "resource.process.executable.path": "/opt/perf/bin/pc-baseline",
+     "resource.process.command_args": "/opt/perf/bin/pc-baseline",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.otel.scope.name": "github.com/grafana/beyla"
+    }
+   },
+   {
+    "pos": [
+     "SERVER#1",
+     "CLIENT#1"
+    ],
+    "label": "CLIENT",
+    "depth": 1,
+    "name_a": "SELECT",
+    "name_b": "SELECT catalog.products",
+    "keys": 0.5517241379310345,
+    "vals": 0.9230769230769231,
+    "only_agent": [
+     "resource.process.pid",
+     "span.db.namespace",
+     "span.network.transport"
+    ],
+    "only_native": [
+     "resource.host.id",
+     "resource.otel.scope.name",
+     "resource.service.instance.id",
+     "resource.telemetry.distro.name",
+     "resource.telemetry.distro.version",
+     "resource.telemetry.sdk.language",
+     "resource.telemetry.sdk.name",
+     "resource.telemetry.sdk.version",
+     "span.db.collection.name",
+     "span.service.peer.name"
+    ],
+    "diff": [
+     [
+      "span.server.port",
+      5432,
+      0
+     ]
+    ],
+    "volatile": [
+     "resource.process.command_args",
+     "resource.process.executable.name",
+     "resource.process.executable.path"
+    ],
+    "agent": {
+     "span.db.operation.name": "SELECT",
+     "span.db.namespace": "astronomy_db",
+     "span.server.address": "127.0.0.1",
+     "span.network.transport": "tcp",
+     "span.db.query.text": "\n\t\tSELECT p.id, p.name, p.description, p.picture, \n\t\t       p.price_currency_code, p.price_units, p.price_nanos, p.categories\n\t\tFROM catalog.products p\n\t\tWHERE LOWER(p.name) LIKE $1 OR LOWER(p.description) LIKE $1\n\t\tORDER BY p.id\n\t",
+     "span.server.port": 5432,
+     "span.db.system.name": "postgresql",
+     "resource.host.name": "main-pc",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.os.type": "linux",
+     "resource.process.command_args": [
+      "/opt/perf/bin/pc-agent"
+     ],
+     "resource.process.executable.name": "pc-agent",
+     "resource.process.executable.path": "/opt/perf/bin/pc-agent",
+     "resource.process.owner": "al",
+     "resource.process.pid": 13808,
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.service.name": "product-catalog"
+    },
+    "native": {
+     "span.server.address": "127.0.0.1",
+     "span.server.port": 0,
+     "span.db.system.name": "postgresql",
+     "span.service.peer.name": "127.0.0.1",
+     "span.db.query.text": "\n\t\tSELECT p.id, p.name, p.description, p.picture, \n\t\t       p.price_currency_code, p.price_units, p.price_nanos, p.categories\n\t\tFROM catalog.products p\n\t\tWHERE LOWER(p.name) LIKE $1 OR LOWER(p.description) LIKE $1\n\t\tORDER BY p.id\n\t",
+     "span.db.operation.name": "SELECT",
+     "span.db.collection.name": "catalog.products",
+     "resource.service.name": "product-catalog",
+     "resource.telemetry.sdk.language": "go",
+     "resource.telemetry.sdk.name": "beyla",
+     "resource.telemetry.sdk.version": "v1.46.0",
+     "resource.telemetry.distro.name": "opentelemetry-ebpf-instrumentation",
+     "resource.telemetry.distro.version": "unset",
+     "resource.host.name": "main-pc",
+     "resource.host.id": "b6dfea7b43684d3ba2d34b3609efa59f",
+     "resource.os.type": "linux",
+     "resource.service.instance.id": "main-pc.localdomain:15453",
+     "resource.os.description": "Ubuntu 24.04.5 LTS (Noble Numbat) (Linux main-pc 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64)",
+     "resource.process.owner": "al",
+     "resource.process.executable.name": "pc-baseline",
+     "resource.process.executable.path": "/opt/perf/bin/pc-baseline",
+     "resource.process.command_args": "/opt/perf/bin/pc-baseline",
+     "resource.process.runtime.name": "go",
+     "resource.process.runtime.version": "go1.27.1",
+     "resource.process.runtime.description": "go version go1.27.1 linux/amd64",
+     "resource.otel.scope.name": "github.com/grafana/beyla"
+    }
+   }
+  ],
+  "keys": 0.4925287356321839,
+  "vals": 0.9115384615384616
+ }
+]

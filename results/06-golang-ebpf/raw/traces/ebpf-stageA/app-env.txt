@@ -1,0 +1,1 @@
+PRODUCT_CATALOG_PORT=3550 DB_CONNECTION_STRING=postgres://astronomy_user:astronomy_password@127.0.0.1:5432/astronomy_db?sslmode=disable DB_MAX_CONNS=64 GODEBUG=gctrace=1

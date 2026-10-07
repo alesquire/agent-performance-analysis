@@ -1,0 +1,24 @@
+# Grafana Beyla v3.36.0 configuration for task 06 (rendered by beyla-config.sh; SAMPLER = always_on | always_off).
+#   ebpf mode        : sampler parentbased_always_on (Beyla's default, = the agent's SDK default)
+#   transparent mode : sampler always_off: the same discovery and probes, every trace dropped, nothing exported
+log_level: info
+discovery:
+  instrument:
+    # the untouched baseline binary of task 04 (branch perf-baseline), selected by executable and gRPC port
+    - exe_path: "*/pc-baseline"
+      open_ports: 3550
+      name: product-catalog
+otel_traces_export:
+  endpoint: http://127.0.0.1:4318
+  protocol: http/protobuf
+  # what the agent traces in this service: gRPC server + database/sql
+  instrumentations: ["grpc", "sql"]
+  sampler:
+    name: "parentbased_always_on"
+# No metrics exporter configured: traces only (user decision, as task 04)
+# Beyla's own counters (events, exported spans) for the measurement, on localhost only
+internal_metrics:
+  exporter: prometheus
+  prometheus:
+    port: 9099
+    path: /internal/metrics

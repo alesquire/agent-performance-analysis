@@ -1,0 +1,1 @@
+2026-10-06T22:12:58.484+0400	warn	builders/builders.go:40	"otlphttp" alias is deprecated; use "otlp_http" instead	{"resource": {"service.instance.id": "ddaf3fb1-231f-4e7a-b699-02b20fa86e9c", "service.name": "otelcol", "service.version": "0.162.0"}, "otelcol.component.id": "otlphttp", "otelcol.component.kind": "exporter", "otelcol.signal": "traces"}

@@ -1,0 +1,13 @@
+time=2026-10-06T22:12:59.633+04:00 level=INFO msg="Grafana Beyla" Version=v3.36.0 Revision=f956ea2 "OpenTelemetry SDK Version"=1.46.0
+time=2026-10-06T22:12:59.633+04:00 level=INFO msg="configuration loaded" version=v1
+time=2026-10-06T22:13:01.636+04:00 level=WARN msg="timed out while waiting for Cloud metadata. Ignoring" component=meta.NodeMeta.otelNodeFetcher detector=azurevm.ResourceDetector
+time=2026-10-06T22:13:01.639+04:00 level=WARN msg="timed out while waiting for Cloud metadata. Ignoring" component=meta.NodeMeta.otelNodeFetcher detector=ec2.resourceDetector
+time=2026-10-06T22:13:01.641+04:00 level=INFO msg="starting Beyla in Application Observability mode"
+time=2026-10-06T22:13:01.642+04:00 level=INFO msg="using hostname" component=traces.ReadDecorator function=instance_ID_hostNamePIDDecorator hostname=main-pc.localdomain
+time=2026-10-06T22:13:01.660+04:00 level=INFO msg="using hostname" component=traces.ReadDecorator function=instance_ID_hostNamePIDDecorator hostname=main-pc.localdomain
+time=2026-10-06T22:13:01.660+04:00 level=INFO msg="Starting main node" component=beyla.Instrumenter
+time=2026-10-06T22:13:01.675+04:00 level=INFO msg="opening prometheus scrape endpoint" component=connector.PrometheusManager port=9099 path=/internal/metrics
+time=2026-10-06T22:13:02.046+04:00 level=INFO msg="instrumenting process" component=discover.traceAttacher cmd=/opt/perf/bin/pc-baseline pid=13958 ino=157201 type=go service=product-catalog logenricher=false
+time=2026-10-06T22:13:02.086+04:00 level=WARN msg="creating or accessing OTEL namespace in bpffs failed (is bpffs mounted and accessible?)" component=ebpf.ProcessTracer bpffs_path=/sys/fs/bpf/ err="creating bpffs otel path: mkdir /sys/fs/bpf/otel: no such file or directory"
+time=2026-10-06T22:13:02.086+04:00 level=WARN msg="OBI will use process-internal maps; external features depending on pinned maps (e.g., profile correlation) will be disabled" component=ebpf.ProcessTracer
+time=2026-10-06T22:13:17.780+04:00 level=INFO msg="exiting auto-instrumenter" component=beyla.Instrumenter

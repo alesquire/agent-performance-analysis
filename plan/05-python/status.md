@@ -96,3 +96,4 @@ Results folder: `results/05-python/` (setup.md ⬜, tests.md ⬜, results.md ⬜
 | 10-06 12:16 | tests.md / setup.md updated; **gate → final started** (bench-campaign) |
 | 10-06 12:41 | **Gate ✅** at 1,104 req/s: CPU/req baseline 1.399, native 2.222 (+58.9%), agent 2.301 ms (+64.6%); p50 1.67 / 2.35 / 2.42, p99 2.90 / 10.75 / 10.88 ms; spans/req 10.899 / 10.897; app cores 1.54 / 2.45 / 2.54; Σ PSS 278 / 325 / 325 MB. Final campaign started automatically |
 | 10-06 11:41–12:05 | Latency diagnostics (switch interval, batch, delay, GC, py-spy, span timings, per-thread CPU, connections per worker) → F11; py-spy 0.4.2 wheel downloaded on Windows to results/05-python/tools |
+| 10-07 | User: task 05 results added to root summary.md (Python native / agent columns, rows and charts in §1–§4, In short, measured/limits) |

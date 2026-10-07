@@ -1,0 +1,17 @@
+{"time":"2026-10-06T22:17:28.418047578+04:00","level":"INFO","msg":"Database connection established"}
+{"time":"2026-10-06T22:17:28.418261792+04:00","level":"INFO","msg":"Product Catalog gRPC server started on port: 3550"}
+{"time":"2026-10-06T22:17:28.428354664+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:17:34.045292385+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:17:34.051428149+04:00","level":"INFO","msg":"Product Found","demo.product.name":"National Park Foundation Explorascope","demo.product.id":"OLJCESPC7Z"}
+{"time":"2026-10-06T22:17:34.056736446+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:17:34.062455161+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:17:34.067277757+04:00","level":"INFO","msg":"Product Found","demo.product.name":"National Park Foundation Explorascope","demo.product.id":"OLJCESPC7Z"}
+{"time":"2026-10-06T22:17:34.071894198+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:17:34.07656369+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:17:34.081052029+04:00","level":"INFO","msg":"Product Found","demo.product.name":"National Park Foundation Explorascope","demo.product.id":"OLJCESPC7Z"}
+{"time":"2026-10-06T22:17:34.085253771+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:17:46.099117858+04:00","level":"INFO","msg":"Found 10 products from database","products":10}
+{"time":"2026-10-06T22:17:46.407482997+04:00","level":"INFO","msg":"Product Found","demo.product.name":"Starsense Explorer Refractor Telescope","demo.product.id":"66VCHSJNUP"}
+{"time":"2026-10-06T22:17:46.714518924+04:00","level":"INFO","msg":"Found 6 products from database","products":6}
+{"time":"2026-10-06T22:17:58.729553001+04:00","level":"INFO","msg":"Product Catalog gRPC server stopped"}
+{"time":"2026-10-06T22:17:58.730275977+04:00","level":"INFO","msg":"Database connection closed"}
