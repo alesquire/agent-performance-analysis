@@ -9,6 +9,7 @@ agent's capacity). Overhead = variant - baseline at the same request rate.
   CPU   CPU per request, % (Go eBPF: service + Beyla's process)
   RAM   MB (Java / Go / .NET: RSS; Python: sum of PSS of master + workers; Go eBPF: RSS + Beyla's cgroup)
   p50 / p99 latency, %
+Legend: long line samples (handlelength), so that solid (native / eBPF) and dashed (agent) lines can be told apart.
 """
 import json
 import statistics
@@ -40,9 +41,9 @@ SERIES = [
     ("Python", "native", "Python native", "#c98900", "-"), ("Python", "agent", "Python agent", "#c98900", "--"),
 ]
 PANELS = [("cpu_ms_per_req", "CPU per request vs baseline, %", "pct", "linear"),
-          (None, "RAM vs baseline, MB (log scale)", "abs", "log"),
+          (None, "RAM vs baseline, MB", "abs", "linear"),
           ("lat_p50_ms", "Latency p50 vs baseline, %", "pct", "linear"),
-          ("lat_p99_ms", "Latency p99 vs baseline, % (log scale)", "pct", "log")]
+          ("lat_p99_ms", "Latency p99 vs baseline, %", "pct", "linear")]
 
 
 def load(rt):
@@ -55,7 +56,7 @@ def load(rt):
     return out, ram
 
 
-fig, axes = plt.subplots(2, 2, figsize=(14, 9))
+fig, axes = plt.subplots(2, 2, figsize=(14, 9.4))
 table = {}
 for rt, v, lab, col, ls in SERIES:
     data, ramkey = load(rt)
@@ -89,11 +90,12 @@ for ax, (key, title, kind, scale) in zip(axes.flat, PANELS):
     if scale == "linear":
         ax.axhline(0, color="#52514e", lw=0.8)
 h, lb = axes.flat[0].get_legend_handles_labels()
-fig.legend(h, lb, loc="upper center", ncol=8, fontsize=9, frameon=False, bbox_to_anchor=(0.5, 1.0))
+# long line samples: a dashed line needs ~4 dash periods in the legend to be told apart from a solid one
+fig.legend(h, lb, loc="upper center", ncol=4, fontsize=10, frameon=False, bbox_to_anchor=(0.5, 1.0), handlelength=6, columnspacing=2.5)
 fig.text(0.01, 0.01, "Variant minus baseline at the same request rate, analysis periods of tasks 02–06. Solid: native (OpenTelemetry in the code) "
          "or eBPF; dashed: agent. Go eBPF: service + Beyla (CPU, RAM incl. its ~245 MB of BPF maps); 20 / 30 / 40% because it saturates at 60%. "
          "Python RAM: Σ PSS of master + 4 workers; Python load in % of the agent's capacity.", fontsize=8, color="#52514e", wrap=True)
-fig.tight_layout(rect=(0, 0.04, 1, 0.95))
+fig.tight_layout(rect=(0, 0.04, 1, 0.92))
 fig.savefig(OUT / "overhead-all-runtimes.png", dpi=120)
 (OUT / "overhead-all-runtimes.json").write_text(json.dumps(table, indent=1))
 for lab, pts in table.items():
