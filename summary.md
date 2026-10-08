@@ -39,23 +39,28 @@ Variant minus baseline at the same request rate; ranges = 20% → 60% load (Go e
 4. **Python is expensive in both modes** (+55…+65% CPU, ~80 µs per span, p99 ×4): span work is interpreted Python on the request path, and the exporter holds the GIL.
 5. **eBPF (Go, Beyla) is the costliest way to trace, but the only one without touching the service:**
    - **CPU ~3× the Go agent's** (+29…+37% vs +10%), 75–80% of it inside the service's own threads: every request triggers ~77 uprobe traps into the kernel. Exporting adds almost nothing.
-   - **RAM: ~300 MB once per host** (Beyla, mostly BPF maps in the kernel) instead of the agent's few MB per process. Beyla becomes cheaper than per-process agents from **~25–30 different services** (~110 replicas of one) on a host.
+   - **RAM: ~300–440 MB once per host** (Beyla: BPF maps in the kernel + its process and binary) instead of the agent's ~13 MB per service. Measured with up to 20 different services, Beyla becomes cheaper than per-process agents from **~38 different services** (~80 replicas of one) on a host.
    - **Latency:** about twice the agent's tail at the same rate, because the service is busier; at equal CPU utilisation the tails are the same.
    - **Throughput −30%.**
+6. **The overhead is a fixed cost per traced operation**, in every mode measured (Java native / agent, Go agent / eBPF): ~18–20 µs per incoming request with one span in the compiled-in tracers (~50 µs with eBPF), more per outgoing call; response and request size, request duration and thread model don't change it. That is why it is large in percent for short requests and negligible for slow ones. Extra processes add memory per process (agents) and, for the Java agent, background CPU per JVM.
 
-## Go eBPF: what drives the overhead (task 06, steps 2–3)
+## What drives the overhead (Java: task 03 §14; Go: task 06 §12)
 
-| Factor | Agent | eBPF |
-|---|---|---|
-| Per incoming request (fixed) | ~18 µs CPU, +0.02 ms p50 | ~50 µs CPU (43 in the service + 7 Beyla), +0.04 ms p50 |
-| Per outgoing call (traced operation) | +17 µs, +0.01–0.03 ms | **+110 µs, +0.11–0.15 ms** |
-| Response / request size (0–64 KB), request duration (0–10 ms), request rate | no effect | no effect |
-| Number of instrumented processes | CPU per request unchanged; **+3–5 MB RAM per process** (+10 MB binary per different service) | CPU per request unchanged; **RAM shared** (+0.2 MB per process) |
-| CPU utilisation of the service | tail latency grows | tail latency grows (the service is busier) |
+Measured with small test endpoints inside the same services, every factor varied on its own; CPU = tracing work per request (thread wake-ups the tracing adds, ~20 µs each, removed).
 
-| Extra CPU = fixed tracing work + thread wake-ups | RAM vs number of processes |
+| Factor | Java native | Java agent | Go agent | Go eBPF (Beyla) |
+|---|---|---|---|---|
+| Per incoming request (1 span) | ~20 µs, +0.01 ms p50 | ~18 µs, +0.01 ms | ~18 µs, +0.02 ms | **~50 µs** (43 service + 7 Beyla), +0.04 ms |
+| Per outgoing call | +21 µs | +32 µs | +17 µs | **+110 µs** |
+| Response / request size (0–64 KB), waiting (0–10 ms), handler CPU time, thread model | no effect | no effect | no effect | no effect |
+| Request rate | cost per request falls ~40% (1k → 9k req/s) | falls ~40% | none | none |
+| More processes, same traffic | CPU unchanged; **RAM per JVM** (~37 MB) | **RAM per JVM** (40–140 MB) **+ ~37 millicores background CPU per JVM** | CPU unchanged; **~13 MB per different service** | CPU unchanged; **RAM shared**: ~364 MB + 3.7 MB per service → cheaper than agents from **~38 services** |
+| Tool configuration | – | – | – | Beyla options save ≤ 2–7%; BPF map size not configurable |
+| CPU utilisation of the service | tail latency grows near capacity | same | same | same, reached at ~30% less traffic |
+
+| Extra CPU = fixed tracing work + thread wake-ups (Go) | RAM vs number of different services (Go) |
 |---|---|
-| ![CPU model](results/06-golang-ebpf/images/24-cpu-fixed-plus-wakeups.png) | ![RAM](results/06-golang-ebpf/images/23-ram-vs-processes.png) |
+| ![CPU model](results/06-golang-ebpf/images/24-cpu-fixed-plus-wakeups.png) | ![RAM](results/06-golang-ebpf/images/26-ram-different-services.png) |
 
 ## What was measured
 
@@ -66,4 +71,4 @@ Variant minus baseline at the same request rate; ranges = 20% → 60% load (Go e
 | Runs | 10–15 min warmup + 15 min measured; baseline → native / agent (→ eBPF) back to back; most stable 5-minute period per level |
 | Metrics | CPU from the service's cgroup per delivered request (+ Beyla's cgroup); RSS (Python: Σ PSS; Beyla: cgroup incl. BPF maps); latency from k6; startup to first successful request |
 
-**Limits:** one service per runtime (compare relative overheads, not absolute numbers); no sampling, no CPU quotas; .NET agent only; Go eBPF traces miss the attribute-similarity target, and its many-services break-even is extrapolated from up to 20 processes.
+**Limits:** one service per runtime (compare relative overheads, not absolute numbers); no sampling, no CPU quotas; .NET agent only; Go eBPF traces miss the attribute-similarity target, and its many-services break-even is extrapolated from up to 20 different services.

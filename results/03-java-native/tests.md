@@ -266,3 +266,28 @@ Analysis and conclusions: [results.md §9](results.md#9-why-native-and-agent-dif
   - `agent-min` ≈ agent in CPU (+0.7%), but −20 MB RSS, −0.5 s and −1.7 CPU-s startup;
   - export costs 0.025 ms (native) and 0.011 ms (agent) per request in this repetition, and 0.010 / 0.031 ms in the other: ±0.01 ms between runs.
 - **D17** ([`raw/diag-nmt/`](raw/diag-nmt/)): JVM-tracked memory +28 MB (native) vs +55 MB (agent) over baseline. The agent has more class metadata (+10 MB vs native), code (+8 MB), instrumentation work memory (+6 MB) and a mapped jar (+10 MB). Native has +15 MB outside the JVM's tracking.
+
+## 12. Factor analysis (user 2026-10-08, block B of a 12-hour measurement set)
+
+Question (as task 06 steps 2–3 for Go): which request and deployment properties drive the CPU, RAM and latency overhead of native and agent tracing, and which do not. Scripts in [`factors/`](factors/):
+
+- **Service:** Spring PetClinic of this task + a scenario controller ([`factors/src`](factors/src)) on the class path of every variant (`java -cp app.jar:scenario-ctl.jar <main>`): `GET /scen/payload?bytes=N`, `/scen/work?ms=N` (sleep), `/scen/spin?us=N` (CPU), `POST /scen/upload`, `/scen/fanout?n=N` (N calls to itself via `java.net.http.HttpClient`), `/scen/health`. The agent traces the outgoing calls itself; the native bundle has no HTTP-client instrumentation, so `NativeClientTracing` (a bean only when the OTel API is on the class path) creates the CLIENT span and injects the trace context, as the agent does.
+- **Variants:** baseline / native / agent exactly as in §2 (`app03-base`, `app03-native`, agent 2.31.1, same `otel.*` and batch settings, heap 1 GB, Tomcat 200 fixed threads).
+- **Harness additions** ([`scripts/run-one.sh`](scripts/run-one.sh), backwards compatible): `SCEN_JAR`, `SCEN_PATH`, `SCEN_METHOD`, `SCEN_BODY`, `READY_PATH`, `INSTANCES` (N JVMs in the app unit, [`factors/java-multi.sh`](factors/java-multi.sh)); k6 [`factors/scenario-java.js`](factors/scenario-java.js) (petclinic.js with one endpoint, several base URLs, POST bodies); the sampler sums context switches over all processes of the app cgroup.
+- **Campaign** [`factors/factors.sh`](factors/factors.sh) (unit `bench-factors`, deadline-guarded):
+
+| Series | Values | Rate |
+|---|---|---|
+| B0 warm-up study (baseline, agent) | 2 min ramp-in + 18 min measured | 3,000 req/s |
+| response body | 0 / 4 KB / 64 KB (0 B twice: first and last point) | 3,000 |
+| request body (POST) | 0 / 64 KB | 3,000 |
+| waiting time | 1 / 10 ms | 3,000 |
+| CPU work | 100 / 1,000 µs | 1,000 |
+| request rate | 1,000 / 9,000 (+ 3,000 = response 0 B) | – |
+| outgoing calls | 1 / 4 (+ 0 = rate 1,000) | 1,000 |
+| request threads | Tomcat 20 / 200 fixed / virtual threads, waiting 10 ms | 1,000 |
+| JVMs | 1 / 4, heap 512 MB each, traffic spread | 3,000 in total |
+
+Each point: baseline → native → agent, 240 s warmup + 240 s measured (analysis: measured minutes 0–3), 59 runs, ~8.7 h. Build: [`factors/build-scenario.sh`](factors/build-scenario.sh) (offline, `javac` against the native build's class path).
+
+**Result:** 59 / 59 runs, 2026-10-08 11:38 → 20:05, no failures, no skips. Analysis [`factors/factors.py`](factors/factors.py) → [`raw/factors/factors.md`](raw/factors/factors.md), charts 11–15, results.md §14. Trace check before the start: native = agent span tree and attribute keys for every scenario endpoint ([`raw/factors-check/`](raw/factors-check/)).

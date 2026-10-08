@@ -42,6 +42,8 @@
 
 ---
 
+**Factor analysis (2026-10-08, §14):** one span costs **~17–22 µs of CPU in both modes**, whatever the response or request size (0–64 KB), the waiting time (0–10 ms), the handler's CPU time or the thread model; latency +0.01 ms at p50. What matters: **each outgoing call** (native +21 µs, agent +32 µs), the **request rate** (the cost per request falls ~40% from 1,000 to 9,000 req/s), and the **number of JVMs**: memory is per JVM in both modes, and the agent also has a background CPU cost per JVM (≈ 37 millicores; +41 µs per request with 4 JVMs sharing 3,000 req/s), native doesn't. A small endpoint needs ~4 min of warm-up.
+
 ## 2. What was measured
 
 | | |
@@ -359,5 +361,64 @@ The agent's overhead reproduces within ~1 point of CPU at 20% and 40%. At 60% th
 | [`raw/diag-ablation/stable/`](raw/diag-ablation/stable/) | D15: ablations at 60% (agent-min, native/agent-noexport) on the analysis period |
 | [`raw/diag-inventory/`](raw/diag-inventory/) | D16: what the agent transforms, what the starter activates |
 | [`raw/diag-nmt/`](raw/diag-nmt/) | D17: Native Memory Tracking at 20% (`runs/*/nmt.txt`) |
+| [`raw/factors/`](raw/factors/), [`raw/factors-check/`](raw/factors-check/) | §14 factor analysis: `factors.md`, `factors.json`, `matrix.log`, `runs/`, `charts/`; trace check of the scenario endpoints. Scripts: [`factors/`](factors/) |
 
 Reproduce: [setup.md](setup.md) (environment, builds), then [`scripts/final.sh`](scripts/final.sh) (= `VARIANTS="baseline;native;agent" REPS=2 DIAG=1 WINDOW=60 campaign.sh final 8600 900 900 "60 40 20"`), then [`scripts/stable-window.sh final 300`](scripts/stable-window.sh). It picks the periods ([`pickwindow.py`](scripts/pickwindow.py): `--rss-step 10 --rss-outlier 30` by default) and re-runs `analyze.py`, `flatness.py`, `plots.py` and `timeline.py` on the chosen runs with `ANALYSIS_WINDOWS` ([`windows.py`](scripts/windows.py)).
+
+## 14. Factor analysis: what drives the overhead, and what doesn't (2026-10-08)
+
+The same question as task 06 asked for Go ([06 results §12](../06-golang-ebpf/results.md#12-detailed-analysis-what-the-overhead-consists-of-and-what-drives-it)): which properties of a request or a deployment change the CPU, RAM and latency cost of native and agent tracing? Method ([tests.md §12](tests.md#12-factor-analysis-user-2026-10-08-block-b-of-a-12-hour-measurement-set)): PetClinic of this task plus a small scenario controller ([`factors/src`](factors/src)) with endpoints whose response size, request size, waiting time, CPU time and number of outgoing calls are set per request; the same baseline / native / agent builds and settings as §2. Every point is a trio baseline → native → agent run back to back (240 s warmup + 240 s measured, analysis on measured minutes 0–3); overhead = variant − baseline of the same trio. 59 runs, 2026-10-08 11:38–20:05, no failures ([`raw/factors/factors.md`](raw/factors/factors.md)).
+
+**Same traces:** for every scenario endpoint, native and agent produce the same span tree with identical attribute keys: 1 SERVER span per request, plus a CLIENT span and the callee's SERVER span per outgoing call (the native build gets its CLIENT span from a small hand-written wrapper, like its other hand-written spans; [`raw/factors-check/`](raw/factors-check/)).
+
+**How exact it is:** the 0 B point was measured first and last; native and agent differed between the two by 1.6 / 0.9 µs of CPU per request. Latency p95 differences scatter by up to ±0.02 ms where no effect is expected, so smaller differences (including the slightly negative ones) mean "no difference". The memory of the traced JVMs varies from run to run by ±40–100 MB (baseline ±15 MB).
+
+### 14.1 The tracing work is a fixed amount per traced operation
+
+![Factors: CPU](images/12-factors-cpu.png)
+
+| Factor (range tested) | CPU: native | CPU: agent | Latency (p50) | Memory |
+|---|---|---|---|---|
+| Response body (0 B – 64 KB) | **none** (17–20 µs) | **none** (16–17 µs) | none (+0.005–0.01 ms) | none |
+| Request body, POST (0 B – 64 KB) | none (18–21 µs) | none (16–20 µs) | none | none |
+| Waiting time in the handler (0 – 10 ms) | none (19–20 µs) | none (16–17 µs) | none (+0.01 ms) | none |
+| CPU time in the handler (0.1 – 1 ms) | none (19–25 µs) | none (18–19 µs) | none | none |
+| Tomcat threads: 20 / 200 fixed / virtual threads (10 ms waiting) | none (22–23 µs) | weak: virtual threads +5 µs (20 → 26 µs) | none | none |
+| Request rate (1,000 – 9,000 req/s) | **falls**: 27 → 15 µs | **falls**: 19 → 11 µs | none | none |
+| **Outgoing calls per request** (0 – 4) | **strong: +21 µs per call** | **strong: +32 µs per call** | **+0.01–0.04 ms per call** | none |
+| **Number of JVMs** (1 vs 4, same total traffic) | per request unchanged (23 µs) | **+41 µs per request with 4 JVMs** (21 → 62 µs) | agent p95 +0.07 ms with 4 JVMs | **per JVM**: native ~37 MB, agent ~40–140 MB each |
+
+- **One span costs ~17–22 µs of CPU in both modes**, whatever the request carries or how long it takes; native and agent are within a few µs of each other, as in §3. Bytes, waiting and the handler's own CPU work are not traced, so they cost nothing extra.
+- **Each outgoing call is a traced operation** (a CLIENT span here, plus the callee's SERVER span): native +21 µs, agent +32 µs per call. The agent's extra ~11 µs per call is probably its java-http-client instrumentation (it also propagates the context through the client's executor), against native's thin wrapper.
+- **The cost per request falls with the rate** in both modes (−40% from 1,000 to 9,000 req/s) and not because of wake-ups (see 14.2): at a higher rate the batch exporter ships more spans per batch (fixed per-batch work shared by more spans) and the code stays hot in the CPU caches. In percent it falls too (native +18% → +12%), as the baseline's own CPU per request falls less.
+- **Several JVMs: the agent has a per-JVM cost, native doesn't.** With 4 JVMs sharing 3,000 req/s, the agent JVMs used +0.11 cores more **user** CPU than one agent JVM (≈ 37 millicores per extra JVM: the agent's background work, such as the batch exporter thread waking every 200 ms and its JIT-compiled code, exists once per JVM), which is +41 µs per request at 750 req/s per JVM. Native's per-request cost stayed at 23 µs. Memory is per JVM in both modes (+37–42 MB per JVM), unlike Go's eBPF (task 06), where one Beyla serves all processes.
+
+### 14.2 Thread wake-ups: small in Java
+
+![Wake-ups](images/14-factors-wakeups.png)
+
+The same check as for Go (06 results §12.2): extra CPU against extra voluntary context switches per request. Native: 20.5 µs fixed + 19.6 µs per extra wake-up; agent: 18.1 µs fixed + 20.4 µs per extra wake-up (14 single-JVM points; largest deviation 6 / 8 µs). The cost of a wake-up is the same as in Go (~20 µs), but **Java's tracing adds almost no wake-ups** (≤ 0.2 per request; Tomcat's thread pool keeps request threads busy instead of parking them as often as Go's scheduler does), so in Java the raw differences already show the tracing work: thin and bold lines in the chart above are close.
+
+### 14.3 Latency
+
+![Factors: latency](images/13-factors-latency.png)
+
+**+0.004–0.014 ms at p50 for one span, in both modes and for every factor**; p95 within ±0.02 ms of the baseline at these loads (≤ 1.2 of 4 cores). Only the outgoing calls add measurably: +0.01–0.04 ms per call at p50 (agent +0.16 ms with 4 calls, native +0.10 ms), and the agent with 4 JVMs (+0.03 ms p50, +0.07 ms p95), following its extra CPU. As in §5 and in Go, the tail grows only when the extra CPU makes requests queue, i.e. near capacity.
+
+### 14.4 Warm-up: how long a Java run needs
+
+![Warm-up](images/11-factors-warmup.png)
+
+Two 20-minute runs at 3,000 req/s (`/scen/payload` 0 B): the baseline's CPU per request is within ±2% of its steady value from ~1.5 min (one +2.3% bucket at minute 5.75), the agent's from minute 3.75; the factor runs' analysis period (minutes 4–7) is +0.6% / +0.2% off the steady value. The agent then steps up by **+3.6% after minute 15** (GC pause rate unchanged at 14 per minute; not investigated). For a small endpoint, **4 min warmup + 4 min measured** (analysis on minutes 0–3) is enough; PetClinic's pages, with much more code to compile, used 15 min in §2, which stays the safe choice for full applications. Long runs can drift by a few % in the agent; compare runs of the same length.
+
+### 14.5 Java vs Go (task 06), per request with one span
+
+| | Java native | Java agent | Go agent (otelc) | Go eBPF (Beyla) |
+|---|---|---|---|---|
+| Tracing work per incoming request | ~20 µs | ~18 µs | ~18 µs | ~50 µs (43 in the service + 7 Beyla) |
+| Per outgoing call | +21 µs | +32 µs | +17 µs | +110 µs |
+| Response / request size, waiting, handler CPU | no effect | no effect | no effect | no effect |
+| Extra wake-ups added by tracing | ≤ 0.2 per request | ≤ 0.2 | up to 0.7 | up to 1.7 |
+| Several processes | memory and agent background work per JVM | | memory per process | memory shared (Beyla) |
+
+The compiled-in tracers (Java native / agent, Go agent) cost about the same per span; eBPF costs ~2.5× per incoming request and ~4–6× per outgoing call because every probed function call traps into the kernel.

@@ -38,12 +38,12 @@ Main findings:
 - **The cost of eBPF tracing is in the service, not in Beyla.** Of the extra CPU, 75–80% is spent in the app's own threads: each request triggers ~77 uprobe hits whose eBPF programs and kernel traps run before the app can continue (§4). Beyla's process adds only 0.011–0.015 ms per request.
 - **Capturing costs, exporting hardly does.** `transparent` and `ebpf` cost the app the same; exporting adds 0.004 ms per request in Beyla's process (+35% of Beyla's CPU, +1–2.5% of the total).
 - **The agent's cost is user-space work (span objects, GC); eBPF's is kernel time.** The app's system-time share rises from 46% to 64% under eBPF; the Go heap and GC do not change. The agent instead adds GC (+67% GC CPU) and heap (+3 MB live).
-- **Memory: Beyla takes ~310–330 MB under load and ~265 MB idle** (cgroup memory: ~245 MB of pre-allocated BPF maps in the kernel, invisible in RSS, + its process), against the agent's ~11 MB inside the app. It is per host: shared by all instrumented processes, so Beyla needs less memory than the agents from ~25–30 different services or ~110 replicas of one service (§12.5).
+- **Memory: Beyla takes ~310–330 MB under load and ~265 MB idle** (cgroup memory: ~245 MB of pre-allocated BPF maps in the kernel, invisible in RSS, + its process), against the agent's ~11 MB inside the app. It is per host: shared by all instrumented processes, so Beyla needs less memory than the agents from ~38 different services or ~80 replicas of one service (measured, §12.5).
 - **Idle cost is small:** Beyla uses 1.5 millicores with no traffic (§7).
 - **Repeatability:** baseline and agent reproduce task 04 to within 0.4% (CPU per request) at 15,600 and 7,800 req/s (§10).
 - **Traces:** the same 2-span tree per request, but different span names and attribute conventions; with the best configuration, 49% of keys and 91% of values match (target 90 / 80%; setup.md §3, §11).
 
-**Detailed analysis (steps 2–3, §12):** both techniques add a **fixed amount of tracing work per traced operation**, executed in the service's own threads: per incoming request eBPF ~43 µs of CPU in the service + 7 µs in Beyla, the agent ~18 µs; each outgoing call adds ~110 µs (eBPF) or ~17 µs (agent). **Response and request size, waiting time and the handler's CPU time do not change it.** Raw differences that seemed to change with these factors (e.g. "less overhead for larger responses") were thread wake-ups, a timing side effect of ~20–28 µs each (§12.2). **Latency** is the same fixed work on the request path (eBPF +0.04 ms, agent +0.02 ms at p50) plus queueing when the busier service runs short of CPU: at equal utilisation the tails match (§12.4). **Several processes don't share the CPU cost; they share Beyla's memory**: ~300 MB per host against the agent's 3–5 MB per process + a 10 MB larger binary per different service, equal at ~25–30 different services (§12.5). Go runs could be ~4× shorter (§12.8).
+**Detailed analysis (steps 2–4, §12):** both techniques add a **fixed amount of tracing work per traced operation**, executed in the service's own threads: per incoming request eBPF ~43 µs of CPU in the service + 7 µs in Beyla, the agent ~18 µs; each outgoing call adds ~110 µs (eBPF) or ~17 µs (agent). **Response and request size, waiting time and the handler's CPU time do not change it.** Raw differences that seemed to change with these factors (e.g. "less overhead for larger responses") were thread wake-ups, a timing side effect of ~20–28 µs each (§12.2). **Latency** is the same fixed work on the request path (eBPF +0.04 ms, agent +0.02 ms at p50) plus queueing when the busier service runs short of CPU: at equal utilisation the tails match (§12.4). **Several processes don't share the CPU cost; they share Beyla's memory**: ~300 MB per host against the agent's 3–5 MB per process + a 10 MB larger binary per different service, equal at ~38 different services (measured, §12.5). **Beyla's configuration saves at most 2–7%** (internal metrics, batching, fewer instrumentations; BPF map size is not configurable, §12.6). Go runs can be ~4× shorter: a 2 + 4 min run reproduced step 1's 15 + 15 min result within 0.3% (§12.8).
 
 **Data quality:** all 10 analysed runs are flat in the strict form (every 10 s CPU bucket within ±10%; worst-run CPU CV 0.18–0.38%); RSS changes ≤ 1.2 MB in the periods. No failed requests; dropped ≤ 0.07% of the requests of a run. Repetition 2 of the Beyla variants agrees with repetition 1 within 1% on CPU per request (§10). ebpf exported 2.0 spans per request, transparent 0 (by design). PostgreSQL CPU per request and k6 CPU are equal across variants (±3%), so the load was the same.
 
@@ -378,16 +378,36 @@ So the latency split between the service and Beyla is: **all of it comes from th
 
 - **The agent costs ~3–5 MB of private memory per process** (span buffers, exporter, a larger heap) plus a **binary ~10 MB larger**. Replicas of the same executable share the binary's pages; different services don't.
 - **Beyla costs ~296 MB once per host** at this load (265 MB idle; ~245 MB of it are BPF maps, allocated when its programs load, sized by its configuration, shared by all instrumented processes), **+0.2 MB per additional process**. The same for two different executables (step 2 memory test: 265–267 MB idle for one or two services).
-- **Break-even:** for the test service, **~24 different services** (each +15 MB with the agent) or **~110 replicas** of one service (each +3 MB). For product-catalog (agent +11 MB per process, Beyla 310–330 MB under load) about 30 different services. Below that, Beyla needs more memory than the agents; above it, less.
+**Measured with different services (step 4, 2026-10-08).** The numbers above are replicas of one executable, and the page cache of the binaries was not charged to the runs. Step 4 repeated the comparison with **5, 10 and 20 different executables** (copies of the test service under different names) and dropped the page cache before every run, so each run is charged for the binaries it maps (Beyla: its own 131 MB binary too):
 
-### 12.6 Optimisation paths
+![RAM with different services](images/26-ram-different-services.png)
 
-Not tested (no configuration changes in steps 2–3); listed from the measurements above:
-- **Fewer probe hits per request.** Goroutine tracking is ~40% of eBPF's in-service cost in product-catalog; restricting the instrumentations (`otel_traces_export.instrumentations`) and the discovery to what is needed removes probes. Each traced operation costs ~50–110 µs with eBPF, so services with many outgoing calls or DB queries per request pay most.
-- **A newer kernel**: uprobes (and especially return probes) are markedly cheaper on newer kernels than on WSL's 6.6; ~half of the probe cost here is the trap mechanism, not the eBPF programs.
-- **Turn off Beyla's internal metrics**: they enable the kernel's BPF run-time statistics, ~2–4 µs per request (§12.8).
-- **Keep CPU headroom**: the tail cost comes from utilisation (§12.4).
-- **Not helpful:** sampling or turning the export off (transparent ≈ eBPF in the service; export is 4 µs per request in Beyla's process), giving Beyla more CPU (§12.7).
+| Extra memory on the host (5,000 req/s in total) | 5 services | 10 | 20 | 10 replicas of one |
+|---|---|---|---|---|
+| agent | +71 MB (14 per service) | +139 MB (14) | +268 MB (13) | +46 MB (4.6 per process) |
+| eBPF (Beyla's cgroup; the services themselves ±2 MB) | 383 MB | 402 MB | 440 MB | 368 MB |
+
+- **The agent: ~13 MB per different service** (~4–5 MB of private memory + its ~9 MB larger binary, which replicas share).
+- **Beyla: ~364 MB once + ~3.7 MB per additional different executable** (its probe set and the state it keeps per executable); replicas add almost nothing.
+- **Break-even: ~38 different services** on one host (linear fit, 5–20 measured), **~80 replicas** of one service. For product-catalog (agent +11 MB per process) about 35–40 different services. Below that, Beyla needs more memory than the agents; above it, less.
+
+### 12.6 Optimisation paths: what Beyla's configuration can and cannot save
+
+Measured in step 4 (2026-10-08): product-catalog at 15,600 req/s, 2 repetitions per configuration, interleaved with the baseline ([`raw/step4/step4.md`](raw/step4/step4.md)). Beyla v3.36's effective configuration shows what is adjustable: context propagation is already off by default (no kernel TCP / traffic-control programs are attached), and **there is no setting for the size of its BPF maps**, so its ~245 MB of maps can't be reduced by configuration.
+
+![Beyla options](images/25-beyla-options.png)
+
+| eBPF configuration (mean of 2 runs) | extra CPU in the service | in Beyla | **total** | Δp50 / Δp95 | spans / request |
+|---|---|---|---|---|---|
+| reference (step 1 configuration) | +46.7 µs | 15.8 µs | **+62.5 µs** | +0.088 / +0.81 ms | 2 |
+| internal metrics off (no BPF run-time statistics) | +45.9 µs | 15.6 µs | **+61.5 µs** | +0.082 / +0.80 ms | 2 |
+| + ring buffer read in larger batches (wake-up after 1,000 events instead of 500) | +45.3 µs | 14.8 µs | **+60.1 µs** | +0.078 / +0.77 ms | 2 |
+| internal metrics off + gRPC only (no SQL spans) | +44.8 µs | 12.9 µs | **+57.8 µs** | +0.073 / +0.71 ms | 1 |
+
+- **Configuration saves at most 2–7%**: internal metrics off −1 µs, larger batches −1.4 µs more (in Beyla's process), and dropping the SQL spans −4.7 µs, at the price of half the trace. Repetitions differ by ≤ 2.3 µs. Much larger batches lose data: waking Beyla only every 4,000 events overflowed the ring buffer and exported ~2% of the spans (smoke test).
+- **The bulk is fixed by the mechanism**: ~45 µs of probes in the service's threads per request, mostly goroutine tracking, which Beyla needs to link the spans of a request and which can't be switched off.
+- **Paths outside the configuration**: a newer kernel (uprobes and return probes are markedly cheaper than on WSL's 6.6; ~half of the probe cost here is the trap mechanism), tracing fewer operations per request (each costs ~50–110 µs, §12.3), and CPU headroom (the tail cost comes from utilisation, §12.4).
+- **Not helpful:** sampling or turning the export off (transparent ≈ eBPF in the service), giving Beyla more CPU (§12.7).
 
 ### 12.7 Is Beyla short of CPU?
 
@@ -400,11 +420,13 @@ Tasks 04 and 06 used 15 min warmup + 15 min measured per run. The data show that
 - **Measurement.** Step 3 used 60 s warmup + 4 min, analysing minutes 0–3: repetitions agree within 1% on CPU per request; a step-2 2-minute run gave 0.2152 ms/req against 0.2151 from a 15-minute period.
 - **End of run.** In every step-1 run, the CPU of the last 5 s of load is within −1.6…+0.9% of the analysis period (last 10 s: −1.6…+0.7%): no fall at the end. The analysis periods at 11,700 req/s end exactly at the scheduled end of the load, so they did include those last 5 s; the result is unaffected, but the rule should exclude them.
 
+- **Check (step 4, product-catalog at 15,600 req/s, 2 min warmup + 4 min, minutes 0–3):** baseline 169.6 / 169.1 µs per request in two repetitions against **169.5 µs** from step 1's 15 + 15 min period; eBPF's extra CPU +62.5 µs against +62 µs. The short profile reproduces the long one within 0.3%.
+
 **Proposal for Go:** 2 min warmup (1 min ramp + 1 min steady) + 4 min measured, analysis period = minutes 0–3 of the measured window, always ending ≥ 60 s before the load stops; two repetitions instead of one 30-minute run. **7 min per run instead of 30** (≈4×), or ~2× with the second repetition, which also gives a noise estimate. For latency tails at high utilisation keep ≥ 3 one-minute windows.
 
 ### 12.9 Measurement notes
 
-- **Beyla switches on the kernel's BPF run-time statistics itself** (`BPF_ENABLE_STATS`; `kernel.bpf_stats_enabled` stays 0) to report its internal metric `beyla_bpf_probe_latency_seconds_total`, which the benchmark's `internal_metrics` configuration enables. Every eBPF program run therefore carried two extra timestamps in all Beyla runs (about 2–4 µs per request, 5–8% of the probe overhead), the same in transparent and eBPF. It also gave the per-probe data of §12.1.
+- **Beyla switches on the kernel's BPF run-time statistics itself** (`BPF_ENABLE_STATS`; `kernel.bpf_stats_enabled` stays 0) to report its internal metric `beyla_bpf_probe_latency_seconds_total`, which the benchmark's `internal_metrics` configuration enables. Every eBPF program run therefore carried two extra timestamps in all Beyla runs (expected 2–4 µs per request; measured in step 4: −1 µs total with internal metrics off, §12.6), the same in transparent and eBPF. It also gave the per-probe data of §12.1.
 - **Context switches of multi-process runs** are not available: the sampler reads them from the unit's main process (a shell that starts the processes). The CPU and memory of those runs come from the cgroup and are complete.
 - **The test service is not product-catalog**: HTTP instead of gRPC, no database; its tracing work per request is of the same size (eBPF probes 43 µs vs 47 µs in product-catalog, agent 19 vs 18 µs). The conclusions are about the mechanisms, which are the same.
 
@@ -413,7 +435,7 @@ Tasks 04 and 06 used 15 min warmup + 15 min measured per run. The data show that
 - **One Go service, one host, WSL2.** uprobe costs depend on the kernel, the CPU and how often the probed functions run; Go services are probed more heavily than other runtimes (goroutine tracking).
 - **Levels below task 04's 60%:** the Beyla variants saturate at 23,400 req/s, so the levels are 40 / 30 / 20% of task 04's maximum (user decision).
 - **One analysed run per variant and level** (repetition 1); repetition 2 of the Beyla variants is the check (§10). Idle: one 5-minute run per variant.
-- **Many services:** tested with up to 20 processes of one executable and with two different executables (idle memory); a host with dozens of different services was not tested, the break-even in §12.5 is extrapolated.
+- **Many services:** measured with up to 20 different executables (copies of one small service); the break-even of ~38 is extrapolated linearly beyond 20. Real services differ in binary size and in what the agent keeps per process.
 - **Traces differ in attributes** (§11): the comparison is for the same span tree, not identical spans.
 - **eBPF program statistics** were in fact active in every Beyla run (Beyla enables them for its internal metrics, §12.9): ~2–4 µs per request included in the Beyla numbers.
 - **Steps 2–3 use a small HTTP test service** and short runs (2–5 min), single runs except the response-size and waiting-time series (2 repetitions, noise ≤ 2.3 µs CPU / 0.01 ms latency per request). The test service runs at ≤ 1 of 4 vCPUs, so its latency results describe a service that is not busy; the utilisation effect comes from product-catalog (§12.4).
@@ -426,7 +448,7 @@ Tasks 04 and 06 used 15 min warmup + 15 min measured per run. The data show that
 4. **Expect different attribute names from Beyla than from SDK-based tracing**; plan a collector transform if dashboards rely on the older RPC conventions.
 5. **Exporting is cheap, capturing is not:** sampling in Beyla doesn't reduce the probe cost (transparent ≈ ebpf).
 6. **Judge the cost per traced operation, not in percent** (§12.3): eBPF ~45–50 µs of CPU and ~0.04 ms of latency per incoming request and ~110 µs / ~0.11–0.15 ms per outgoing call (agent ~18 µs / ~0.02 ms and ~17 µs / ~0.01–0.03 ms), regardless of payload size and request duration. It matters for short, frequent requests and for request paths with many calls, hardly for slow requests. Keep CPU headroom: the tail growth comes from the extra utilisation.
-7. **Count CPU per instrumented process, memory per host** (§12.5): the probe cost is paid in every process; Beyla's ~300 MB is shared and becomes cheaper than per-process agents from ~25–30 different services (~110 replicas of one).
+7. **Count CPU per instrumented process, memory per host** (§12.5): the probe cost is paid in every process; Beyla's ~300–440 MB is shared and becomes cheaper than per-process agents from ~38 different services (~80 replicas of one).
 8. **Go benchmarks can be ~4× shorter** (§12.8): 2 min warmup + 4 min measured, analysis on minutes 0–3, ending ≥ 60 s before the load stops.
 
 ## 15. Data
@@ -442,5 +464,6 @@ Tasks 04 and 06 used 15 min warmup + 15 min measured per run. The data show that
 | Traces and comparison | [`raw/traces/`](raw/traces/) (stages A/B/C, mapping, snapshots, timing) |
 | eBPF program statistics, mode check | [`raw/harness-check/`](raw/harness-check/), [`raw/mode-check/`](raw/mode-check/) |
 | Step 2 (scenario service, scale, eBPF programs) | [`raw/step2/`](raw/step2/) (`step2.md`, `runstats.txt`, `runs/`) |
+| Step 4 (Beyla options, different services, 22 runs) | [`raw/step4/`](raw/step4/) (`step4.md`, `step4.json`, `matrix.log`, `runs/`, `charts/`) |
 | Step 3 (factor analysis, 81 runs) | [`raw/step3/`](raw/step3/) (`step3.md`, `step3.json`, `runstats.txt`, `matrix.log`, `runs/`, `charts/`) |
 | Charts | [`images/`](images/) |

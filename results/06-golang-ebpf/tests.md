@@ -223,3 +223,12 @@ Each point: baseline → agent → eBPF (Beyla exporting) back to back; 60 s war
 **Result:** 81 / 81 runs, no failures, no skips; failed requests 0; dropped ≤ 0.02% except rate 20,000 (agent / eBPF ≤ 0.08%). Analysis [`step3.py`](scripts/step3.py) → [`raw/step3/step3.md`](raw/step3/step3.md), charts 21–24, results.md §12. Noise between repetitions: ≤ 2.3 µs CPU per request, ≤ 0.01 ms p50 / p95, ≤ 0.5 MB.
 
 Debug: the background progress waiter of the Claude session was stopped by the host's low-memory guard at ~05:15 (the benchmark unit was not affected; checked 06:26 and 08:36).
+
+## 13. Step 4: Beyla optimisation options and different services (user 2026-10-08, block A of a 12-hour set)
+
+Script [`step4.sh`](scripts/step4.sh) (unit `bench-step4`, started 2026-10-08 09:14, deadline 11:54); block B (Java factor analysis) follows in task 03 (tests.md §12 there).
+
+- **A1 Beyla optimisation options** (product-catalog, 15,600 req/s, 120 s warmup + 240 s measure, 2 repetitions, interleaved): baseline; eBPF reference (step 1 config); `nostats` (no internal metrics → Beyla does not enable the kernel's BPF run-time statistics); `grpconly` (nostats + instrumentations `[grpc]`, no SQL spans); `batch` (nostats + `wakeup_len` 1000, `batch_length` 300 instead of 500 / 100). Beyla v3.36 has no setting for the size of its BPF maps (effective configuration dump, 2026-10-08), so memory can't be tuned by configuration. Context propagation is already `disabled` by default (no TC / kprobe programs attached). Smoke test: `wakeup_len` 4000 / `batch_length` 1000 exported only ~2% of the spans (ring buffer overflow), so the milder values are used. The 2 + 4 min profile also checks the short-run proposal (results.md §12.8) against step 1.
+- **A2 different services:** scenario-svc `/payload` 0 B, 5,000 req/s in total, 60 s + 240 s, baseline / agent / eBPF with 5 / 10 / 20 **different executables** (copies `scenario-svc-NN`, [`04-distinct-copies.sh`](scripts/04-distinct-copies.sh); `DISTINCT=1`) + 10 replicas of one executable in the same session; page cache dropped before every run, so each run's cgroup is charged for the binaries it maps. The sampler now sums context switches over every process of the app cgroup. Smoke: Beyla instruments all 5 different executables, 3 spans per request.
+
+**Result:** 22 / 22 runs, 09:14 → 11:27, no failures; analysis [`step4.py`](scripts/step4.py) → [`raw/step4/step4.md`](raw/step4/step4.md), charts 25–26, results.md §12.5, §12.6, §12.8.
