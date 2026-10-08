@@ -203,3 +203,23 @@ Harness check (09:15, 20 s + 30 s runs, not results): scenario-svc baseline / tr
 **Result (2026-10-07 09:18 → 10:04): 17 of 17 runs valid, nothing skipped** (no failed requests; dropped ≤ 258 per run). Analysis: [`step2.py`](scripts/step2.py) → [`raw/step2/step2.md`](raw/step2/step2.md), charts 14–18; [results.md §12](results.md#12-step-2-why-ebpf-costs-what-it-costs-detailed-analysis).
 
 User question during the runs: is Beyla short of CPU on one vCPU (try 2)? Checked from the data instead of a run (results.md §12.5): no. Found while checking: Beyla enables BPF run-time statistics itself for its internal metrics (results.md §12.6).
+
+## 12. Step 3: factor analysis (2026-10-07 23:27 → 2026-10-08 07:11)
+
+Script [`step3.sh`](scripts/step3.sh) (systemd unit `bench-step3`, deadline 8.5 h), user budget 9 h overnight. Service `scenario-svc` (setup.md §9), extended for step 3: `/spin?us=N` (CPU work in the handler), `POST /upload` (request body), `/fanout?n=N` (N outgoing HTTP calls to itself); agent variant = otelc build of the same source (`03-build-scenario.sh`, offline, product-catalog's module versions pinned); several processes via `multi-instance.sh` in one unit / cgroup.
+
+| Series | Values | Rate | Runs |
+|---|---|---|---|
+| 1 response body (`/payload`) | 0 / 200 / 4,096 / 65,536 B, 2 repetitions | 5,000 req/s | 24 |
+| 2 waiting time (`/work`) | 1 / 10 ms, 2 repetitions | 5,000 req/s | 12 |
+| 3 processes (`/payload` 0 B) | 1 / 5 / 10 / 20, traffic spread over them | 5,000 req/s in total | 12 |
+| 4 CPU time (`/spin`) | 100 / 1,000 µs | 2,000 req/s | 6 |
+| 5 request rate (`/payload` 0 B) | 2,000 / 10,000 / 20,000 | – | 9 |
+| 6 request body (`POST /upload`) | 0 / 200 / 4,096 / 65,536 B | 5,000 req/s | 12 |
+| 7 outgoing calls (`/fanout`) | 1 / 4 | 2,000 req/s | 6 |
+
+Each point: baseline → agent → eBPF (Beyla exporting) back to back; 60 s warmup + 240 s measured; analysis = measured minutes 0–3 (ends 60 s before the end of the load). Harness check before the start (2026-10-07 23:20): Beyla instruments all 5 processes; spans per request agent 1 / Beyla 3 (plain HTTP), fan-out 4: 9 / 19.
+
+**Result:** 81 / 81 runs, no failures, no skips; failed requests 0; dropped ≤ 0.02% except rate 20,000 (agent / eBPF ≤ 0.08%). Analysis [`step3.py`](scripts/step3.py) → [`raw/step3/step3.md`](raw/step3/step3.md), charts 21–24, results.md §12. Noise between repetitions: ≤ 2.3 µs CPU per request, ≤ 0.01 ms p50 / p95, ≤ 0.5 MB.
+
+Debug: the background progress waiter of the Claude session was stopped by the host's low-memory guard at ~05:15 (the benchmark unit was not affected; checked 06:26 and 08:36).
