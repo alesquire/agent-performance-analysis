@@ -63,17 +63,19 @@ Reference: one PetClinic at 60% of its capacity (5,160 req/s, tasks 01 / 03) pro
 
 [`scripts/rules.py`](scripts/rules.py) generates every configuration ([`configs/`](configs)) and, for each, a Python
 reference of what the rules must do. Rules may be artificial (user, 2026-10-08); they work on attributes the replayed
-spans really have. 43 configurations in 9 families:
+spans really have. 74 configurations in 11 families:
 
 | Family | Configurations | What varies |
 |---|---|---|
 | `base` | 1 | no rules (receiver → batch → nop) |
+| `rn` (set 1 + set 2) | 11 | renames of `otel.scope.*` / `otel.library.*` / `thread.name`: 1 / 2 / 5 by transform, attributes, schema processor (custom schema versions, §4); unguarded; partial |
 | `n_rename` / `n_regex` | 5 + 5 | number of rules 1 / 3 / 10 / 30 / 100: chained renames (set + delete) or regex replacements, every rule applies to every span |
 | `fn` | 12 | 10 rules of one function type: set constant, value map, type conversion, key regex, Concat, ExtractPatterns, SHA256 (new key / in place), set_semconv_span_name, span-name regex |
 | `sel` | 5 | 10 rules with a condition true for 0 / 16 / 38 / 100% of the spans, and one group-level condition |
 | `ctx` | 1 | 10 constant sets on the resource instead of the span |
 | `cmp` | 5 | the same 6 semconv renames (1.24 → 1.41) by transform, transform with scope condition, attributes processor, schema processor, schema processor with migration |
 | `attr` | 5 | attributes-processor twins of rename / set / convert / extract / hash |
+| `pct` | 20 | share of renamed attributes: spans with exactly 20 / 50 attributes (`-uniform-attrs`), 10–100% renamed, transform / attributes |
 | `mig` | 2 | an artificial full "contract migration" (30 statements, all transformation types of features.md §3): one processor vs one processor per statement |
 | `route` | 4 | 4 sources: no rules / one rule set for all / 4 condition groups in one processor / routing connector to 4 pipelines |
 
@@ -83,13 +85,16 @@ The schema processor downloads the schema file of its target over HTTP; the VM h
 1.41.0 file ([`schema-1.41.0.yaml`](scripts/schema-1.41.0.yaml)) is served locally under the family
 `http://127.0.0.1:8099/schemas/`, and the generator rewrites the spans' schema URLs to that family (versions kept:
 1.24.0 / 1.41.0). The translation is the official one; the file is fetched once per collector start.
+[`schemas.py`](scripts/schemas.py) also writes custom versions 1.42.0 / 1.43.0 / 1.46.0 = the official history plus
+artificial versions that rename the set-1 keys (`otel.scope.name` → `scope.name`, …); for these configs the generator
+sets every schema URL to 1.41.0 (`-schema-version`), so only the custom renames apply.
 
 ## 5. Correctness check
 
 [`scripts/verify.sh`](scripts/verify.sh): for every configuration, the collector runs with a `file` exporter, the
 generator sends one batch per source once (`-once`), and [`verify.py`](scripts/verify.py) compares each output span
 (by span id) with the reference: span name, status, attribute keys, values and types, resource attributes, and that
-every span arrives exactly once. Result: **43 / 43 OK** ([`raw/verify/verify.txt`](raw/verify/verify.txt)).
+every span arrives exactly once. Result: **all configurations OK** on both span shapes of the measurements ([`raw/verify/verify.txt`](raw/verify/verify.txt)).
 
 ## 6. Per-run measurement
 

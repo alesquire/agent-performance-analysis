@@ -38,160 +38,36 @@ Workload `mix` (≈11 attributes per span, 512 spans per request), all four rate
 
 ## 2. How the two processors execute a rename
 
-Code read in collector-contrib v0.162.0: transform processor
-([`internal/common/traces.go`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/transformprocessor/internal/common/traces.go),
-OTTL [`parser.go`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/pkg/ottl/parser.go),
-[`func_set.go`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/pkg/ottl/ottlfuncs/func_set.go),
-[`func_delete_key.go`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/pkg/ottl/ottlfuncs/func_delete_key.go),
-[`ctxutil/map.go`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/pkg/ottl/contexts/internal/ctxutil/map.go));
-attributes processor ([`attributes_trace.go`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/attributesprocessor/attributes_trace.go),
-[`attraction.go`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/internal/coreinternal/attraction/attraction.go));
-pdata [`pcommon/map.go`](https://github.com/open-telemetry/opentelemetry-collector/blob/main/pdata/pcommon/map.go).
+**The attributes processor executes a rename as two direct, pre-built operations on the span's attribute list; the
+transform processor interprets two OTTL statements per span: the same list work plus ≈ 0.22 µs of interpreter
+overhead per rename, hence 2–4× the cost.**
 
-### 2.1 The common ground: a batch walk and a list of attributes
+A span's attributes are a list, not a hash map: every lookup walks it from the start; looking up a key that is not
+there (the new name) walks the whole list.
 
-Both processors are called once per OTLP request (here 512 or 64 spans), before the batch processor, and walk the same
-nested loops: resource → scope → span. The span's attributes are **not a hash map**: pdata stores them as a list of
-key/value pairs, and every lookup (`Get`), insert (`PutEmpty`) or delete (`Remove`) walks the list from the start,
-comparing keys. A lookup of a key that exists stops at its position; a lookup of a key that does **not** exist (e.g. the
-new name before the rename) walks the whole list. In the replayed spans the renamed keys sit at positions 6–11; the
-lists are 6–19 entries long on `mix` (10.8 on average) and 46–59 on `wide` (51.3).
+| Per span, one rename | transform (`set` + `delete_key`, guarded) | attributes (`upsert` + `delete`) |
+|---|---|---|
+| Steps | 2 OTTL statements, each = condition + function, run by the interpreter | 2 fixed actions |
+| List walks | 5 (4 to the old key, 1 full) | 3 (2 to the old key, 1 full) |
+| Per-span set-up | context object from a pool | none |
+| Cost per rename (mix / wide) | 0.27 / 0.43 µs | 0.05 / 0.21 µs |
 
-### 2.2 transform processor: an interpreter runs two statements per span
+| transform processor | attributes processor |
+|---|---|
+| ![transform flow](images/07-transform-rename-flow.png) | ![attributes flow](images/08-attributes-rename-flow.png) |
 
-PlantUML source below (also in [`images/07-transform-rename-flow.puml`](images/07-transform-rename-flow.puml)), rendered image after it.
-
-```plantuml
-@startuml
-title transform processor: one OTLP request, rename otel.scope.name -> scope.name
-start
-:request (512 spans);
-repeat :next resource / scope / span;
-  :take a TransformContext from a pool
-  (pointers to resource, scope, span);
-  :group condition (none configured) -> true;
-  partition "statement 1: set(new, old) where old != nil" {
-    :where: path getter -> Get("otel.scope.name")
-    **walk to the key** -> value as Go `any` -> compare with nil;
-    if (key present?) then (yes)
-      :value getter: Get("otel.scope.name")
-      **walk to the key** -> value as `any`;
-      :setter: Get("scope.name") **full walk (miss)**
-      -> PutEmpty (append) -> SetStr(value);
-    else (no)
-    endif
-  }
-  partition "statement 2: delete_key(attributes, old) where old != nil" {
-    :where: Get("otel.scope.name") **walk to the key** -> compare;
-    if (key present?) then (yes)
-      :map getter (no walk), key literal;
-      :Remove("otel.scope.name") **walk to the key**,
-      last entry moved into the gap;
-      :setter: CopyTo(same map) -> returns at once;
-    else (no)
-    endif
-  }
-  :return the TransformContext to the pool;
-repeat while (more spans?)
-:pass the request to the batch processor;
-stop
-@enduml
-```
-
-![transform processor flow](images/07-transform-rename-flow.png)
-
-Per span and rename: **5 list walks** (4 to the key, 1 full miss) and **2 statements × (condition + function)**, each
-going through the OTTL getter / setter closures: resolving the path, converting the pdata value to a Go `any`, a generic
-comparison, type switches when setting. All of it is general-purpose code that works for any path, any function and any
-value type; this generality is what costs.
-
-### 2.3 attributes processor: a fixed list of compiled actions
-
-PlantUML source below (also in [`images/08-attributes-rename-flow.puml`](images/08-attributes-rename-flow.puml)), rendered image after it.
-
-```plantuml
-@startuml
-title attributes processor: one OTLP request, the same rename as 2 actions
-start
-:request (512 spans);
-repeat :next resource / scope / span;
-  :include / exclude configured? (no -> nothing to evaluate);
-  partition "action 1: key scope.name, upsert, from_attribute otel.scope.name" {
-    :Get("otel.scope.name") **walk to the key**;
-    if (found?) then (yes)
-      :Get("scope.name") **full walk (miss)**;
-      :PutEmpty("scope.name") (append),
-      CopyTo (string shared, not copied);
-    else (no)
-    endif
-  }
-  partition "action 2: key otel.scope.name, delete" {
-    :Remove("otel.scope.name") **walk to the key**;
-  }
-repeat while (more spans?)
-:pass the request to the batch processor;
-stop
-@enduml
-```
-
-![attributes processor flow](images/08-attributes-rename-flow.png)
-
-Per span and rename: **3 list walks** (2 to the key, 1 full miss) and a `switch` on the action type. No context object,
-no interpreter, no value conversion: the actions are a slice of structs built at start-up.
-
-### 2.4 Side by side
-
-| Per span, one rename | transform (guarded) | attributes | Notes |
-|---|---|---|---|
-| Per-span set-up | TransformContext from a pool + group condition | none | part of the fixed cost |
-| Walks to the old key | 4 (2 conditions, read, delete) | 2 (read, delete) | cheap: the key is near the start |
-| Full walks (miss) | 1 (find / insert the new key) | 1 (the same) | cost ∝ attributes per span |
-| Interpreted steps | 2 statements: 2 conditions + `set` + `delete_key` via closures, values as Go `any` | 0 | **the main difference** |
-| Old key missing | 2 conditions (2 full walks), nothing else | 1 full walk | correct in both (guarded) |
-| Old key missing, **no guard** | `set` writes an **empty** new key | – | the correctness trap of §5 |
-
-### 2.5 What the measurements say about each part
+PlantUML sources: [`07-transform-rename-flow.puml`](images/07-transform-rename-flow.puml),
+[`08-attributes-rename-flow.puml`](images/08-attributes-rename-flow.puml). Code: collector-contrib v0.162.0
+`processor/transformprocessor`, `pkg/ottl`, `internal/coreinternal/attraction`, pdata `pcommon/map.go`.
 
 ![Cost model](images/05-rename-cost-model.png)
 
-Linear fits over 1 / 2 / 5 renames, averaged over the rates of each workload ([`cost-model.json`](raw/set1/cost-model.json)):
-
-| µs per span | fixed part (processor present) | per rename: attributes | per rename: transform | transform − attributes |
-|---|---|---|---|---|
-| mix (10.8 attributes) | T 0.15 / A 0.13 | 0.05 | 0.27 | **0.22** |
-| wide (51.3 attributes) | T 0.18 / A 0.15 | 0.21 | 0.43 | **0.22** |
-| small (64 spans/request) | T 0.23 / A 0.12 | 0.07 | 0.31 | **0.24** |
-
-Three things follow, each matching the code above:
-
-1. **The interpreter costs ≈ 0.22 µs per rename (≈ 0.11 µs per OTTL statement), whatever the span looks like.** The
-   difference between the processors is the same on 11 and on 51 attributes, so it is not list work but the statement
-   machinery. It is ~4× the attributes processor's whole rename on `mix`.
-2. **The list work is the same in both processors and grows with the span's width**: the attributes processor's cost
-   per rename rises from 0.05 to 0.21 µs (+0.16 µs) for 40 more attributes, the transform's from 0.27 to 0.43 µs
-   (+0.16 µs): exactly one more full walk over 40 entries in both (the miss lookup of the new key; the walks to the old
-   key stop early), ≈ 4 ns per entry compared.
-3. **The fixed part is ≈ 0.12–0.15 µs in both** (walking the spans once more and touching each span's memory, plus the
-   processor's own span counting); the transform adds the pooled TransformContext per span, which shows most on small
-   batches (0.23 vs 0.12 µs).
-
-The same model explains the two variants:
-
-- **No guard** (`rn1_noguard`): removes the two conditions (2 walks to the key + 2 comparisons) → measured −0.03 to
-  −0.10 µs, ≈ 0.02–0.05 µs per condition. The conditions are the smaller part of a statement; the `set` /
-  `delete_key` getters and setters are the larger part.
-- **Key on 38% of the spans** (`rn1_partial`): 38% of the spans pay a full rename (≈ 0.40 µs), 62% pay two conditions
-  that miss (2 full walks, ≈ 0.05 µs) → expected ≈ 0.18 µs, measured 0.16–0.21 µs.
-
-### 2.6 Practical consequences
-
-- For **renames only**, the attributes processor gives the same result for 2–4× less CPU, and has no empty-key trap.
-- In the transform processor **each statement costs ≈ 0.1 µs per span it runs on**, plus its list work. Group
-  conditions (advanced config) let a whole group be skipped with one test per span; this and the other statement types
-  are measured in set 2.
-- **Wide spans make every rule more expensive** (each rename does at least one full walk of the attribute list);
-  dropping unneeded attributes first (e.g. `delete` / `keep_keys`) makes later rules cheaper.
-- The cost is per span, not per request: the batch size changes the base cost, not the rename cost.
+- **Interpreter: ≈ 0.22 µs per rename** (≈ 0.11 µs per statement), the same on 11 and 51 attributes.
+- **List work: the same in both processors**, +0.16 µs per rename on wide spans (one full walk over 40 more entries).
+- **Fixed part: ≈ 0.12–0.15 µs per span** for having a processor at all; transform more on small batches (0.23 µs).
+- The model predicts the variants: no guard −0.03…−0.10 µs (two conditions fewer); key on 38% of spans ≈ 0.18 µs
+  (measured 0.16–0.21).
+- **Practical:** for pure renames use the attributes processor (same result, 2–4× cheaper, no empty-key trap).
 
 ## 3. Cost per rename across all points
 
@@ -231,6 +107,8 @@ the subject of set 2.
 
 ## 6. Workloads
 
+Which attributes each span type carries and which ones the rules rename: [tests.md §3.2.1](tests.md#321-attributes-in-detail-what-the-spans-carry-and-what-the-rules-touch).
+
 | Base (no rules) | µs/span at 30k | 100k | 300k | max | max throughput |
 |---|---|---|---|---|---|
 | mix (≈11 attributes, 512 spans/request) | 2.90 | 2.67 | 2.50 | 2.00 | 989k spans/s |
@@ -257,6 +135,34 @@ base gets cheaper per span at higher rates while the rename cost stays the same;
 percentages are lower.
 
 ![Collector CPU increase vs span rate](images/06-rename-cpu-increase.png)
+
+### 6.1 By share of renamed attributes (set 1 reinterpreted)
+
+Set 1 renamed 1 / 2 / 5 keys per span: **9 / 19 / 46%** of the attributes on `mix` and `small` (10.8 per span),
+**2 / 4 / 10%** on `wide` (51.3). Same data, x = share of renamed attributes ([`share.json`](raw/set1/share.json)):
+
+![Overhead vs share of renamed attributes](images/09-rename-share.png)
+
+| renamed share (keys) | CPU increase @100k: transform / attributes | latency p99 increase @100k: T / A | max throughput: T / A |
+|---|---|---|---|
+| mix 9% (1) | +14% / +7% | +0.26 / +0.14 ms | −18% / −10% |
+| mix 19% (2) | +25% / +8% | +0.43 / +0.16 ms | −26% / −12% |
+| mix 46% (5) | +56% / +14% | +1.06 / +0.34 ms | −44% / −18% |
+| wide 2% (1) | +7% / +4% | +0.52 / +0.31 ms | −7% / −4% |
+| wide 4% (2) | +11% / +6% | +0.73 / +0.46 ms | −12% / −6% |
+| wide 10% (5) | +26% / +13% | +2.01 / +1.08 ms | −24% / −14% |
+| small 9 / 19 / 46% | +11 / +18 / +39% (T); +5 / +7 / +11% (A) | +0.08 / +0.12 / +0.30 ms (T) | −14 / −22 / −38% (T) |
+
+- **Within one span shape the overhead grows linearly with the share** (CPU and throughput loss; latency the same way).
+- **The share alone does not predict it**: at ≈ 10%, `mix` (1 key) costs +14% CPU, `wide` (5 keys) +26%. What
+  drives the cost is the **number of renamed keys** (each costs ≈ 0.27 µs in transform, ≈ 0.05 µs + list length in
+  attributes; chart below) and the span width (wide spans make each rename and the base more expensive).
+- **Latency** is the request's processing time: the extra CPU per span × spans per request (512; 64 on `small`, hence
+  the small latency increase there).
+- A clean curve over 0–100% at a fixed span width is part of set 2 (spans with exactly 20 and 50 attributes, 10–100%
+  renamed, [tests.md §4](tests.md#4-set-2-rule-types-and-processors)).
+
+![Extra CPU vs number of renamed keys](images/10-rename-keys.png)
 
 ## 7. Throughput
 

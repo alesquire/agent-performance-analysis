@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-08
 
-**State (2026-10-09 06:30): set 1 done (180/180 OK), results.md written. Waiting for user review; set 2 after the review.**
+**State (2026-10-09 10:20): set 2 ready: 328 runs, ~11.2 h (mix block, renamed-share test, batch-size sweep). Waiting for the user's go.**
 
 ## Goal (from task.md)
 Use the OpenTelemetry Collector to transform trace contracts (attribute names, semantics) between instrumentations /
@@ -26,6 +26,7 @@ throughput). Results folder: `results/07-collector/`.
 | Components (10-08) | **transform (OTTL), attributes / resource / span, schema processor, routing connector per source** |
 | Key test (10-08 23:00) | **Simple attribute rename** (e.g. `otel.scope.name` → `scope.name`): the generator adds `otel.scope.*` / `otel.library.*` to every span (as Zipkin / Jaeger-converted spans carry them), rules rename them |
 | Test sets (10-08 23:05) | **Set 1 (9 h available): renames 1 / 2 / 5 on different workloads** (mix / wide / small batches, 30k–300k spans/s and max), transform vs attributes; **set 2 (12 h): function types and the rest**; tests.md before execution |
+| Renamed share (10-09) | **Measure CPU, latency, throughput vs % of renamed attributes**: set 1 reinterpreted now (results.md §6.1, chart 09); dedicated test in set 2 replaces the `wide` block (uniform spans with 20 / 50 attributes, 10–100% renamed) |
 | Metrics (10-08) | **Collector CPU per span + RAM at 2–3 fixed span rates + maximum throughput** per rule set |
 
 ## Research (step 1)
@@ -46,6 +47,9 @@ throughput). Results folder: `results/07-collector/`.
 ## Log
 | Time | Event |
 |---|---|
+| 10-09 10:20 | User: shorter docs (memory saved); results.md §2 cut to 33 lines; tests.md §3.2.1 = chat tables; batch-size sweep added to set 2 (base + rn1 at 64/128/256/1024 spans per request, 32 runs) → 328 runs ~11.2 h |
+| 10-09 09:50 | User: % of renamed attributes. Set 1 reinterpreted (results.md §6.1, charts 09 / 10: share alone does not predict cost, number of keys does). Set 2: wide block → pct test (20 configs, replay -uniform-attrs, 22/22 verified); 296 runs ~10.1 h |
+| 10-09 09:20 | Set 2 prepared (user: 12 h): tests.md §4, set2.sh (316 runs, ~10.8 h: mix 45 configs + wide 28, 100k + max, 2 reps, base 3× per block); new rn1/2/5_schema (custom schema versions, schemas.py, replay -schema-version); 54/54 verified ×2 shapes. One-sentence transform vs attributes answer added to results.md §2 (user) |
 | 10-09 09:00 | User: more detailed explanation of transform vs attributes + CPU % overhead chart → results.md §2 (code walk-through, PlantUML flows 07/08, cost model chart 05: OTTL ≈ 0.22 µs per rename independent of span width, list work equal in both), chart 06 (CPU increase %) in §6; attribute counts corrected (10.8 / 51.3) |
 | 10-09 06:30 | Set 1 analysed: results.md + charts 01–04. 1 rename: transform +0.40 µs/span (−18% max throughput), attributes +0.15–0.21 µs (−10%); per rename 0.28 vs 0.06 µs; memory unchanged. Waiting for review |
 | 10-09 06:00 | Set 1 finished, 180/180 runs OK |
