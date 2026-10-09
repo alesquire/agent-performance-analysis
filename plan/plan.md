@@ -19,4 +19,5 @@
 * [Done] [03-java-native](03-java-native)
 * [Done] [04-golang](04-golang)
 * [Done] [05-python](05-python)
-* [In Progress] [06-golang-ebpf](06-golang-ebpf)
+* [Done] [06-golang-ebpf](06-golang-ebpf)
+* [In Progress] [07-collector](07-collector)

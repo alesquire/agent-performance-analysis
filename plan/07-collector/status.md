@@ -1,0 +1,61 @@
+# Status — 07-collector (collector-side contract transformation: features and HW cost)
+
+Last updated: 2026-10-08
+
+**State (2026-10-09 06:30): set 1 done (180/180 OK), results.md written. Waiting for user review; set 2 after the review.**
+
+## Goal (from task.md)
+Use the OpenTelemetry Collector to transform trace contracts (attribute names, semantics) between instrumentations /
+semconv versions; find what is possible and what is not; measure how transformation rules influence HW (CPU, RAM,
+throughput). Results folder: `results/07-collector/`.
+
+## Plan
+| Step | Item | Status |
+|---|---|---|
+| 1 | Research collector transformation features → `results/07-collector/features.md` | ✅ Done |
+| 2 | Test cases / test data on top of the Java microservice: replay generator (`scripts/replay`), 43 rule configurations in 9 families (`scripts/rules.py` → `configs/`) | ✅ Done |
+| 3 | Environment: Ubuntu-24.04 VM + otelcol-contrib 0.162.0; correctness check (`scripts/verify.sh`): 43/43 configurations produce exactly the reference output | ✅ Done |
+| 4 | Measurement criteria and set 1 plan → tests.md; run-length check (30 s warmup + 120 s enough) | ✅ Done |
+| 5 | Performance tests: set 1 (renames) ✅ measured + results.md; set 2 after user review | 🔄 |
+
+## Decisions (user)
+| Topic | Decision |
+|---|---|
+| Real vs artificial rules (10-08) | Real semconv differences are not important; artificial transformation rules are fine |
+| Load source (10-08) | **Replay captured PetClinic agent spans** with a generator at fixed span rates (isolates the collector); one end-to-end PetClinic + k6 confirmation run |
+| Components (10-08) | **transform (OTTL), attributes / resource / span, schema processor, routing connector per source** |
+| Key test (10-08 23:00) | **Simple attribute rename** (e.g. `otel.scope.name` → `scope.name`): the generator adds `otel.scope.*` / `otel.library.*` to every span (as Zipkin / Jaeger-converted spans carry them), rules rename them |
+| Test sets (10-08 23:05) | **Set 1 (9 h available): renames 1 / 2 / 5 on different workloads** (mix / wide / small batches, 30k–300k spans/s and max), transform vs attributes; **set 2 (12 h): function types and the rest**; tests.md before execution |
+| Metrics (10-08) | **Collector CPU per span + RAM at 2–3 fixed span rates + maximum throughput** per rule set |
+
+## Research (step 1)
+| # | Finding |
+|---|---|
+| R1 | Collector release line v0.162.0 (core v1.1.0) = version used in tasks 01–06. Core has no transformation processor; all are in contrib (`otelcol-contrib` binary has all except `lookup`) |
+| R2 | Main tool: transform processor (OTTL, beta); also attributes / resource / span, schema (alpha, renames only), filter, redaction, groupbyattrs, routing connector |
+| R3 | Schema files contain only renames (1.41 file: 73 attribute-rename and 21 metric-rename blocks); fetched over HTTP → needs a cache / local server in NAT mode |
+| R4 | Not possible: cross-span rules, creating / splitting spans, information not exported, real SQL parsing, per-span resource changes |
+| R5 | The Java agent 2.31.1 mixes contracts: Tomcat spans schema 1.41, JDBC / Hibernate / Spring Data spans schema 1.24 (old DB names) |
+| R7 | Max throughput of the pass-through collector (receiver → batch → nop) on 2 vCPUs: ~1.45M spans/s (~1.4 µs CPU per span) |
+| R8 | **`set(new, old)` writes an EMPTY attribute when `old` is missing** (v0.162; docs say no-op) → a naive OTTL rename adds junk keys to every span without the source; rules need `where old != nil` |
+| R9 | **`set_semconv_span_name` on old-semconv JDBC spans drops the table**: `db.sql.table` is not in its compatibility map, so "SELECT db.visits" → "SELECT db" |
+| R10 | attributes processor `hash` is SHA-256 in v0.162 (README says SHA-1); `lookup` processor is not in otelcol-contrib |
+| R11 | Schema processor offline: schema family served locally (`http://127.0.0.1:8099/schemas/`), the generator rewrites the family (version kept); scopes without a schema URL use the resource's |
+| R6 | Sources cloned to `D:\Puzzle\otel-src` (collector @7b42553, contrib @9b4bf85, semantic-conventions) |
+
+## Log
+| Time | Event |
+|---|---|
+| 10-09 09:00 | User: more detailed explanation of transform vs attributes + CPU % overhead chart → results.md §2 (code walk-through, PlantUML flows 07/08, cost model chart 05: OTTL ≈ 0.22 µs per rename independent of span width, list work equal in both), chart 06 (CPU increase %) in §6; attribute counts corrected (10.8 / 51.3) |
+| 10-09 06:30 | Set 1 analysed: results.md + charts 01–04. 1 rename: transform +0.40 µs/span (−18% max throughput), attributes +0.15–0.21 µs (−10%); per rename 0.28 vs 0.06 µs; memory unchanged. Waiting for review |
+| 10-09 06:00 | Set 1 finished, 180/180 runs OK |
+| 10-08 23:30 | Set 1 started (user go: set 1, then results for review, set 2 after review). Two false starts fixed (missing run folder; campaign unit pinned so taskset failed). progress.sh in the task-03 form (user) |
+| 10-08 23:10 | tests.md written; set1.sh (180 runs, ~6.9 h) ready; all 52 configs verified on both span shapes; waiting for go |
+| 10-08 23:05 | Run-length check: CPU per span ±1–2% from the first 30 s (base 1.85 µs/span at 300k, max 1.43M spans/s; migration 5.9 µs, max 340k) |
+| 10-08 22:50 | Host affinity applied (UAC), vm-verify OK; run-length check started (base / mig_one, 300k spans/s and max) |
+| 10-08 22:40 | Correctness check 43/43 OK after fixing the rules (R8, R9 found by the check) |
+| 10-08 22:30 | Replay generator + otelcol-contrib 0.162.0 installed in Ubuntu-24.04; smoke: 1.45M spans/s max (R7) |
+| 10-08 21:50 | Interview: replay generator, all four component groups, CPU/span + RAM + max throughput |
+| 10-08 21:40 | Step 1 done: features.md written (components, transformation types T1–T17, limitations, cost drivers) |
+| 10-08 21:35 | User: real contract changes are not important, rules may be artificial |
+| 10-08 21:20 | Task started, plan.md → In Progress; collector, contrib, semconv sources cloned |

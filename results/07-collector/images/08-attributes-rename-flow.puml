@@ -1,0 +1,22 @@
+@startuml
+title attributes processor: one OTLP request, the same rename as 2 actions
+start
+:request (512 spans);
+repeat :next resource / scope / span;
+  :include / exclude configured? (no -> nothing to evaluate);
+  partition "action 1: key scope.name, upsert, from_attribute otel.scope.name" {
+    :Get("otel.scope.name") **walk to the key**;
+    if (found?) then (yes)
+      :Get("scope.name") **full walk (miss)**;
+      :PutEmpty("scope.name") (append),
+      CopyTo (string shared, not copied);
+    else (no)
+    endif
+  }
+  partition "action 2: key otel.scope.name, delete" {
+    :Remove("otel.scope.name") **walk to the key**;
+  }
+repeat while (more spans?)
+:pass the request to the batch processor;
+stop
+@enduml

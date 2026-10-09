@@ -1,0 +1,34 @@
+@startuml
+title transform processor: one OTLP request, rename otel.scope.name -> scope.name
+start
+:request (512 spans);
+repeat :next resource / scope / span;
+  :take a TransformContext from a pool
+  (pointers to resource, scope, span);
+  :group condition (none configured) -> true;
+  partition "statement 1: set(new, old) where old != nil" {
+    :where: path getter -> Get("otel.scope.name")
+    **walk to the key** -> value as Go `any` -> compare with nil;
+    if (key present?) then (yes)
+      :value getter: Get("otel.scope.name")
+      **walk to the key** -> value as `any`;
+      :setter: Get("scope.name") **full walk (miss)**
+      -> PutEmpty (append) -> SetStr(value);
+    else (no)
+    endif
+  }
+  partition "statement 2: delete_key(attributes, old) where old != nil" {
+    :where: Get("otel.scope.name") **walk to the key** -> compare;
+    if (key present?) then (yes)
+      :map getter (no walk), key literal;
+      :Remove("otel.scope.name") **walk to the key**,
+      last entry moved into the gap;
+      :setter: CopyTo(same map) -> returns at once;
+    else (no)
+    endif
+  }
+  :return the TransformContext to the pool;
+repeat while (more spans?)
+:pass the request to the batch processor;
+stop
+@enduml
