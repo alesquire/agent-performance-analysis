@@ -20,4 +20,5 @@
 * [Done] [04-golang](04-golang)
 * [Done] [05-python](05-python)
 * [Done] [06-golang-ebpf](06-golang-ebpf)
-* [In Progress] [07-collector](07-collector)
+* [Done] [07-collector](07-collector)
+* [Not Started] [08-datadog](08-datadog)
