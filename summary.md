@@ -62,6 +62,45 @@ Measured with small test endpoints inside the same services, every factor varied
 |---|---|
 | ![CPU model](results/06-golang-ebpf/images/24-cpu-fixed-plus-wakeups.png) | ![RAM](results/06-golang-ebpf/images/26-ram-different-services.png) |
 
+## Collector-side contract transformation (task 07)
+
+Renaming span attributes in the OpenTelemetry Collector (otelcol-contrib 0.162.0, 2 vCPUs) on replayed PetClinic agent
+spans; cost = collector CPU per span vs the same collector without rules, at 100,000 spans/s
+([results](results/07-collector/results.md), [features](results/07-collector/features.md)).
+
+**CPU overhead of renames: increase in % · extra µs per span** (columns: attributes per span; rows: renamed attributes per span)
+
+| renamed | transform: ≈ 11 attr. | 20 attr. | 50 attr. | attributes processor: ≈ 11 attr. | 20 attr. | 50 attr. |
+|---|---|---|---|---|---|---|
+| 1 | +14% · 0.38 µs | | | +7% · 0.18 µs | | |
+| 2 | +25% · 0.66 µs | +20% · 0.84 µs | | +8% · 0.22 µs | +8% · 0.33 µs | |
+| 5 | +56% · 1.5 µs | +48% · 2.0 µs | +32% · 2.5 µs | +14% · 0.37 µs | +19% · 0.77 µs | +18% · 1.4 µs |
+| 10 | | +98% · 4.0 µs | | | +40% · 1.6 µs | |
+| 13 | | | +83% · 6.6 µs | | | +45% · 3.6 µs |
+| 15 | | +146% · 6.0 µs | | | +64% · 2.6 µs | |
+| 20 (all of 20) | | +198% · 8.1 µs | | | +88% · 3.6 µs | |
+| 25 | | | +170% · 13.6 µs | | | +92% · 7.3 µs |
+| 38 | | | +288% · 22.9 µs | | | +146% · 11.7 µs |
+| 50 (all of 50) | | | +406% · 32.4 µs | | | +206% · 16.4 µs |
+| base (no rules) | 2.7 µs | 4.1 µs | 8.0 µs | 2.7 µs | 4.1 µs | 8.0 µs |
+
+≈ 11 attributes: the real PetClinic spans (set 1); 20 / 50: spans with exactly that many attributes (set 2). Empty
+cells: not measured. At 50 attributes, transform from 25 renamed and attributes at 50 saturate the 2 vCPUs below
+100k spans/s (CPU per span still valid).
+
+1. **The cost grows linearly with the number of renamed keys, and each rename costs more on wider spans**: per rename 0.27–0.4 µs
+   (transform) / 0.05–0.17 µs (attributes) on 11–20 attributes, 0.55–0.67 / 0.30–0.35 µs on 50. Receiving costs
+   0.13 µs per attribute even when no rule touches it.
+2. **In %, renames look small for a real service** (one rename of ~11 attributes: +14% / +7% of a cheap 2.7 µs base,
+   +0.012 cores at one PetClinic's 30k spans/s) **and large for a busy collector** (−18% / −10% maximum throughput).
+3. **Use the attributes processor for renames**: same output, 2–4× cheaper than the transform processor (OTTL
+   interpreter ≈ 0.22 µs per rename). In OTTL, a rename needs `where old != nil`, or it writes empty keys.
+4. **Avoid the schema processor for semconv upgrades**: 1.24 → 1.41 costs 24 µs per span (−93% throughput, 29× the
+   same renames in transform), because it rebuilds every span's attribute list once per schema change block.
+5. **Every statement runs on every span**: cost per statement from 0.06 µs (`set`) to 0.9 µs (regex over all keys);
+   conditions do not make skipped spans free (≈ 0.03 µs each), group conditions and resource-level rules help;
+   memory does not change (except the routing connector, +50–100 MB).
+
 ## What was measured
 
 | | |
@@ -70,5 +109,7 @@ Measured with small test endpoints inside the same services, every factor varied
 | Load | Constant request rate (k6, open model), the same for every variant; fresh processes per run |
 | Runs | 10–15 min warmup + 15 min measured; baseline → native / agent (→ eBPF) back to back; most stable 5-minute period per level |
 | Metrics | CPU from the service's cgroup per delivered request (+ Beyla's cgroup); RSS (Python: Σ PSS; Beyla: cgroup incl. BPF maps); latency from k6; startup to first successful request |
+
+**Collector (task 07):** the collector alone on 2 vCPUs, replayed spans at a fixed rate and as fast as it accepts, `nop` exporter; 30 s warmup + 120 s measured, 2 repetitions; every rule set checked for correct output first.
 
 **Limits:** one service per runtime (compare relative overheads, not absolute numbers); no sampling, no CPU quotas; .NET agent only; Go eBPF traces miss the attribute-similarity target, and its many-services break-even is extrapolated from up to 20 different services.

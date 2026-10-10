@@ -1,10 +1,11 @@
-# Task 07 — results: cost of attribute renames in the collector (set 1)
+# Task 07 — results: cost of contract transformation in the collector (sets 1 and 2)
 
 *2026-10-09. Set 1 of [tests.md](tests.md#3-set-1-renames-on-different-workloads-69-h): 9 configurations × 10
 workload points × 2 repetitions = **180 runs, 2026-10-08 23:25 – 10-09 06:00, all OK** (no refused spans, no HTTP
 errors, every fixed rate held). Environment: [setup.md](setup.md); collector features: [features.md](features.md).
 Raw data and tables: [`raw/set1`](raw/set1) ([`analysis.txt`](raw/set1/analysis.txt), [`summary.json`](raw/set1/summary.json),
-[`runs.csv`](raw/set1/runs.csv)).*
+[`runs.csv`](raw/set1/runs.csv)). Set 2 (rule types, processors, renamed share, batch size): 328 runs, 2026-10-09,
+all OK, [§10](#10-set-2-rule-types-processors-renamed-share-batch-size).*
 
 ## 1. Summary
 
@@ -33,6 +34,18 @@ Workload `mix` (≈11 attributes per span, 512 spans per request), all four rate
    on the batch size.
 5. Memory does not change; the request latency grows by the processing time of the batch (≈ spans per request × cost
    per span).
+
+**Set 2 in brief** ([§10](#10-set-2-rule-types-processors-renamed-share-batch-size)):
+
+6. **Every rule costs on every span, linearly**: 0.25 µs per rename, 0.30 µs per regex, up to 100 rules (−93% throughput).
+7. **Cost follows the operation**: `set` 0.06 µs … regex over all keys 0.88 µs per statement; attributes processor
+   1.5–4.5× cheaper for what it can do.
+8. **The schema processor is the most expensive way to rename**: 4× transform with a small custom schema, **29× (24 µs
+   per span, −93% throughput) with the official semconv file 1.24 → 1.41**, because it rebuilds every span's
+   attribute list once per schema change block.
+9. **Renamed share**: CPU and latency grow linearly with the share; 20 attributes all renamed = +198% CPU (transform)
+   / +88% (attributes).
+10. **Spans per request**: each request costs ≈ 160 µs (100k spans/s) in the base; renames are per span and do not care.
 
 ![Extra CPU per span](images/01-rename-extra-cpu.png)
 
@@ -197,9 +210,126 @@ the generator was slowed down by the collector's answers (OTLP back-pressure).
   R8–R10](../../plan/07-collector/status.md): unguarded OTTL rename creates empty keys; `set_semconv_span_name` drops
   the table on old JDBC spans; the attributes processor's `hash` is SHA-256 (README says SHA-1).
 
-## 10. Next: set 2
+## 10. Set 2: rule types, processors, renamed share, batch size
 
-Prepared and verified, after review ([tests.md §4](tests.md#4-set-2-next-12-h-rule-types-and-processors)): number of
-rules 1–100, function types (regex, hash, concat, extract, value map, type conversion, span name), selectivity,
-resource context, schema processor vs transform vs attributes for semconv renames, full contract migration, processor
-layout, routing.
+*328 runs, 2026-10-09 09:28–20:28, all OK; base drift within a block ≤ 1.5%; repetitions agree within ±0.01–0.2 µs.
+Workload `mix` unless stated; CPU at 100k spans/s, throughput at max. Configurations: [tests.md §4](tests.md#4-set-2-rule-types-processors-share-of-renamed-attributes-batch-size-112-h);
+tables: [`raw/set2/analysis.txt`](raw/set2/analysis.txt). Runs that could not hold 100k (collector saturated at 2 vCPUs)
+are marked "sat."; their CPU per span is valid, their latency is queueing.*
+
+### 10.1 In brief
+
+| Question | Answer |
+|---|---|
+| Cost per rule | **Linear** up to 100 rules: 0.25 µs per rename, 0.30 µs per regex; 10 rules −58…−62% throughput, 100 rules −93% |
+| Cheapest / dearest statement | `set` / value map **0.06 µs**; rename 0.27; regex 0.33; Concat / SHA256 0.4; ExtractPatterns 0.75; regex over all keys **0.88 µs** |
+| attributes vs transform | attributes processor **1.5–4.5× cheaper** for every operation it has |
+| Schema processor | **4× transform for the same renames; 29× (24 µs per span) with the official semconv file** |
+| Conditions | each condition ≈ 0.03 µs; **one group condition instead of 10 saves 30%**; resource statements ≈ free |
+| Renamed share (uniform spans) | **linear in the share**: 20 attributes, 100% renamed = +198% CPU (transform) / +88% (attributes) |
+| Batch size | base = 2.46 + **160 µs per request** / spans per request (100k); rename cost per span unchanged from 128 spans up |
+| Migration (30 statements) / routing | 4.9 µs, −70% throughput; 1 or 30 processors the same; routing connector +0.2 µs and **+50–100 MB** |
+
+### 10.2 Number of rules
+
+![Number of rules](images/11-n-rules.png)
+
+| Rules | 1 | 3 | 10 | 30 | 100 |
+|---|---|---|---|---|---|
+| renames, extra µs/span | 0.36 | 0.89 | 2.66 | 7.24 | 24.6 (sat.) |
+| regex, extra µs/span | 0.36 | 1.03 | 3.25 | 8.85 | 30.0 (sat.) |
+| max throughput, renames / regex | −18 / −17% | −32 / −34% | −58 / −62% | −80 / −83% | −93 / −94% |
+
+- **Linear: 0.23 µs fixed + 0.25 µs per rename, 0.30 µs per regex** (fit at max). No caching, no shortcut: every rule
+  runs on every span.
+
+### 10.3 Function types (10 statements each, µs per statement)
+
+![Function types](images/12-fn-types.png)
+
+| Operation | transform | attributes |
+|---|---|---|
+| set constant / value map / `set_semconv_span_name` | 0.06 / 0.06 / 0.07 | 0.04 (set) |
+| convert int ↔ string | 0.15 | 0.04 |
+| rename (set + delete, guarded) | 0.27 | 0.06 |
+| span name regex / value regex (`replace_pattern`) | 0.18 / 0.33 | – |
+| Concat / SHA256 | 0.40 / 0.41–0.44 | 0.20 (hash) |
+| ExtractPatterns (regex, 2 groups) | 0.75 | 0.36 |
+| regex over all keys (`replace_all_patterns`) | 0.88 | – |
+
+- **Cost follows the work, not the statement count**: assigning a value is ~0.06 µs; regex, hashing and string
+  building are 5–15× that.
+- **The attributes processor is 1.5–4.5× cheaper** for the same operation.
+
+### 10.4 Selectivity and context
+
+![Selectivity](images/13-selectivity.png)
+
+- **A false condition still costs ≈ 0.03 µs** (10 statements on 0% of spans: +0.46 µs).
+- Cost rises linearly with the share of spans that match (0% → 100%: 0.46 → 1.72 µs).
+- **One group condition instead of a condition on each of 10 statements: 0.70 vs 0.99 µs** (38% of spans match).
+- **Resource statements are almost free** (+0.01 µs): they run once per request, not per span.
+- Adding a scope condition to rules whose keys exist only on those scopes makes them **more** expensive (semconv
+  renames: 0.83 → 1.38 µs): the `where` with two alternatives costs more than the skipped work.
+
+### 10.5 Processors for the same renames
+
+![Processors](images/14-processors.png)
+
+| Same renames | transform | attributes | schema processor |
+|---|---|---|---|
+| 1 / 2 / 5 renames (set-1 keys, custom schema file) | 0.38 / 0.66 / 1.50 µs | 0.18 / 0.22 / 0.37 µs | 1.47 / 2.80 / 6.81 µs |
+| 6 semconv renames 1.24 → 1.41 (official file) | 0.83 µs, −30% throughput | 0.26 µs, −13% | **24.2 µs, −93%** (migration: 29.0 µs, −94%) |
+
+- **Why the schema processor is expensive**: for every rename block between the span's version and the target it
+  rebuilds the span's whole attribute list (new list + lookup map, copy every attribute, copy back), whether the
+  block matches or not ([code](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/schemaprocessor/internal/migrate/attributes.go)).
+  ≈ 1.3 µs per block per span; 1.24 → 1.41 = **28 blocks** on 84% of the spans.
+- Its cost depends on **how many schema versions the data crosses**, not on how many attributes need renaming.
+
+### 10.6 Share of renamed attributes (uniform spans)
+
+![Renamed share](images/15-renamed-share.png)
+
+| Renamed share | 10% | 25% | 50% | 75% | 100% |
+|---|---|---|---|---|---|
+| 20 attributes: CPU, transform / attributes | +21 / +8% | +48 / +19% | +98 / +40% | +146 / +64% | +198 / +88% |
+| 20 attributes: p99 latency, T / A | +0.6 / +0.2 ms | +1.3 / +0.4 | +3.0 / +1.1 | +4.5 / +2.0 | +6.2 / +2.9 |
+| 20 attributes: max throughput, T / A | −19 / −10% | −36 / −20% | −54 / −33% | −65 / −43% | −72 / −51% |
+| 50 attributes: CPU, T / A | +32 / +18% | +83 / +45% | +170 (sat.) / +92% | +288 (sat.) / +146% | +406 (sat.) / +206% (sat.) |
+| 50 attributes: max throughput, T / A | −28 / −18% | −50 / −36% | −68 / −53% | −78 / −65% | −83 / −71% |
+
+- **CPU and latency grow linearly with the share**; throughput falls accordingly.
+- Per rename: **0.40 µs (transform) / 0.17 µs (attributes) on 20 attributes, 0.55–0.67 / 0.30–0.35 µs on 50**;
+  wider spans make each rename dearer (longer list walks).
+- The receiving cost per attribute is confirmed: base 4.11 → 7.97 µs for 20 → 50 attributes = **0.13 µs per
+  attribute** (set 1: 0.14).
+
+### 10.7 Spans per request
+
+![Batch size](images/16-batch-size.png)
+
+| Spans per request | 64 | 128 | 256 | 512 | 1024 |
+|---|---|---|---|---|---|
+| base µs/span, 100k / max | 4.82 / 2.88 | 4.01 / 2.47 | 3.14 / 2.14 | 2.67 / 2.01 | 2.51 / 2.02 |
+| 1 rename, extra µs/span, 100k / max | 0.56 / 0.45 | 0.45 / 0.38 | 0.37 / 0.40 | 0.38 / 0.43 | 0.38 / 0.41 |
+
+- **Yes, spans per request matter for the base**: each request costs **≈ 160 µs at 100k spans/s, ≈ 62 µs at max**
+  (fit: base = 2.46 + 160/B and 1.92 + 62/B µs), confirming the estimate of §6.
+- **The rename does not care** from 128 spans per request up (0.37–0.45 µs); only at 64 it is slightly dearer.
+
+### 10.8 Full migration and routing
+
+![Migration and routing](images/17-mig-route.png)
+
+- **Full migration (30 statements, all transformation types): 4.9 µs per span (+185% CPU), −70% throughput**;
+  ≈ 0.16 µs per statement on average.
+- **1 processor or 30 processors: the same** (4.93 / 4.96 µs): a processor costs nothing extra; the statements do.
+- **4 sources with own rule sets**: routing connector +0.2 µs vs one pipeline, 4 condition groups +0.5 µs; but the
+  connector's 4 pipelines (4 batch processors) take **+52 MB at 100k, +103 MB at max**.
+
+### 10.9 Memory
+
+Within ±10 MB of the base, except: routing connector (+50–100 MB), saturated runs (+30–55 MB, requests queued),
+string-building rules at max (Concat, convert, migration: +20–30 MB).
+
