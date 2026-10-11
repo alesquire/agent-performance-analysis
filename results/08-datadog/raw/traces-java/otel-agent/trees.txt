@@ -1,0 +1,47 @@
+== 1 spans, 19 resource attrs
+SERVER GET /  (14 attrs)
+== 1 spans, 19 resource attrs
+SERVER GET /owners/find  (14 attrs)
+== 8 spans, 19 resource attrs
+SERVER GET /owners  (15 attrs)
+  INTERNAL OwnerRepository.findByLastNameStartingWith  (4 attrs)
+    INTERNAL SELECT org.springframework.samples.petclinic.owner.Owner  (2 attrs)
+      CLIENT SELECT <uuid>.owners  (9 attrs)
+      CLIENT SELECT <uuid>  (8 attrs)
+      CLIENT SELECT <uuid>.visits  (9 attrs)
+    INTERNAL SELECT org.springframework.samples.petclinic.owner.Owner  (2 attrs)
+      CLIENT SELECT <uuid>.owners  (9 attrs)
+== 6 spans, 19 resource attrs
+SERVER GET /owners  (15 attrs)
+  INTERNAL OwnerRepository.findByLastNameStartingWith  (4 attrs)
+    INTERNAL SELECT org.springframework.samples.petclinic.owner.Owner  (2 attrs)
+      CLIENT SELECT <uuid>.owners  (9 attrs)
+      CLIENT SELECT <uuid>  (8 attrs)
+      CLIENT SELECT <uuid>.visits  (9 attrs)
+== 11 spans, 19 resource attrs
+SERVER GET /owners/{ownerId}  (14 attrs)
+  INTERNAL OwnerRepository.findById  (4 attrs)
+    INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner  (2 attrs)
+      CLIENT SELECT <uuid>  (8 attrs)
+      CLIENT SELECT <uuid>.visits  (9 attrs)
+    INTERNAL Transaction.commit  (2 attrs)
+  INTERNAL OwnerRepository.findById  (4 attrs)
+    INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner  (2 attrs)
+      CLIENT SELECT <uuid>  (8 attrs)
+      CLIENT SELECT <uuid>.visits  (9 attrs)
+    INTERNAL Transaction.commit  (2 attrs)
+== 11 spans, 19 resource attrs
+SERVER GET /owners/{ownerId}  (14 attrs)
+  INTERNAL OwnerRepository.findById  (4 attrs)
+    INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner  (2 attrs)
+      CLIENT SELECT <uuid>  (8 attrs)
+      CLIENT SELECT <uuid>.visits  (9 attrs)
+    INTERNAL Transaction.commit  (2 attrs)
+  INTERNAL OwnerRepository.findById  (4 attrs)
+    INTERNAL Session.find org.springframework.samples.petclinic.owner.Owner  (2 attrs)
+      CLIENT SELECT <uuid>  (8 attrs)
+      CLIENT SELECT <uuid>.visits  (9 attrs)
+    INTERNAL Transaction.commit  (2 attrs)
+== 1 spans, 19 resource attrs
+SERVER GET /vets.html  (14 attrs)
+captured requests' spans: 39

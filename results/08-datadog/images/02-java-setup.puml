@@ -1,0 +1,45 @@
+@startuml java-setup
+skinparam defaultFontName Segoe UI
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam ArrowColor #52514e
+skinparam ArrowFontSize 11
+skinparam NodeBorderColor #52514e
+skinparam RectangleBorderColor #52514e
+skinparam ComponentBorderColor #52514e
+skinparam DatabaseBorderColor #52514e
+skinparam CloudBorderColor #52514e
+skinparam ComponentBackgroundColor #ffffff
+skinparam DatabaseBackgroundColor #ffffff
+
+cloud "Dynatrace SaaS trial tenant\n(classic trace store, Adaptive Traffic Management)" as tenant #fbeef4
+
+node "Windows 11 host — AMD Ryzen 9 9950X\nHigh performance · vmmemWSL affinity 0x55555555 · VPN OFF (VM needs internet)" as host #f7f6f3 {
+  node "WSL2 VM — 16 vCPUs, 16 GB, NAT · distro Ubuntu-24.04" as vm #eef4fc {
+    rectangle "bench-app.service — vCPUs 0–3" as appunit #e8f1fb {
+      node "JVM — OpenJDK 25, -Xms1g -Xmx1g\nPetClinic (task 03 app03-base, unchanged) · H2" as jvm #ffffff {
+        component "OTel agent 2.31.1\n<i>otel-agent</i>\n-javaagent" as otel #fdeee6
+        component "dd-java-agent 1.67.1\n<i>dd, dd-real</i>\n-javaagent, equalized" as dd #ecebf7
+        component "OneAgent 1.347 app-only\n<i>dt</i>\nLD_PRELOAD, as shipped" as dt #fbeef4
+      }
+    }
+    rectangle "vCPUs 4–5" as colunit #f2f2f0 {
+      component "otelcol-contrib 0.162.0\nOTLP :4318 + datadog receiver :8126\n→ batch → nop" as col
+      component "Datadog Agent 7.84.2\n(trace-agent :8126)\n<i>dd-real only</i>" as ddagent #ecebf7
+    }
+    rectangle "vCPUs 6–11" as k6unit #fdf3dc {
+      component "k6, open model\nread-only 6-page mix" as k6
+    }
+    rectangle "vCPUs 12–15" as orch #f2f2f0 {
+      component "gate-then-campaign-java.sh\n→ campaign → run-matrix → run-one-java.sh" as runner
+      component "fake intake :18126\n(discards)" as fake
+    }
+  }
+}
+k6 --> jvm : HTTP :8080
+otel --> col : OTLP/HTTP
+dd --> col : Datadog msgpack :8126\n<i>dd</i>
+dd ..> ddagent : <i>dd-real</i>
+ddagent --> fake : traces, stats, metrics
+dt --> tenant : HTTPS (≈ 4–8% of traces kept)
+@enduml

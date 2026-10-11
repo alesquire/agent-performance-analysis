@@ -1,0 +1,36 @@
+== 1 spans, 5 resource attrs
+SERVER GET  (41 attrs)
+== 1 spans, 5 resource attrs
+SERVER GET  (39 attrs)
+== 6 spans, 5 resource attrs
+SERVER GET  (42 attrs)
+  CLIENT repository.operation  (11 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+== 5 spans, 5 resource attrs
+SERVER GET  (40 attrs)
+  CLIENT repository.operation  (11 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+== 7 spans, 5 resource attrs
+SERVER GET  (41 attrs)
+  CLIENT repository.operation  (11 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+  CLIENT repository.operation  (11 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+== 7 spans, 5 resource attrs
+SERVER GET  (39 attrs)
+  CLIENT repository.operation  (11 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+  CLIENT repository.operation  (11 attrs)
+    CLIENT h2.query  (21 attrs)
+    CLIENT h2.query  (21 attrs)
+== 1 spans, 5 resource attrs
+SERVER GET  (41 attrs)
+captured requests' spans: 28

@@ -1,0 +1,141 @@
+[
+ {
+  "request": "/",
+  "otel_spans": 1,
+  "dd_spans": 3,
+  "otel_roles": {
+   "server": 1
+  },
+  "dd_roles": {
+   "controller": 1,
+   "render": 1,
+   "server": 1
+  },
+  "keys_all": 0.06557377049180328,
+  "vals_all": 0.2222222222222222,
+  "keys_noint": 0.09302325581395349,
+  "vals_noint": 0.2222222222222222
+ },
+ {
+  "request": "/owners/find",
+  "otel_spans": 1,
+  "dd_spans": 3,
+  "otel_roles": {
+   "server": 1
+  },
+  "dd_roles": {
+   "controller": 1,
+   "render": 1,
+   "server": 1
+  },
+  "keys_all": 0.06557377049180328,
+  "vals_all": 0.2222222222222222,
+  "keys_noint": 0.09302325581395349,
+  "vals_noint": 0.2222222222222222
+ },
+ {
+  "request": "/owners",
+  "otel_spans": 8,
+  "dd_spans": 8,
+  "otel_roles": {
+   "hibernate": 2,
+   "jdbc": 4,
+   "repository": 1,
+   "server": 1
+  },
+  "dd_roles": {
+   "controller": 1,
+   "jdbc": 4,
+   "render": 1,
+   "repository": 1,
+   "server": 1
+  },
+  "keys_all": 0.11540288201707656,
+  "vals_all": 0.24,
+  "keys_noint": 0.14949732620320857,
+  "vals_noint": 0.24
+ },
+ {
+  "request": "/owners",
+  "otel_spans": 6,
+  "dd_spans": 7,
+  "otel_roles": {
+   "hibernate": 1,
+   "jdbc": 3,
+   "repository": 1,
+   "server": 1
+  },
+  "dd_roles": {
+   "controller": 1,
+   "jdbc": 3,
+   "render": 1,
+   "repository": 1,
+   "server": 1
+  },
+  "keys_all": 0.12074568966917054,
+  "vals_all": 0.2583333333333333,
+  "keys_noint": 0.15745989304812835,
+  "vals_noint": 0.2583333333333333
+ },
+ {
+  "request": "/owners/1",
+  "otel_spans": 11,
+  "dd_spans": 9,
+  "otel_roles": {
+   "hibernate": 4,
+   "jdbc": 4,
+   "repository": 2,
+   "server": 1
+  },
+  "dd_roles": {
+   "controller": 1,
+   "jdbc": 4,
+   "render": 1,
+   "repository": 2,
+   "server": 1
+  },
+  "keys_all": 0.10697939389434298,
+  "vals_all": 0.21538461538461537,
+  "keys_noint": 0.13803896058342022,
+  "vals_noint": 0.21538461538461537
+ },
+ {
+  "request": "/owners/7",
+  "otel_spans": 11,
+  "dd_spans": 9,
+  "otel_roles": {
+   "hibernate": 4,
+   "jdbc": 4,
+   "repository": 2,
+   "server": 1
+  },
+  "dd_roles": {
+   "controller": 1,
+   "jdbc": 4,
+   "render": 1,
+   "repository": 2,
+   "server": 1
+  },
+  "keys_all": 0.10646643089179952,
+  "vals_all": 0.21538461538461537,
+  "keys_noint": 0.13803896058342022,
+  "vals_noint": 0.21538461538461537
+ },
+ {
+  "request": "/vets.html",
+  "otel_spans": 1,
+  "dd_spans": 3,
+  "otel_roles": {
+   "server": 1
+  },
+  "dd_roles": {
+   "controller": 1,
+   "render": 1,
+   "server": 1
+  },
+  "keys_all": 0.06779661016949153,
+  "vals_all": 0.2222222222222222,
+  "keys_noint": 0.09302325581395349,
+  "vals_noint": 0.2222222222222222
+ }
+]

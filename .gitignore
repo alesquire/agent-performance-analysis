@@ -33,3 +33,4 @@ bin/
 /.idea/
 /JFR.iml
 /opentelemetry-demo/
+/dynatrace/
