@@ -86,3 +86,108 @@ campaign (+3 h).
 affinity (UAC), keep-alive; **host VPN off for the whole campaign** (`dt` runs need the tenant).
 
 Progress: `watch -n 30 bash /mnt/d/Puzzle/jfr/JFR/results/08-datadog/scripts/progress-java.sh`.
+
+## 5. Explaining the Java differences (plan)
+
+> **Status (2026-10-11 23:05 GMT+4): research done (§5.3); measurements running 23:03 → ≈ 06:40 (§5.4).** Rule (task.md): a difference > 25% in CPU, RAM or latency
+> must be explained. Trace model: [model.md §1](model.md#1-java-spring-petclinic-k6-mix).
+
+### 5.1 What needs an explanation
+
+| Java, 40% load | OTel agent | Datadog | Dynatrace | Expected |
+|---|---|---|---|---|
+| CPU per request vs baseline | +8.8% | **+14.9% (1.7×)** | **+29.3% (3.3×)** | Datadog ≈ OTel (same spans, +4%) |
+| Memory (RSS + metaspace) | +90 MB | **+197 MB (2.2×)** | **+266 MB (3×)** | |
+| Latency p50 | +0.02 ms | +0.03 ms | **+0.11 ms (5×)** | |
+| Startup | +1.9 s | +1.1 s | **+5.6 s (3×)** | |
+
+**Where the extra CPU sits already** (existing 40% runs, r1 best period, per-thread-group CPU, ms per request;
+corrected 2026-10-12: `threads.csv` is cumulative, the first version summed samples):
+
+| Thread group | baseline | OTel | Datadog | Dynatrace |
+|---|---|---|---|---|
+| Request threads | 0.4124 | +0.027 | **+0.040** | **+0.119** |
+| Agent background threads (export, writer) | 0.0001 | +0.009 | **+0.022** | +0.002 |
+| GC + JIT | 0.0017 | +0.001 | +0.001 | +0.000 |
+
+- **Dynatrace**: almost all extra CPU is synchronous work in the request threads — which also explains the latency.
+- **Datadog**: 1.5× OTel's cost in request threads and 2.5× in its background threads (serialization / writer).
+
+### 5.2 Candidate explanations and how each is tested
+
+| Gap | Candidate explanation | Test |
+|---|---|---|
+| Datadog CPU, background | Writer cost: msgpack serialization of 2.4× the bytes (internal tags, 33–36 tags on the server span vs 14) | Profile; ablation "spans created, not exported" |
+| Datadog CPU, requests | 2 extra spans per request (controller, render) + more tags per span; context propagation, log injection (MDC) | Ablation ladder; single-span endpoint |
+| Datadog CPU, either | A Datadog feature still on that OTel does not do (e.g. health metrics, peer-service / base-service computation, URL normalization) | Effective-config dump vs OTel; switch off and re-measure |
+| Dynatrace CPU + latency | Full PurePath capture of every request (timing, per-node CPU time, SQL text) although only 4–8% is exported | Profile (native frames); ablation |
+| Dynatrace CPU + latency | Real-user-monitoring script injected into HTML responses (PetClinic serves HTML) | `curl` a page with the agent on; switch injection off and re-measure |
+| Datadog memory | Native memory (RSS grows more than heap + metaspace): tracer buffers, off-heap queues | Native Memory Tracking (NMT) run |
+| Dynatrace memory | Native agent outside the JVM (malloc, mapped libraries) | Memory map by library (`pmap`) |
+| Dynatrace startup | Agent connects to the tenant and loads configuration before the app starts | Startup runs with agent log timestamps |
+| Any | Measurement artefact (one run, one period) | Every ablation step includes a fresh `full` run of the same vendor: must reproduce the campaign within 3% |
+
+### 5.3 Research (done 2026-10-11 22:25–23:00)
+
+| Item | Finding |
+|---|---|
+| Datadog effective configuration ([`dd-startup.log`](raw/research-java/dd-startup.log)) | Nothing heavy left on. Differences from OTel: extracts 3 propagation styles per request (OTel 2); **obfuscates every URL query string with a regex** (seen in the profile, 3.9% of app CPU at the single-span endpoint) |
+| Dynatrace features ([`dt-agent.log`](raw/research-java/dt-agent.log), tenant) | Per request: PurePath with **CPU time per node**, SQL normalization and aggregation, request attributes, exception and threading sensors. In the process: host / disk / NIC / container metrics |
+| **Dynatrace browser monitoring** | Nothing is injected (page byte-identical, 4,180 B), but **every HTML response is parsed character by character** looking for the injection point (`HtmlResponseParser.processChar`, `AutoHtmlInjectorWriter`). Switching `RUM_CAPTURING` off: Dynatrace share of app CPU 19.6% → 11.0% (15 s test profiles) |
+| Dynatrace "automatic deep monitoring off" | **No effect** on the app-only agent → "agent loaded, nothing traced" = all sensors off instead |
+| Profiler | async-profiler 4.5 in the VM (`/opt/perf/tools`), CPU with native frames; `profile-owners.py` splits app CPU into vendor / app / JVM (a vendor wrapper around app work does not count as vendor) |
+| First profiles (15 s, 40%) | Vendor code: **Datadog 10.6%, Dynatrace 18.0%** of app CPU (campaign gap: 13% / 23% of their CPU). Datadog: handing every finished trace to the writer thread with a wake-up (`offerAndWakeup`, 2.6%), serialization, query obfuscation. Dynatrace: native agent (`liboneagentjava.so`, 5.3%), HTML parsing |
+| Equal span trees | OTel without Hibernate and Datadog without spring-web: **4.41 / 4.40 spans per request** (same tree: server → repository → JDBC) |
+
+### 5.4 Measurements (`scripts/explain-java.sh`, started 2026-10-11 23:03, ≈ 7.4 h)
+
+40% (3,440 req/s), 10 min warmup + 5 min measure, 1 run per step, per-thread CPU on (`DIAG=1`); single-span endpoint at
+3,000 req/s (task 03 point). Analysis: `scripts/explain-analyze.py`, profiles: `scripts/profile-owners.py`.
+
+| Group | Runs |
+|---|---|
+| References (same night) | baseline, OTel, Datadog, Dynatrace |
+| OTel ladder | agent off (`otel.javaagent.enabled=false`) → no export → no Hibernate (= Datadog's tree) → only needed instrumentations |
+| Datadog ladder | tracing off (`dd.trace.enabled=false`) → no spring-web (= OTel's tree) → only needed integrations → 2 propagation styles → no query obfuscation |
+| Dynatrace ladder (tenant switches, `scripts/dt-switch.sh`, defaults restored after each) | all sensors off → browser monitoring off → optional sensors off → JDBC sensor off |
+| CPU profiles (120 s) | OTel, Datadog, Dynatrace |
+| Single-span endpoint | baseline, OTel, Datadog, Dynatrace |
+| Memory (NMT) | baseline, OTel, Datadog; Dynatrace: memory map (`smaps.txt`, every run) |
+
+Startup: from every run's `ready_ms` and the agents' logs (no separate runs).
+
+### 5.5 Vendor isolation (user 2026-10-11)
+
+`scripts/isolation-check.sh`, called by every run (`isolation.txt` in the run folder, `isolation_ok` in `run.json`):
+
+| When | Checked | On failure |
+|---|---|---|
+| Before the run | no Datadog / Dynatrace process, no active Datadog Agent unit, no `/etc/ld.so.preload` or global `LD_PRELOAD` / `JAVA_TOOL_OPTIONS`, no process mapping a vendor library, `:8126` free | run aborted |
+| App started | the app has exactly its variant's agent (Dynatrace library / Datadog jar / OTel jar); the Datadog Agent runs only in `dd-real` | run aborted |
+| After the run | as before the run | recorded; the next run aborts |
+
+Found while building it: starting the real Datadog Agent (`dd-real`) also starts system-probe, data plane, private
+action runner, process manager and installer (7 units, ~360 MB). Only 2 were pinned and measured; now **all**
+Datadog Agent units are pinned to the collector vCPUs, measured and stopped after the run (`dd-agent.sh`). No
+published figure is affected (`dd-real` was only in the discarded 60% runs).
+
+## 6. What drives the agents' CPU and latency (sweep, queued 2026-10-12 00:47)
+
+> User 2026-10-12: earlier tasks found what does **not** drive the overhead (bodies, waiting, handler CPU, rate); the
+> real drivers must be measured — for OTel as much as for Datadog. Starts automatically after `explain1` (≈ 06:40),
+> ≈ 4.6 h. Code: [`sweep/`](sweep/).
+
+| Sweep | How (agent configuration only, same app code in every variant) | Points | Fixed |
+|---|---|---|---|
+| **Attributes per span** | k6 sends 40 headers `x-a0..39` of 64 B; the agent records 0 / 10 / 40 of them on the server span (OTel `capture-request-headers`, Datadog `dd.trace.request_header.tags`) | 0 / 10 / 40 | 1 span, same request bytes |
+| **Bytes per attribute** | 10 headers, all recorded, value length varied | 16 B / 256 B / 2 KB | 10 attributes |
+| **Spans per request** | new `/scen/inner?n=N` calls `InnerWork.step` (≈ 1 µs) N times; the agent traces that method (OTel `methods.include`, Datadog `dd.trace.methods`) | 1 / 5 / 20 inner spans | no headers |
+
+- Variants per point: baseline (same headers / same N calls, untraced), OTel agent, Datadog; interleaved per point.
+  Dynatrace not included (header capture / method tracing need tenant-side request attributes / custom services).
+- Single-span endpoint at 3,000 req/s, 5 min warmup + 5 min measure, `DIAG=1`; Tomcat header limit raised to 64 KB
+  for every variant (10 × 2 KB headers).
+- **Functional check first** (`sweep/sweep-check.sh`): captured traces must show 40 header attributes on the payload
+  span and 1 + 5 spans for `/scen/inner?n=5`, for both agents; otherwise the sweep does not start.
+- Result: CPU and p50 / p99 per request vs the number of attributes, attribute bytes and spans → cost per attribute,
+  per KB and per span for each agent (linear fit).

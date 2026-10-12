@@ -14,7 +14,7 @@ chk()  { if eval "$2" >/dev/null 2>&1; then ok "$1"; else fail "$1"; fi; }
 echo "VM ($(. /etc/os-release; echo "$PRETTY_NAME"), kernel $(uname -r), distro ${WSL_DISTRO_NAME:-?})"
 [[ "$(nproc)" == 16 ]] && ok "16 vCPUs" || fail "vCPUs = $(nproc), expected 16 (.wslconfig processors=16)"
 mem=$(awk '/MemTotal/{printf "%d", $2/1048576+0.5}' /proc/meminfo)
-(( mem >= 15 && mem <= 16 )) && ok "RAM ${mem} GiB" || fail "RAM ${mem} GiB, expected ~16 (.wslconfig memory=16GB)"
+(( mem >= 31 && mem <= 32 )) && ok "RAM ${mem} GiB" || fail "RAM ${mem} GiB, expected ~32 (.wslconfig memory=32GB)"
 [[ "$(awk '/SwapTotal/{print $2}' /proc/meminfo)" == 0 ]] && ok "no swap" || fail "swap present (.wslconfig swap=0)"
 chk "systemd is PID 1" '[[ $(ps -p 1 -o comm=) == systemd ]]'
 chk "cgroup v2" '[[ -f /sys/fs/cgroup/cgroup.controllers ]]'

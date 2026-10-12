@@ -14,7 +14,7 @@ $cfg = Join-Path $env:USERPROFILE '.wslconfig'
 $lines = @(
   '[wsl2]',
   'processors=16',
-  'memory=16GB',
+  'memory=32GB',
   'swap=0',
   '# Benchmarks run in NAT mode: mirrored mode limits ephemeral ports to 4096 and makes getifaddrs()',
   '# hang up to ~1 s under load (see results/01-java-agent/tests.md section 11).',

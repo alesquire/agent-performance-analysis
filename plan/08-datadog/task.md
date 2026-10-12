@@ -21,9 +21,10 @@ Important nodes:
 * DataDog and Dynatrace have different trace contracts, not compatible with OTEL. So we should decide how to equalize attribute set and content
 
 ### Tasks
-* Do research to understand how DataDog and Dynatrace agents are injected in target languages, and are our test applications suitable
-* For every language sequentially. DataDog first, Dynatrace second (if not disqualified on the previous step):
+1. Do research to understand how DataDog and Dynatrace agents are injected in target languages, and are our test applications suitable
+2. For every language sequentially. DataDog first, Dynatrace second (if not disqualified on the previous step):
   * Prepare the test environment
-  * compare trace formats, try to equalize it with OTEL
+  * compare trace formats, try to equalize it with OTEL. prepare `model.md` document with chapter for each language that contains comparison attributes and span structre for every language
   * Perform performance tests
+  * If there is a significant difference (>25% in CPU, RAM and Latency)-need to explore-why. 
   

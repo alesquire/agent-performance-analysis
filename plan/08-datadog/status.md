@@ -1,18 +1,19 @@
 # Status — 08-datadog (Datadog / Dynatrace agents vs OpenTelemetry)
 
-Last updated: 2026-10-10
+Last updated: 2026-10-12 08:37
 
-**State (2026-10-11): Java 20 / 40% analysed (results.md, setup.md written); 60% level to be re-run later (user decision).**
+**State (2026-10-12 08:35): `explain1` done and analysed (R20); driver sweep `sweep1` running 08:32 → ≈ 13:00.**
 
 ## Resume (saved 2026-10-11, PC powered off)
 
-**Where we are:** Java done at 20 / 40% (results.md §1–4, setup.md, tests.md); Java 60% level (+ `dd-real`) to be
-re-run; then Go → .NET → Python (Datadog + Dynatrace each).
+**Where we are:** Java 20 / 40% measured (results.md §1–4); explaining the Datadog / Dynatrace gaps (tests.md §5,
+batch `explain1` → VM `/opt/perf/runs/t08/explain1/`). Then: 32 GB check + Java 60% (+ `dd-real`), fixes from the
+explanation if any; then Go → .NET → Python (Datadog + Dynatrace each).
 
-**Next step: Java 60% re-run** (5 variants × 2 = 10 runs, ~5.1 h; best overnight):
-`VARIANTS="baseline;otel-agent;dd;dd-real;dt" REPS=2 DIAG=1 WINDOW=60 bash scripts/campaign-java.sh final60 8600 900 900 "60"`
-(start as systemd unit `bench-campaign` like `gate-then-campaign-java.sh`), then `stable-window-java.sh final60`,
-`dt-share.py raw/final60`, merge into results.md (§1 table, §5) and the chart.
+**Next step:** analyse `explain1`: `python3 scripts/explain-analyze.py /opt/perf/runs/t08/explain1 --md raw/explain1/runs.md`,
+profiles: `jfrconv --cpu -o collapsed profile.jfr profile.collapsed` + `profile-owners.py` (prof-*, flame graphs html);
+copy small files to `raw/explain1/`; write the explanation into results.md; fill model.md §1.5 (Dynatrace trace content).
+If the batch broke: tenant defaults via `scripts/dt-switch.sh defaults`.
 
 **After power-on, before any measurement (wsl-bench-env procedure B):**
 1. Host VPN (AmneziaVPN) **off** — otherwise the VM has no internet and `dt` runs fail.
@@ -42,7 +43,11 @@ content equalized with OTel as far as possible. Results folder: `results/08-data
 | 3.1 | Java: Datadog components (dd-java-agent 1.67.1, Datadog Agent 7.84.2 + fake intake), collector with datadog receiver | ✅ |
 | 3.2 | Java: trace comparison OTel agent vs Datadog (`raw/traces-java/`) | ✅ |
 | 3.3 | Java: harness (`run-one-java.sh`, matrix, campaign, progress, analysis) + pipeline test (5 variants, 20%, 30 + 60 s; `raw/pipetest/`) | ✅ |
-| 3.4 | Java: gate + campaign done (26 runs); 20 / 40% analysed → results.md, setup.md; **60% re-run pending** | ⏳ |
+| 3.4 | Java: gate + campaign done (26 runs); 20 / 40% analysed → results.md, setup.md; **32 GB check (40%: baseline + OTel agent) then 60% re-run — pending** | ⏳ |
+| 3.5 | Java: `model.md` chapter (span structure, attributes by meaning, volume); Dynatrace part pending | ⏳ |
+| 3.6 | Java: explain > 25% gaps (tests.md §5): research (DD config, DT features, DT trace content, async-profiler) → profiles, DD / OTel / DT ladders, single-span endpoint, memory, startup (~23 runs, ~6 h) | ⏳ batch done 05:55 (27/27 ok), analysed → `raw/explain1/`; **results.md §6 written** |
+| 3.8 | Java: driver sweep (tests.md §6): attributes / bytes / spans per request, OTel + Datadog, 25 runs; unit `bench-sweep` waits for `explain1` | ⏳ running 08:32 → ≈ 13:00 (first check failed at 05:57: expected 6 inner spans, Datadog adds its controller span = 7; check fixed) |
+| 3.7 | Vendor isolation guard (`isolation-check.sh` in every run); all Datadog Agent units pinned + measured (`dd-agent.sh`) | ✅ |
 
 ## Decisions (user)
 | Topic | Decision |
@@ -56,6 +61,10 @@ content equalized with OTel as far as possible. Results folder: `results/08-data
 | Dynatrace sampling (10-10 13:30) | **Measure Dynatrace as shipped**: every request instrumented, Adaptive Traffic Management keeps ≈ 1,000 traces / min; extras off where the tenant allows; kept share reported with every result |
 | Trace similarity (10-10 16:00) | **Nominal equalization**: attributes matched by MEANING (equal meaning = equal key), not renamed; goal: comparable volume between Datadog and OTel |
 | 60% level (10-11) | **Analyse 20 / 40% now; re-run 60% later** |
+| Java research (10-11 22:20) | **Explain the Datadog / Dynatrace gaps** (OTel ↔ Datadog should be close, not 2×), as for Go / Beyla; write `model.md` (task.md); **vendor isolation**: no Dynatrace process during Datadog runs and vice versa |
+| Driver sweep (10-12 00:40) | **Measure what drives CPU / latency** (attributes, bytes, spans per request) — important for OTel too; queue after `explain1` |
+| Order (10-11 22:35) | **Plan (tests.md §5) approved; explanation runs first**, then 32 GB check + 60% level |
+| VM RAM (10-11 22:30) | Host RAM upgraded (64 GB) → **VM 32 GB** (was 16 GB; vCPUs stay 16), purpose: headroom only (same apps, heaps, design). **Java 20 / 40% kept if a 40% check (baseline + OTel agent, 1 rep) is within ~2% of `final2040`**, else the Java campaign is re-run |
 | Schedule (10-10) | **As tasks 01–06**: levels 20 / 40 / 60%, 10–15 min warmup + 15 min measure, 2 repetitions, ≤ 12 h measuring per language; real Datadog Agent at 60%; startup runs |
 
 ## Research (step 2)
@@ -77,12 +86,28 @@ content equalized with OTel as far as possible. Results folder: `results/08-data
 | R16 | **Gate failed** (16:01–17:01): baseline 0.5032 ms (+21% vs task 03), OTel agent 0.5027 (+6.5%), overhead −0.1%. The whole 60% level (gate + campaign 17:01–22:04) is unstable: CPU SD 2.8–4.6% (vs ≤ 1.6% at 20 / 40%), 0 / 12 strictly flat, up to 2,640 dropped iterations, baseline 0.4423–0.5032 between runs, tracking host busy % (evening host activity). Host CPU clock steady (perf ≈ 123%) |
 | R17 | **20 / 40% (night) reproduce task 03**: baseline +1.5 / +2.2%, OTel agent +1…+3%, overhead +8.5 / +9.3% (task 03: +7.9 / +9.7%). Most-stable-5-min rule: no eligible 60% period with RSS outlier 30 MB (Datadog / Dynatrace RSS differ 30–50 MB between repetitions); diagnostic with 80 MB: 60% baseline 0.4347, OTel +8.5%, dd +13.8%, dd-real +9.5%, dt +27.0% |
 | R18 | Java 20 / 40% (stable 5-min rule, r1 at both): CPU per request vs baseline OTel +7.6 / +8.8%, **Datadog +15.1 / +14.9%, Dynatrace +28.6 / +29.3%**; RSS + metaspace +90 / +197 / +266 MB (20%); startup +1.9 / +1.1 / +5.6 s; p50 +0.02 / +0.02 / +0.11 ms. Dynatrace kept 3.5–7.7% of traces (6–8k/min) |
+| R19 | **Dynatrace parses every HTML response for browser-monitoring injection** (nothing injected, page unchanged): `RUM_CAPTURING` off → Dynatrace share of app CPU 19.6 → 11.0% (15 s profiles). "Automatic deep monitoring off" has no effect on the app-only agent. Datadog: regex obfuscation of every URL query string, per-trace writer wake-up. First profiles: vendor code Datadog 10.6%, Dynatrace 18.0% of app CPU |
+| R20 | **explain1** (40%, ms/request; reference = agent-off runs 0.416, first baseline run 0.399 was low): OTel +0.028 (instrumentation +0.022, export +0.006); **Datadog +0.047 = OTel + 0.019, of which background writer +0.013 and request threads +0.007**; equal span trees (4.4 spans) keep the same gap (0.4476 vs 0.4682) → **not the tree**; single-span endpoint: Datadog background 0.024 ms at 2 spans vs 0.022 at 6.4 → **≈ 21 µs fixed per TRACE** (wake-up per trace `offerAndWakeup`, per-trace msgpack/HTTP), OTel 3 µs. Query obfuscation / propagation styles: within noise. **Dynatrace +0.118: browser-monitoring HTML parsing 0.060 (half; also half the p50 cost), JDBC sensor 0.018, optional sensors ~0, all sensors off ≈ free (+0.003)**; startup +4 s even with all sensors off (agent init). Profiles: vendor share of app CPU OTel 6.5%, Datadog 10.8%, Dynatrace 17.7% (match the measured gaps). Memory: NMT committed vs baseline OTel +48, Datadog +34 MB, but RSS +77 / +158 MB → **Datadog ≈ 110 MB outside JVM-tracked memory** (native malloc); Dynatrace RSS +240 MB, `liboneagentjava.so` 24 MB mapped. 32 GB VM: agent-off baseline 0.416 vs campaign 0.4213 (−1.3%) |
 | R7 | Dynatrace defaults beyond tracing: CPU sampling profiler, allocation profiling, JMX / JVM metrics, AppSec capability, live debugger jar |
 | R4 | Dynatrace risks: Adaptive Traffic Management may cap traced requests (no 100% upper bound); Go 1.27 not yet listed (1.26 max); asyncpg not listed; no local sink (traces to tenant) |
 
 ## Log
 | Time | Event |
 |---|---|
+| 2026-10-12 08:42 | Charts (user: tables hard to read, wants task 03 style): `images/07-java-overhead-vs-rate.png` (task 03 `plots.fig_overhead`, `scripts/overview-java.py`) replaces 01 in results.md §1; §6 gets 03 CPU causes, 04 cost per trace, 05 Dynatrace switches, 06 memory split (`scripts/charts-explain.py`) |
+| 2026-10-12 08:37 | results.md §6 "Why the vendors differ (Java)" written; §1 bullets updated with the causes |
+| 2026-10-12 08:35 | `explain1` analysed (R20) → `raw/explain1/` (runs.md/json, profile-*.md, flame-*.html). Sweep restarted 08:32 after a too-strict check |
+| 2026-10-12 05:57 | Sweep check failed (Datadog 7 spans for n=5: + controller span), sweep not started |
+| 2026-10-12 05:55 | `explain1` complete: 27/27 runs, isolation ok in all |
+| 2026-10-12 00:47 | Sweep queued (`bench-sweep` → `/opt/perf/runs/t08/sweep1`): `sweep/` (InnerController, scenario-sweep.js, sweep.env, sweep-check.sh, sweep-java.sh), jar `/opt/perf/scen08/scenario-inner.jar`; uses `scripts/run-one-java.next.sh` (copy with K6_SCRIPT / K6_EXTRA; merge into run-one-java.sh after both batches) |
+| 2026-10-12 00:05 | `explain1`: 3 of 27 runs done (ref-baseline 0.3992 ms, OTel +11.3%, Datadog +16.0%), ref-dt running. Bug fixed: `threads.csv` is cumulative, thread split was summed → `explain-analyze.py` and tests.md §5.1 corrected (conclusions unchanged). Note: baseline on the 32 GB VM is 5% below the campaign (0.4213) |
+| 2026-10-11 23:03 | Batch `explain1` started (refs, OTel / Datadog / Dynatrace ladders, profiles, single-span, NMT; 27 runs). Validation passes `explain-test`, `explain-test2` OK after fixes: CR in `run-one-java.sh` lost by an edit (main-class lookup) restored; `DIAG=1` added; isolation pattern no longer matches repo paths |
+| 2026-10-11 22:40–23:00 | Research: async-profiler 4.5 installed; DD config dump; DT log + features; DT RUM parsing found (R19); `dt-switch.sh`, `explain-java.sh`, `explain-analyze.py`, `profile-owners.py` written |
+| 2026-10-11 22:35 | User approved the plan; explanation runs first. Research started |
+| 2026-10-11 22:30 | model.md §1.3 reworked per user: one row per attribute, columns OTel / Datadog / Dynatrace, cells `key` = example value (generated: `scripts/traces/model-table.py`, `raw/traces-java/model-table.md`); Dynatrace column pending |
+| 2026-10-11 22:25 | Thread-group split of existing 40% runs: DT extra CPU ~all in request threads (+29.5 of +30), DD request threads 1.5× OTel, background 2.4× OTel; model.md (Java) written; tests.md §5 plan; isolation guard added and tested; found `dd-real` starts 7 Datadog units (only 2 were pinned/measured) → fixed |
+| 2026-10-11 22:35 | Campaign `final60` stopped by the user during baseline-r1 warmup (run discarded). `.wslconfig` memory 16 → 32 GB (also `host-setup.ps1`, `vm-verify.sh`, skill doc); `wsl --shutdown`; verify OK (31 GiB, NAT, skew 0), affinity 0x55555555, High performance |
+| 2026-10-11 22:10 | Resumed after power-on: env verified (NAT, VPN off, skew 0, other distros stopped, affinity 0x55555555, High performance, DT extras off, DD Agent disabled); `final60` campaign started (5 variants × 2 reps, 60%) |
 | 2026-10-11 10:20 | Session state saved (Resume section); user powers off the PC |
 | 2026-10-11 10:10 | 20 / 40% analysed; results.md, setup.md, chart 01, diagram 02 |
 | 2026-10-11 09:40 | Campaign complete 06:06 (26 runs, OTel agent included after the failed gate); analysis: R16, R17 |

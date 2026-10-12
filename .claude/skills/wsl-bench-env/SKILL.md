@@ -16,14 +16,14 @@ All scripts are in `D:\Puzzle\jfr\JFR\.claude\skills\wsl-bench-env\scripts`
 | `Ubuntu-24.04-dotnet` | Task 02, .NET (PetClinic REST, OTel .NET auto-instrumentation) | `dotnet` |
 | `Ubuntu-24.04-go` | Task 04, Go (opentelemetry-demo product-catalog, otelc compile-time agent) | `go` |
 
-All WSL2 distros share **one** utility VM: the same kernel, `.wslconfig` (16 vCPUs, 16 GB), vmmemWSL process and
+All WSL2 distros share **one** utility VM: the same kernel, `.wslconfig` (16 vCPUs, 32 GB; 16 GB before 2026-10-11), vmmemWSL process and
 host affinity. **Only one distro may be running during a measurement**: `wsl --terminate <other>` first
 (`wsl -l -v` shows what runs; its output is UTF-16, pipe it through `iconv -f utf-16le -t utf-8`).
 
 ## What the environment consists of (and why)
 | Layer | Setting | Set by | Why (evidence in results/01-java-agent/tests.md §11) |
 |---|---|---|---|
-| Host | `.wslconfig`: processors=16, memory=16GB, swap=0, networkingMode=nat | `host-setup.ps1` | Budget = half the PC; no swap distortion. Mirrored mode: 4,096 ports, `getifaddrs()` hangs ≤1 s, +40% loopback CPU |
+| Host | `.wslconfig`: processors=16, memory=32GB (16GB until 2026-10-11, host RAM 32→64 GB), swap=0, networkingMode=nat | `host-setup.ps1` | Budget = half the PC; no swap distortion. Mirrored mode: 4,096 ports, `getifaddrs()` hangs ≤1 s, +40% loopback CPU |
 | Host | Power plan High performance (`8c5e7fda-…`) | `host-setup.ps1` | Balanced parks cores → two-level CPU at 60% load. Restore Balanced: `powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e` |
 | Host | vmmemWSL affinity `0x55555555` (even logical CPUs = 1 per physical core) | `host-affinity.ps1` (admin, UAC) | Two vCPUs never share an SMT core. **Lost on every VM restart** |
 | VM | `/etc/wsl.conf`: systemd=true, default user `al` | `vm-bootstrap.sh` | cgroup v2 + `systemd-run` pinning |
