@@ -191,3 +191,18 @@ published figure is affected (`dd-real` was only in the discarded 60% runs).
   span and 1 + 5 spans for `/scen/inner?n=5`, for both agents; otherwise the sweep does not start.
 - Result: CPU and p50 / p99 per request vs the number of attributes, attribute bytes and spans → cost per attribute,
   per KB and per span for each agent (linear fit).
+
+## 7. Essentials batch after the sweep (queued 2026-10-12 08:49, ≈ 13:00 → 20:20)
+
+> User 2026-10-12: 12 hours in total for the sweep (§6) and the essential tests; the rest later.
+> `scripts/batch2-java.sh` (unit `bench-batch2`), starts when the sweep ends.
+
+| Block | Runs | Time |
+|---|---|---|
+| **60% level (5,160 req/s)**, 2 repetitions interleaved, 900 + 900 s: baseline, OTel, Datadog, Datadog + real Agent (all Agent units pinned and measured), Dynatrace, **Dynatrace with browser monitoring off** (`dt-norum`, tenant switch around its runs only) | 12 | 6.3 h |
+| **Datadog native memory**, 40%, 600 + 300 s: baseline and Datadog with `MALLOC_ARENA_MAX=2` (are the ~120 MB glibc allocator arenas? anonymous 1–64 MB regions: baseline 287, OTel 350, Datadog 425 MB), Datadog with the v0.5 trace protocol (smaller payload) | 3 | 0.8 h |
+| **Startup series**: 5 cold starts each of baseline, OTel, Datadog, Dynatrace | 20 | 0.2 h |
+
+Results go to `raw/final60/` (campaign format: `stable-window-java.sh final60`, `dt-share.py`, `overview-java.py`
+with the 5,160 point) and `raw/explain2/`, `raw/startup1/`. Risk: daytime host activity at 60% (it ruined the
+2026-10-10 evening runs); the analysis keeps the more stable repetition per level.

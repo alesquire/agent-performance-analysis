@@ -1,0 +1,551 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>The Price of a Span</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column with full-width figure panels; numbered sections follow the report's order. */
+:root{
+  color-scheme: light;
+  --ground:#eef1f5; --surface:#fbfcfd; --surface-2:#f4f6f9;
+  --ink:#0e1319; --ink-2:#4d5766; --muted:#7e8998;
+  --grid:#e3e7ee; --rule:#c8cfda; --hair:rgba(14,19,25,.10);
+  --java:#2a78d6; --ebpf:#eb6834; --go:#1baf7a; --python:#c98900; --dotnet:#4a3aa7;
+  --critical:#d03b3b; --good:#0ca30c; --warning:#c98900;
+  --heat-0:#f4f6f9; --heat-hue:42,120,214;
+  --band-hot:rgba(208,59,59,.085); --band-ok:rgba(12,163,12,.065);
+  --shadow:0 1px 2px rgba(14,19,25,.05), 0 6px 20px -12px rgba(14,19,25,.18);
+  --display:"Archivo","Archivo Narrow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Source Serif 4","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#090c11; --surface:#151a22; --surface-2:#1b2230;
+    --ink:#f3f6fa; --ink-2:#a9b4c3; --muted:#7c8796;
+    --grid:#242b36; --rule:#333c4a; --hair:rgba(243,246,250,.11);
+    --java:#3987e5; --ebpf:#d95926; --go:#199e70; --python:#d9a21a; --dotnet:#9085e9;
+    --critical:#e05b5b; --good:#2fbf4a; --warning:#fab219;
+    --heat-0:#1b2230; --heat-hue:57,135,229;
+    --band-hot:rgba(224,91,91,.11); --band-ok:rgba(12,163,12,.08);
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -14px rgba(0,0,0,.8);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#090c11; --surface:#151a22; --surface-2:#1b2230;
+  --ink:#f3f6fa; --ink-2:#a9b4c3; --muted:#7c8796;
+  --grid:#242b36; --rule:#333c4a; --hair:rgba(243,246,250,.11);
+  --java:#3987e5; --ebpf:#d95926; --go:#199e70; --python:#d9a21a; --dotnet:#9085e9;
+  --critical:#e05b5b; --good:#2fbf4a; --warning:#fab219;
+  --heat-0:#1b2230; --heat-hue:57,135,229;
+  --band-hot:rgba(224,91,91,.11); --band-ok:rgba(12,163,12,.08);
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -14px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1140px;margin:0 auto;padding-inline:24px;padding-block:0 96px}
+@media (max-width:640px){.wrap{padding-inline:16px;padding-block:0 64px}}
+
+header.mast{padding-block:56px 30px;border-bottom:1px solid var(--rule)}
+.eyebrow{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(2.35rem,6vw,4.1rem);line-height:.98;letter-spacing:-.025em;margin:.28em 0 0;text-wrap:balance;max-width:20ch}
+.standfirst{font-size:1.2rem;line-height:1.55;color:var(--ink-2);max-width:64ch;margin:20px 0 0}
+.standfirst b{color:var(--ink);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));margin:34px 0 0;border-top:1px solid var(--hair)}
+.fact{padding:14px 18px 14px 0;border-right:1px solid var(--hair);min-width:0}
+.fact:last-child{border-right:0}
+.fact dt{font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:0 0 5px}
+.fact dd{margin:0;font-family:var(--mono);font-size:13.5px;color:var(--ink);line-height:1.45}
+.fact dd .sub{color:var(--ink-2)}
+
+.verdict{margin:44px 0 0;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:34px;align-items:start}
+@media (max-width:860px){.verdict{grid-template-columns:1fr;gap:26px}}
+.hero{background:var(--surface);border:1px solid var(--hair);border-radius:3px;padding:26px 24px 22px;box-shadow:var(--shadow);border-top:3px solid var(--java)}
+.hero .h-lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);line-height:1.5}
+.hero .h-num{font-family:var(--display);font-weight:700;font-size:4.4rem;line-height:.92;letter-spacing:-.035em;margin:10px 0 6px;color:var(--java)}
+.hero .h-sub{font-size:.95rem;line-height:1.5;color:var(--ink-2);margin:0}
+.hero .h-sub b{color:var(--ink);font-weight:600}
+.answers{display:flex;flex-direction:column}
+.ans{display:grid;grid-template-columns:30px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--hair)}
+.ans:first-child{padding-top:0}
+.ans:last-child{border-bottom:0}
+.ans .q{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);padding-top:5px}
+.ans h3{font-family:var(--display);font-weight:600;font-size:1.12rem;letter-spacing:-.012em;margin:0 0 5px}
+.ans p{margin:0;font-size:1rem;line-height:1.55;color:var(--ink-2)}
+.ans p b{color:var(--ink);font-weight:600}
+.tag{display:inline-flex;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:2px 7px;border-radius:2px;vertical-align:2px;margin-left:8px}
+.tag.ok{background:var(--band-ok);color:var(--good);border:1px solid var(--good)}
+.tag.hot{background:var(--band-hot);color:var(--critical);border:1px solid var(--critical)}
+
+section{padding-top:60px}
+.sec-head{display:grid;grid-template-columns:30px minmax(0,1fr);gap:16px;margin-bottom:8px}
+.sec-n{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);padding-top:9px}
+h2{font-family:var(--display);font-weight:700;font-size:clamp(1.5rem,3.1vw,2.05rem);letter-spacing:-.022em;line-height:1.12;margin:0;text-wrap:balance;max-width:28ch}
+.prose{max-width:66ch;margin-left:46px}
+@media (max-width:640px){.prose{margin-left:0}.sec-head{grid-template-columns:1fr}.sec-n{display:none}}
+.prose p{margin:14px 0}
+.prose b{font-weight:600}
+.lede{font-size:1.1rem;color:var(--ink-2)}
+code{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:.1em .35em;border-radius:2px;border:1px solid var(--hair)}
+
+figure.panel{margin:26px 0 0;background:var(--surface);border:1px solid var(--hair);border-radius:3px;box-shadow:var(--shadow);overflow:hidden}
+.p-head{padding:16px 20px 12px;border-bottom:1px solid var(--hair);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between}
+.p-head > div{min-width:0}
+.p-src{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.p-title{font-family:var(--display);font-weight:600;font-size:1.06rem;letter-spacing:-.012em;display:block;color:var(--ink)}
+.p-body{padding:16px 20px 6px;position:relative}
+.p-plot{position:relative;overflow-x:auto}
+.p-plot svg{display:block;width:100%;height:auto;min-width:540px}
+figcaption{padding:2px 20px 18px;font-size:.93rem;line-height:1.52;color:var(--ink-2);max-width:80ch}
+figcaption b{color:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 20px 0;align-items:center}
+.lg{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;color:var(--ink-2);white-space:nowrap}
+.lg svg{flex:none}
+.ctrls{display:flex;flex-wrap:wrap;gap:6px}
+.tbtn{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--hair);border-radius:2px;padding:5px 10px;cursor:pointer}
+.tbtn:hover{color:var(--ink);border-color:var(--rule)}
+.tbtn[aria-pressed="true"]{color:var(--surface);background:var(--ink);border-color:var(--ink)}
+.tbtn:focus-visible{outline:2px solid var(--java);outline-offset:2px}
+.tview{padding:2px 20px 18px;overflow-x:auto}
+table.dt{border-collapse:collapse;font-family:var(--mono);font-size:11.5px;width:100%;font-variant-numeric:tabular-nums}
+table.dt th,table.dt td{padding:5px 12px 5px 0;text-align:right;border-bottom:1px solid var(--hair);white-space:nowrap}
+table.dt th:first-child,table.dt td:first-child{text-align:left}
+table.dt thead th{color:var(--muted);font-weight:500;letter-spacing:.05em;text-transform:uppercase;font-size:10px;border-bottom:1px solid var(--rule)}
+table.dt td{color:var(--ink-2)}
+table.dt td:first-child{color:var(--ink)}
+table.dt td.hl{color:var(--critical);font-weight:600}
+
+.tip{position:absolute;pointer-events:none;opacity:0;transition:opacity .09s;z-index:5;background:var(--surface);border:1px solid var(--rule);border-radius:3px;box-shadow:0 4px 16px -6px rgba(0,0,0,.35);padding:8px 10px;min-width:170px;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--ink-2)}
+.tip.on{opacity:1}
+.tip .t-x{color:var(--ink);font-weight:600;margin-bottom:5px;display:block;border-bottom:1px solid var(--hair);padding-bottom:4px}
+.tip .t-r{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.tip .t-r i{width:9px;height:9px;border-radius:2px;flex:none;display:inline-block;margin-right:6px}
+.tip .t-r b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--hair);border:1px solid var(--hair);border-radius:3px;overflow:hidden;margin:26px 0 0}
+.st{background:var(--surface);padding:15px 16px;min-width:0}
+.st .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px;line-height:1.45}
+.st .v{font-family:var(--display);font-weight:600;font-size:1.72rem;letter-spacing:-.02em;line-height:1;color:var(--ink)}
+.st .v.bad{color:var(--critical)}
+.st .v.ok{color:var(--good)}
+.st .n{font-size:.86rem;color:var(--ink-2);display:block;margin-top:6px;line-height:1.4}
+
+.note{margin:26px 0 0;padding:16px 18px;background:var(--surface);border:1px solid var(--hair);border-left:3px solid var(--java);border-radius:0 3px 3px 0;font-size:.97rem;line-height:1.56;color:var(--ink-2);max-width:78ch;box-shadow:var(--shadow)}
+.note b{color:var(--ink);font-weight:600}
+.note.warn{border-left-color:var(--warning)}
+.note .nh{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:7px}
+
+ol.recs{list-style:none;padding:0;margin:26px 0 0;counter-reset:r}
+ol.recs li{counter-increment:r;display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--hair)}
+ol.recs li:last-child{border-bottom:0}
+ol.recs li::before{content:counter(r,decimal-leading-zero);font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);padding-top:4px}
+ol.recs h4{font-family:var(--display);font-weight:600;font-size:1.04rem;margin:0 0 4px;letter-spacing:-.01em}
+ol.recs p{margin:0;font-size:.98rem;line-height:1.55;color:var(--ink-2)}
+ol.recs p b{color:var(--ink);font-weight:600}
+
+.wide{overflow-x:auto;margin:22px 0 0;border:1px solid var(--hair);border-radius:3px;background:var(--surface);box-shadow:var(--shadow)}
+table.ref{border-collapse:collapse;width:100%;font-size:.92rem;min-width:620px}
+table.ref th,table.ref td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--hair);vertical-align:top}
+table.ref thead th{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
+table.ref tbody tr:last-child td{border-bottom:0}
+table.ref td:first-child{font-family:var(--mono);font-size:.84rem;color:var(--ink)}
+table.ref td{color:var(--ink-2)}
+table.ref td b{color:var(--ink);font-weight:600}
+table.num td{font-family:var(--mono);font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.num td.hot{color:var(--critical);font-weight:600}
+
+/* heat matrix */
+.heat{border-collapse:separate;border-spacing:3px;font-family:var(--mono);font-variant-numeric:tabular-nums;width:100%;min-width:520px}
+.heat th{font-size:10px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:4px 6px;text-align:center}
+.heat th.rh{text-align:right;padding-right:10px;white-space:nowrap}
+.heat td{height:46px;border-radius:2px;text-align:center;font-size:12px;line-height:1.25;color:var(--ink);background:var(--heat-0);border:1px solid var(--hair);position:relative}
+.heat td.na{background:repeating-linear-gradient(45deg,transparent 0 5px,var(--hair) 5px 6px);color:var(--muted);font-size:10px}
+.heat td .pc{font-weight:600;display:block}
+.heat td .us{font-size:10.5px;opacity:.85}
+.heat td.dark{color:#fbfcfd}
+.heat td.sat::after{content:"sat";position:absolute;top:2px;right:4px;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.heat tr.base td{height:30px;font-size:11px;color:var(--ink-2)}
+.scale{display:flex;align-items:center;gap:8px;padding:0 20px 14px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.scale .bar{height:9px;width:180px;border-radius:2px;border:1px solid var(--hair)}
+
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.7}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <div class="eyebrow">OpenTelemetry tracing · hardware overhead · tasks 01–07</div>
+  <h1>The Price of a Span</h1>
+  <p class="standfirst">What tracing costs in CPU, memory, latency and startup when it is added by an <b>agent</b>
+  (no code change), <b>natively</b> (OpenTelemetry in the code), or by <b>eBPF</b> (Grafana Beyla, from outside the
+  process), across Java, Go, .NET and Python, and what it costs to <b>rename attributes in the collector</b> on the
+  way to storage. Every request traced and exported: these are upper bounds.</p>
+  <dl class="facts">
+    <div class="fact"><dt>Machine</dt><dd>Ryzen 9 9950X<br><span class="sub">WSL2 · 16 vCPU, 1 per core</span></dd></div>
+    <div class="fact"><dt>Services</dt><dd>PetClinic (Java, .NET, Python)<br><span class="sub">product-catalog (Go)</span></dd></div>
+    <div class="fact"><dt>Load</dt><dd>20 / 40 / 60 %<br><span class="sub">of each service's capacity</span></dd></div>
+    <div class="fact"><dt>Runs</dt><dd>15 + 15 min<br><span class="sub">best 5-min period per level</span></dd></div>
+    <div class="fact"><dt>Collector</dt><dd>otelcol-contrib 0.162.0<br><span class="sub">2 vCPU · 508 runs</span></dd></div>
+  </dl>
+</header>
+
+<div class="verdict">
+  <div class="hero">
+    <span class="h-lab">CPU per request, agent or native<br>Java · Go · .NET, 20–60 % load</span>
+    <div class="h-num">≈ +10%</div>
+    <p class="h-sub">Agent and native cost the same CPU: <b>7–13 µs per span</b>. The differences are in memory,
+    startup and the outliers: Python and eBPF.</p>
+  </div>
+  <div class="answers">
+    <div class="ans"><div class="q">Q1</div><div>
+      <h3>Agent or native?<span class="tag ok">Same CPU</span></h3>
+      <p>Both do the same OpenTelemetry work. Only the <b>Java agent</b> costs more elsewhere: 2× native's extra
+      memory and <b>+1.9 s startup</b> for its bytecode-rewriting toolkit. The Go agent works at build time and costs
+      what native costs.</p></div></div>
+    <div class="ans"><div class="q">Q2</div><div>
+      <h3>eBPF instead of an agent (Go)?<span class="tag hot">~3× CPU</span></h3>
+      <p><b>+29…37 % CPU</b> vs the agent's +10 %, ~77 kernel traps per request, −30 % throughput. Memory is
+      ~300–440 MB once per host, so Beyla gets cheaper than per-process agents from <b>~38 different services</b>
+      on a host.</p></div></div>
+    <div class="ans"><div class="q">Q3</div><div>
+      <h3>Python?<span class="tag hot">+55…65 %</span></h3>
+      <p>Expensive in both modes: <b>~80 µs per span</b>, p99 ×4, −47 % throughput. Span work is interpreted Python
+      on the request path and the exporter holds the GIL.</p></div></div>
+    <div class="ans"><div class="q">Q4</div><div>
+      <h3>Renaming attributes in the collector?<span class="tag ok">Cheap per span</span></h3>
+      <p>One rename: <b>0.4 µs</b> per span (transform) or <b>0.2 µs</b> (attributes processor), linear in renamed
+      keys and wider spans. The schema processor costs <b>24 µs</b> per span for a 1.24 → 1.41 semconv upgrade.</p></div></div>
+  </div>
+</div>
+
+<!-- ===================== 01 ===================== -->
+<section id="numbers">
+  <div class="sec-head"><div class="sec-n">01</div><h2>Key numbers</h2></div>
+  <div class="prose"><p class="lede">Each traced variant minus its untraced baseline at the same request rate.
+  Ranges run from 20 % to 60 % load (Go eBPF to 40 %: it saturates at 60 %).</p></div>
+
+  <div class="wide">
+    <table class="ref num">
+      <thead><tr><th></th><th>Java native</th><th>Java agent</th><th>Go native</th><th>Go agent</th><th>Go eBPF</th><th>.NET agent</th><th>Python native</th><th>Python agent</th></tr></thead>
+      <tbody>
+        <tr><td>Spans / request</td><td>6.2</td><td>6.2</td><td>2</td><td>2</td><td>2</td><td>13.7</td><td>10.9</td><td>10.9</td></tr>
+        <tr><td>CPU per request</td><td>+9.5…11.0%</td><td>+7.9…13.6%</td><td>+9.3…10.8%</td><td>+9.5…10.7%</td><td class="hot">+28.6…36.7%</td><td>+12.2…15.1%</td><td class="hot">+54…59%</td><td class="hot">+60…65%</td></tr>
+        <tr><td>CPU per span</td><td>7–8 µs</td><td>6–9 µs</td><td>7–13 µs</td><td>7–13 µs</td><td class="hot">31–40 µs</td><td>7–9 µs</td><td class="hot">72–75 µs</td><td class="hot">79–84 µs</td></tr>
+        <tr><td>RAM</td><td>+17…37 MB</td><td>+45…73 MB</td><td>+10…13 MB</td><td>+10…14 MB</td><td class="hot">+314…327 MB / host</td><td>+42…59 MB</td><td>+46…51 MB</td><td>+34…50 MB</td></tr>
+        <tr><td>Latency p50</td><td>+4…8%</td><td>+4…14%</td><td>+3…23%</td><td>+4…21%</td><td>+10…15%</td><td>+11…49%</td><td>+31…41%</td><td>+34…46%</td></tr>
+        <tr><td>Latency p99</td><td>+3…29%</td><td>+2…38%</td><td>+12…94%</td><td>+12…82%</td><td>+25…109%</td><td>+27…61%</td><td class="hot">×3.7…4.0</td><td class="hot">×3.8…3.9</td></tr>
+        <tr><td>Startup</td><td>+0.38 s</td><td class="hot">+1.93 s</td><td>none</td><td>none</td><td>none (attach 2.5 s)</td><td>+0.91 s</td><td>+0.15 s</td><td>+0.25 s</td></tr>
+        <tr><td>Max throughput</td><td>–</td><td>–</td><td>as baseline</td><td>as baseline</td><td class="hot">−30%</td><td>–</td><td>–</td><td class="hot">−47%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure class="panel" id="figLoad">
+    <div class="p-head">
+      <div><span class="p-src">tasks 02–06 · analysis periods · variant − baseline</span>
+        <span class="p-title">Overhead against load, every traced variant</span></div>
+      <div class="ctrls" role="group" aria-label="Metric">
+        <button class="tbtn" data-m="cpu" aria-pressed="true">CPU / request %</button>
+        <button class="tbtn" data-m="ram" aria-pressed="false">RAM MB</button>
+        <button class="tbtn" data-m="p50" aria-pressed="false">p50 %</button>
+        <button class="tbtn" data-m="p99" aria-pressed="false">p99 %</button>
+      </div>
+    </div>
+    <div class="legend" id="lgLoad"></div>
+    <div class="p-body"><div class="p-plot" id="plotLoad"></div></div>
+    <figcaption>Solid: native or eBPF; dashed: agent. <b>CPU is flat across load</b>: tracing is a fixed cost per
+    request. RAM is per process except Go eBPF, which is Beyla's per-host memory. Latency in percent rises near
+    capacity, where the same extra CPU makes requests queue. Python RAM is Σ PSS of master + 4 workers; Python load is
+    in % of the agent's capacity.</figcaption>
+    <div class="tview" id="tLoad"></div>
+  </figure>
+</section>
+
+<!-- ===================== 02 ===================== -->
+<section id="span">
+  <div class="sec-head"><div class="sec-n">02</div><h2>The cost is per span, not per request</h2></div>
+  <div class="prose"><p class="lede">Divide the extra CPU by the spans each request makes and the runtimes line up:
+  compiled tracers cost 7–13 µs per span; eBPF and Python are in another league.</p></div>
+
+  <figure class="panel" id="figSpan">
+    <div class="p-head"><div><span class="p-src">key numbers · CPU per span, range over load levels</span>
+      <span class="p-title">Extra CPU per span</span></div></div>
+    <div class="p-body"><div class="p-plot" id="plotSpan"></div></div>
+    <figcaption>Bars span the measured range at 20–60 % load. <b>The total per request scales with spans per
+    request</b>: .NET's 13.7 spans per request make a +12–15 % overhead out of a cheap per-span cost.</figcaption>
+  </figure>
+
+  <ol class="recs">
+    <li><div><h4>A fixed cost per traced operation</h4><p>About <b>18–20 µs per incoming request with one span</b> in
+    the compiled-in tracers (Java native / agent, Go agent), <b>~50 µs with eBPF</b>, plus 17–32 µs per outgoing call
+    (110 µs with eBPF). Response size, request duration and thread model don't change it, so it is large in percent
+    for short requests and negligible for slow ones.</p></div></li>
+    <li><div><h4>Latency follows CPU</h4><p>With headroom tracing adds a few hundredths of a millisecond. Near capacity
+    the same extra CPU makes requests queue and the tail grows by 30–95 %. Agent and native follow the same curve.</p></div></li>
+    <li><div><h4>Memory and startup depend on the runtime</h4><p>The <b>Java agent</b> needs 2× native's extra memory
+    (+28…36 MB more) and 5× its startup time. The <b>Go agent</b> costs what native costs. .NET agent: +42…59 MB, +0.9 s.</p></div></li>
+  </ol>
+</section>
+
+<!-- ===================== 03 ===================== -->
+<section id="drivers">
+  <div class="sec-head"><div class="sec-n">03</div><h2>What drives the overhead</h2></div>
+  <div class="prose"><p class="lede">Measured with small test endpoints inside the same services (Java task 03,
+  Go task 06), every factor varied on its own.</p></div>
+
+  <div class="wide">
+    <table class="ref">
+      <thead><tr><th>Factor</th><th>Java native</th><th>Java agent</th><th>Go agent</th><th>Go eBPF (Beyla)</th></tr></thead>
+      <tbody>
+        <tr><td>Per incoming request (1 span)</td><td>~20 µs</td><td>~18 µs</td><td>~18 µs</td><td><b>~50 µs</b> (43 service + 7 Beyla)</td></tr>
+        <tr><td>Per outgoing call</td><td>+21 µs</td><td>+32 µs</td><td>+17 µs</td><td><b>+110 µs</b></td></tr>
+        <tr><td>Size 0–64 KB, waiting 0–10 ms, handler CPU, thread model</td><td>no effect</td><td>no effect</td><td>no effect</td><td>no effect</td></tr>
+        <tr><td>Request rate 1k → 9k req/s</td><td>cost per request −40 %</td><td>−40 %</td><td>none</td><td>none</td></tr>
+        <tr><td>More processes, same traffic</td><td>RAM ~37 MB per JVM</td><td>RAM 40–140 MB per JVM <b>+ ~37 millicores per JVM</b></td><td>~13 MB per different service</td><td><b>RAM shared:</b> ~364 MB + 3.7 MB per service</td></tr>
+        <tr><td>Tool configuration</td><td>–</td><td>–</td><td>–</td><td>Beyla options save ≤ 2–7 %</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure class="panel" id="figRam">
+    <div class="p-head"><div><span class="p-src">task 06 · measured up to 20 different services, line extended</span>
+      <span class="p-title">Memory on one host: per-process agents vs one Beyla</span></div></div>
+    <div class="legend" id="lgRam"></div>
+    <div class="p-body"><div class="p-plot" id="plotRam"></div></div>
+    <figcaption>Each Go agent adds ~13 MB per different service; Beyla starts at ~364 MB and adds 3.7 MB per service.
+    <b>The lines cross at ~38 different services</b> (~80 replicas of one service, which share the agent binary).</figcaption>
+  </figure>
+</section>
+
+<!-- ===================== 04 ===================== -->
+<section id="collector">
+  <div class="sec-head"><div class="sec-n">04</div><h2>Renaming attributes in the collector</h2></div>
+  <div class="prose"><p class="lede">Instrumentations disagree on attribute names. Can the collector fix the
+  contract on the way to storage, and what does it cost?</p>
+  <p>The OpenTelemetry Collector alone on 2 vCPUs, receiving replayed PetClinic agent spans at 100,000 spans/s.
+  Cost = collector CPU per span with the rules minus without. Every rule set was checked for exactly correct output
+  before it was measured.</p></div>
+
+  <figure class="panel" id="figHeat">
+    <div class="p-head">
+      <div><span class="p-src">task 07 · sets 1 and 2 · 100k spans/s</span>
+        <span class="p-title">CPU overhead by span width and renamed attributes</span></div>
+      <div class="ctrls" role="group" aria-label="Processor">
+        <button class="tbtn" data-p="t" aria-pressed="true">transform (OTTL)</button>
+        <button class="tbtn" data-p="a" aria-pressed="false">attributes processor</button>
+      </div>
+    </div>
+    <div class="p-body"><div class="p-plot"><table class="heat" id="heat"></table></div></div>
+    <div class="scale"><span>+0 %</span><span class="bar" id="heatScale"></span><span>+400 %</span></div>
+    <figcaption>Each cell: <b>CPU increase in %</b> and <b>extra µs per span</b>. ≈ 11 attributes: the real PetClinic
+    spans; 20 / 50: spans with exactly that many attributes. Hatched: not measured. "sat": the collector could not hold
+    100k spans/s on 2 vCPUs (CPU per span still valid).</figcaption>
+  </figure>
+
+  <div class="stats">
+    <div class="st"><span class="k">1 rename, transform</span><div class="v">0.38 µs</div><span class="n">+14 % CPU · −18 % max throughput</span></div>
+    <div class="st"><span class="k">1 rename, attributes</span><div class="v ok">0.18 µs</div><span class="n">+7 % CPU · −10 % max throughput</span></div>
+    <div class="st"><span class="k">Receiving, per attribute</span><div class="v">0.13 µs</div><span class="n">paid even when no rule touches it</span></div>
+    <div class="st"><span class="k">Schema processor, 1.24 → 1.41</span><div class="v bad">24 µs</div><span class="n">per span · −93 % max throughput</span></div>
+  </div>
+
+  <ol class="recs">
+    <li><div><h4>Linear in renamed keys, dearer on wide spans</h4><p>Per rename <b>0.27–0.4 µs</b> (transform) or
+    <b>0.05–0.17 µs</b> (attributes) on 11–20 attributes, 0.55–0.67 / 0.30–0.35 µs on 50: attributes are a list, and
+    every lookup walks it.</p></div></li>
+    <li><div><h4>Small for a service, large for a busy collector</h4><p>One rename on one PetClinic's 30k spans/s is
+    <b>+0.012 cores</b>; on a collector running flat out it costs 10–18 % of its throughput.</p></div></li>
+    <li><div><h4>Use the attributes processor for renames</h4><p>Same output, <b>2–4× cheaper</b>: the transform
+    processor runs each rename as two interpreted OTTL statements (≈ 0.22 µs of interpreter per rename). An OTTL rename
+    also needs <code>where old != nil</code>, or it writes empty keys onto every span without the source.</p></div></li>
+    <li><div><h4>Avoid the schema processor for semconv upgrades</h4><p>It rebuilds every span's attribute list once
+    per schema change block, matching or not: 28 blocks from 1.24 to 1.41 = <b>24 µs per span, 29× the same renames
+    in transform</b>.</p></div></li>
+    <li><div><h4>Every statement runs on every span</h4><p>From <b>0.06 µs</b> (<code>set</code>) to <b>0.9 µs</b>
+    (regex over all keys); a false condition still costs ≈ 0.03 µs. Group conditions and resource-level rules help.
+    Memory does not change, except the routing connector (+50–100 MB).</p></div></li>
+  </ol>
+</section>
+
+<!-- ===================== 05 ===================== -->
+<section id="method">
+  <div class="sec-head"><div class="sec-n">05</div><h2>How it was measured</h2></div>
+  <div class="wide">
+    <table class="ref">
+      <tbody>
+        <tr><td>Machine</td><td>AMD Ryzen 9 9950X; WSL2 VM with 16 vCPUs pinned one per physical core. Service on 4 dedicated vCPUs; load generator, database, collector and Beyla on their own.</td></tr>
+        <tr><td>Load</td><td>Constant request rate (k6, open model), identical for every variant; fresh processes per run.</td></tr>
+        <tr><td>Runs</td><td>10–15 min warmup + 15 min measured; baseline → native / agent (→ eBPF) back to back; the most stable 5-minute period per level.</td></tr>
+        <tr><td>Metrics</td><td>CPU from the service's cgroup per delivered request (+ Beyla's cgroup); RSS (Python: Σ PSS; Beyla: cgroup incl. BPF maps); latency from k6; startup to first successful request.</td></tr>
+        <tr><td>Collector</td><td>The collector alone on 2 vCPUs; replayed spans at a fixed rate and as fast as it accepts; <code>nop</code> exporter; 30 s warmup + 120 s measured, 2 repetitions.</td></tr>
+        <tr><td>Limits</td><td>One service per runtime: compare relative overheads, not absolute numbers. No sampling, no CPU quotas; .NET agent only; Beyla's traces miss the attribute-similarity target (49 % / 91 % identical keys / values); the many-services break-even is extrapolated from up to 20 services.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>The Price of a Span · summary of tasks 01–07 · 2026-10 · full reports: results/02-dontet … results/07-collector in the project repository.</footer>
+</div>
+
+<script>
+(function(){
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+
+  // ---------- data (results/summary/overhead-all-runtimes.json) ----------
+  const LOAD = {
+    "Java native":[[20,9.5,37.2,4.4,2.6],[40,10.3,34.1,5.5,18.0],[60,11.0,16.8,8.3,29.0]],
+    "Java agent":[[20,7.9,73.4,4.0,2.1],[40,9.7,62.3,6.2,19.7],[60,13.6,45.3,13.9,37.7]],
+    "Go native":[[20,9.3,9.5,3.2,11.5],[40,10.5,10.1,4.5,55.8],[60,10.8,12.9,23.1,94.3]],
+    "Go agent":[[20,9.5,9.7,3.9,12.2],[40,10.4,11.4,4.7,55.5],[60,10.7,14.0,20.8,82.5]],
+    "Go eBPF (Beyla)":[[20,28.6,314.4,9.6,25.1],[30,32.7,323.6,8.9,71.2],[40,36.7,326.7,15.2,109.3]],
+    ".NET agent":[[20,15.1,58.8,11.0,27.0],[40,12.7,45.6,11.5,54.3],[60,12.2,42.3,48.5,61.3]],
+    "Python native":[[20,54.4,46.3,30.6,280.6],[40,54.8,51.2,36.5,298.0],[60,58.7,47.7,41.2,272.3]],
+    "Python agent":[[20,59.7,34.1,34.3,292.5],[40,60.9,50.3,39.5,288.2],[60,65.0,47.7,45.5,278.0]]
+  };
+  const SER = [
+    ["Java native","--java",false],["Java agent","--java",true],["Go native","--go",false],["Go agent","--go",true],
+    ["Go eBPF (Beyla)","--ebpf",false],[".NET agent","--dotnet",true],["Python native","--python",false],["Python agent","--python",true]
+  ];
+  const MET = {cpu:[1,"CPU per request vs baseline, %","%"],ram:[2,"RAM vs baseline, MB"," MB"],p50:[3,"latency p50 vs baseline, %","%"],p99:[4,"latency p99 vs baseline, %","%"]};
+
+  function swatch(color, dashed){
+    const s = el("svg",{width:26,height:10,viewBox:"0 0 26 10"});
+    el("line",{x1:1,y1:5,x2:25,y2:5,stroke:color,"stroke-width":2.5,"stroke-dasharray":dashed?"5 3":"none","stroke-linecap":"round"},s);
+    return s;
+  }
+  function legend(id, items){
+    const lg = document.getElementById(id); lg.innerHTML = "";
+    items.forEach(([lab,col,d]) => { const s = document.createElement("span"); s.className = "lg"; s.appendChild(swatch(css(col),d)); s.appendChild(document.createTextNode(lab)); lg.appendChild(s); });
+  }
+  function niceMax(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1,2,2.5,5,10]) if (m*p >= v) return m*p; return 10*p; }
+
+  // ---------- chart: overhead vs load ----------
+  let metric = "cpu";
+  function drawLoad(){
+    const host = document.getElementById("plotLoad"); host.innerHTML = "";
+    const W = 900, H = 380, L = 62, R = 150, T = 18, B = 46;
+    const [idx, ylab, unit] = MET[metric];
+    const all = SER.flatMap(([n]) => LOAD[n].map(p => p[idx]));
+    const yMax = niceMax(Math.max(...all) * 1.05);
+    const x = v => L + (v - 15) / (65 - 15) * (W - L - R), y = v => T + (1 - v / yMax) * (H - T - B);
+    const svg = el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":`Overhead against load: ${ylab}`},host);
+    const ink2 = css("--ink-2"), grid = css("--grid"), muted = css("--muted");
+    for (let i = 0; i <= 5; i++){ const v = yMax * i / 5, yy = y(v);
+      el("line",{x1:L,x2:W-R,y1:yy,y2:yy,stroke:grid,"stroke-width":1},svg);
+      const t = el("text",{x:L-8,y:yy+4,"text-anchor":"end","font-family":"IBM Plex Mono, monospace","font-size":11,fill:muted},svg); t.textContent = (+v.toFixed(1)) + (metric==="ram"?"":"%"); }
+    [20,30,40,60].forEach(v => { const t = el("text",{x:x(v),y:H-B+18,"text-anchor":"middle","font-family":"IBM Plex Mono, monospace","font-size":11,fill:muted},svg); t.textContent = v+"%"; });
+    const xl = el("text",{x:(L+W-R)/2,y:H-8,"text-anchor":"middle","font-family":"IBM Plex Mono, monospace","font-size":11,fill:ink2},svg); xl.textContent = "load, % of the untraced service's capacity";
+    const yl = el("text",{x:14,y:(T+H-B)/2,"text-anchor":"middle",transform:`rotate(-90 14 ${(T+H-B)/2})`,"font-family":"IBM Plex Mono, monospace","font-size":11,fill:ink2},svg); yl.textContent = ylab;
+    const ends = [];
+    SER.forEach(([n,c,d]) => {
+      const col = css(c), pts = LOAD[n];
+      el("polyline",{points:pts.map(p => `${x(p[0])},${y(p[idx])}`).join(" "),fill:"none",stroke:col,"stroke-width":2.2,"stroke-dasharray":d?"6 4":"none","stroke-linejoin":"round"},svg);
+      pts.forEach(p => el("circle",{cx:x(p[0]),cy:y(p[idx]),r:3.6,fill:col,stroke:css("--surface"),"stroke-width":1.5},svg));
+      const last = pts[pts.length-1]; ends.push({n, col, yy:y(last[idx]), v:last[idx], xx:x(last[0])});
+    });
+    // end labels, de-overlapped
+    ends.sort((a,b) => a.yy - b.yy); let prev = -99;
+    ends.forEach(e => { const yy = Math.max(e.yy, prev + 13); prev = yy;
+      const t = el("text",{x:W-R+10,y:yy+4,"font-family":"IBM Plex Mono, monospace","font-size":10.5,fill:ink2},svg);
+      t.textContent = `${e.n} ${e.v>0?"+":""}${e.v}${unit.trim()==="MB"?" MB":"%"}`; });
+    // hover columns
+    const tip = document.createElement("div"); tip.className = "tip"; host.appendChild(tip);
+    [20,30,40,60].forEach(lv => {
+      const r = el("rect",{x:x(lv)-28,y:T,width:56,height:H-T-B,fill:"transparent"},svg);
+      r.addEventListener("mousemove", ev => {
+        const rows = SER.map(([n,c]) => { const p = LOAD[n].find(q => q[0]===lv); return p ? `<div class="t-r"><span><i style="background:${css(c)}"></i>${n}</span><b>${p[idx]>0?"+":""}${p[idx]}${metric==="ram"?" MB":"%"}</b></div>` : ""; }).join("");
+        tip.innerHTML = `<span class="t-x">load ${lv}%</span>${rows}`; tip.classList.add("on");
+        const b = host.getBoundingClientRect(); let lx = ev.clientX - b.left + 14; if (lx > b.width - 220) lx -= 240;
+        tip.style.left = lx + "px"; tip.style.top = Math.max(0, ev.clientY - b.top - 40) + "px";
+      });
+      r.addEventListener("mouseleave", () => tip.classList.remove("on"));
+    });
+    legend("lgLoad", SER.map(([n,c,d]) => [n,c,d]));
+    // table view
+    const tv = document.getElementById("tLoad");
+    tv.innerHTML = `<table class="dt"><thead><tr><th>Variant</th><th>20%</th><th>30%</th><th>40%</th><th>60%</th></tr></thead><tbody>` +
+      SER.map(([n]) => `<tr><td>${n}</td>` + [20,30,40,60].map(lv => { const p = LOAD[n].find(q => q[0]===lv); return `<td>${p ? (p[idx]>0?"+":"") + p[idx] + (metric==="ram"?" MB":"%") : "–"}</td>`; }).join("") + "</tr>").join("") + "</tbody></table>";
+  }
+  document.querySelectorAll("#figLoad [data-m]").forEach(b => b.addEventListener("click", () => {
+    metric = b.dataset.m; document.querySelectorAll("#figLoad [data-m]").forEach(o => o.setAttribute("aria-pressed", o===b)); drawLoad(); }));
+
+  // ---------- chart: CPU per span ----------
+  const SPAN = [["Java native",7,8,"--java"],["Java agent",6,9,"--java"],["Go native",7,13,"--go"],["Go agent",7,13,"--go"],[".NET agent",7,9,"--dotnet"],
+                ["Go eBPF (Beyla)",31,40,"--ebpf"],["Python native",72,75,"--python"],["Python agent",79,84,"--python"]];
+  function drawSpan(){
+    const host = document.getElementById("plotSpan"); host.innerHTML = "";
+    const W = 900, rowH = 30, T = 10, B = 40, L = 150, R = 60, H = T + B + SPAN.length * rowH, xMax = 90;
+    const x = v => L + v / xMax * (W - L - R);
+    const svg = el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Extra CPU per span by variant"},host);
+    const muted = css("--muted"), grid = css("--grid"), ink = css("--ink"), ink2 = css("--ink-2");
+    for (let v = 0; v <= xMax; v += 10){ el("line",{x1:x(v),x2:x(v),y1:T,y2:H-B,stroke:grid,"stroke-width":1},svg);
+      const t = el("text",{x:x(v),y:H-B+16,"text-anchor":"middle","font-family":"IBM Plex Mono, monospace","font-size":11,fill:muted},svg); t.textContent = v; }
+    const xl = el("text",{x:(L+W-R)/2,y:H-6,"text-anchor":"middle","font-family":"IBM Plex Mono, monospace","font-size":11,fill:ink2},svg); xl.textContent = "extra CPU per span, µs";
+    SPAN.forEach(([n,a,b,c],i) => { const yy = T + i*rowH + rowH/2;
+      const t = el("text",{x:L-10,y:yy+4,"text-anchor":"end","font-family":"IBM Plex Mono, monospace","font-size":11.5,fill:ink},svg); t.textContent = n;
+      el("rect",{x:x(a),y:yy-8,width:Math.max(4,x(b)-x(a)),height:16,rx:3,fill:css(c)},svg);
+      const v = el("text",{x:x(b)+8,y:yy+4,"font-family":"IBM Plex Mono, monospace","font-size":11,fill:ink2},svg); v.textContent = `${a}–${b} µs`; });
+  }
+
+  // ---------- chart: RAM crossover ----------
+  function drawRam(){
+    const host = document.getElementById("plotRam"); host.innerHTML = "";
+    const W = 900, H = 320, L = 62, R = 30, T = 18, B = 46, nMax = 60, yMax = 800;
+    const x = v => L + v / nMax * (W - L - R), y = v => T + (1 - v / yMax) * (H - T - B);
+    const svg = el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Memory against number of different services: agents vs Beyla"},host);
+    const muted = css("--muted"), grid = css("--grid"), ink2 = css("--ink-2");
+    for (let v = 0; v <= yMax; v += 200){ el("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:grid,"stroke-width":1},svg);
+      const t = el("text",{x:L-8,y:y(v)+4,"text-anchor":"end","font-family":"IBM Plex Mono, monospace","font-size":11,fill:muted},svg); t.textContent = v; }
+    for (let n = 0; n <= nMax; n += 10){ const t = el("text",{x:x(n),y:H-B+18,"text-anchor":"middle","font-family":"IBM Plex Mono, monospace","font-size":11,fill:muted},svg); t.textContent = n; }
+    const xl = el("text",{x:(L+W-R)/2,y:H-8,"text-anchor":"middle","font-family":"IBM Plex Mono, monospace","font-size":11,fill:ink2},svg); xl.textContent = "different services on the host";
+    const yl = el("text",{x:14,y:(T+H-B)/2,"text-anchor":"middle",transform:`rotate(-90 14 ${(T+H-B)/2})`,"font-family":"IBM Plex Mono, monospace","font-size":11,fill:ink2},svg); yl.textContent = "extra RAM on the host, MB";
+    el("rect",{x:x(20),y:T,width:x(nMax)-x(20),height:H-T-B,fill:css("--surface-2")},svg);
+    const ex = el("text",{x:x(40),y:T+14,"text-anchor":"middle","font-family":"IBM Plex Mono, monospace","font-size":10.5,fill:muted},svg); ex.textContent = "extrapolated beyond 20 services";
+    el("line",{x1:x(0),y1:y(0),x2:x(nMax),y2:y(13*nMax),stroke:css("--go"),"stroke-width":2.4,"stroke-dasharray":"6 4"},svg);
+    el("line",{x1:x(0),y1:y(364),x2:x(nMax),y2:y(364+3.7*nMax),stroke:css("--ebpf"),"stroke-width":2.4},svg);
+    const cx = 364/(13-3.7);
+    el("circle",{cx:x(cx),cy:y(13*cx),r:5,fill:css("--critical"),stroke:css("--surface"),"stroke-width":2},svg);
+    const ct = el("text",{x:x(cx)+10,y:y(13*cx)+18,"font-family":"IBM Plex Mono, monospace","font-size":11.5,"font-weight":600,fill:css("--critical")},svg); ct.textContent = `crossover ≈ ${Math.round(cx)} services`;
+    legend("lgRam", [["Go agent, ~13 MB per different service","--go",true],["Beyla, ~364 MB + 3.7 MB per service","--ebpf",false]]);
+  }
+
+  // ---------- heat matrix ----------
+  // [renamed, width] -> [cpu %, µs, saturated]
+  const HEAT = {
+    t:{"1|11":[14,.38],"2|11":[25,.66],"5|11":[56,1.5],"2|20":[20,.84],"5|20":[48,2.0],"10|20":[98,4.0],"15|20":[146,6.0],"20|20":[198,8.1],
+       "5|50":[32,2.5],"13|50":[83,6.6],"25|50":[170,13.6,1],"38|50":[288,22.9,1],"50|50":[406,32.4,1]},
+    a:{"1|11":[7,.18],"2|11":[8,.22],"5|11":[14,.37],"2|20":[8,.33],"5|20":[19,.77],"10|20":[40,1.6],"15|20":[64,2.6],"20|20":[88,3.6],
+       "5|50":[18,1.4],"13|50":[45,3.6],"25|50":[92,7.3],"38|50":[146,11.7],"50|50":[206,16.4,1]}
+  };
+  const ROWS = [1,2,5,10,13,15,20,25,38,50], COLS = [[11,"≈ 11 attributes (PetClinic)"],[20,"20 attributes"],[50,"50 attributes"]];
+  let proc = "t";
+  function drawHeat(){
+    const tb = document.getElementById("heat"), hue = css("--heat-hue");
+    let h = `<thead><tr><th class="rh">renamed</th>${COLS.map(c => `<th scope="col">${c[1]}</th>`).join("")}</tr></thead><tbody>`;
+    ROWS.forEach(r => {
+      h += `<tr><th class="rh" scope="row">${r}${r===20?" (all of 20)":r===50?" (all of 50)":""}</th>`;
+      COLS.forEach(([w]) => { const v = HEAT[proc][`${r}|${w}`];
+        if (!v) { h += `<td class="na" aria-label="not measured">–</td>`; return; }
+        const a = Math.min(1, 0.12 + v[0] / 420 * 0.88);
+        h += `<td class="${a > 0.55 ? "dark" : ""} ${v[2] ? "sat" : ""}" style="background:rgba(${hue},${a.toFixed(2)})"><span class="pc">+${v[0]}%</span><span class="us">${v[1]} µs</span></td>`; });
+      h += "</tr>";
+    });
+    h += `<tr class="base"><th class="rh" scope="row">base, no rules</th><td>2.7 µs / span</td><td>4.1 µs / span</td><td>8.0 µs / span</td></tr></tbody>`;
+    tb.innerHTML = h;
+    document.getElementById("heatScale").style.background = `linear-gradient(90deg, rgba(${hue},.12), rgba(${hue},1))`;
+  }
+  document.querySelectorAll("#figHeat [data-p]").forEach(b => b.addEventListener("click", () => {
+    proc = b.dataset.p; document.querySelectorAll("#figHeat [data-p]").forEach(o => o.setAttribute("aria-pressed", o===b)); drawHeat(); }));
+
+  function all(){ drawLoad(); drawSpan(); drawRam(); drawHeat(); }
+  all();
+  // redraw on theme changes (colors are read from tokens)
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
+  new MutationObserver(all).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+})();
+</script>
+
+</body></html>

@@ -47,6 +47,7 @@ content equalized with OTel as far as possible. Results folder: `results/08-data
 | 3.5 | Java: `model.md` chapter (span structure, attributes by meaning, volume); Dynatrace part pending | ⏳ |
 | 3.6 | Java: explain > 25% gaps (tests.md §5): research (DD config, DT features, DT trace content, async-profiler) → profiles, DD / OTel / DT ladders, single-span endpoint, memory, startup (~23 runs, ~6 h) | ⏳ batch done 05:55 (27/27 ok), analysed → `raw/explain1/`; **results.md §6 written** |
 | 3.8 | Java: driver sweep (tests.md §6): attributes / bytes / spans per request, OTel + Datadog, 25 runs; unit `bench-sweep` waits for `explain1` | ⏳ running 08:32 → ≈ 13:00 (first check failed at 05:57: expected 6 inner spans, Datadog adds its controller span = 7; check fixed) |
+| 3.9 | Java essentials batch (tests.md §7): 60% × 2 (+ `dd-real`, `dt-norum`), Datadog memory (arena / v0.5), startup series; unit `bench-batch2` waits for the sweep | ⏳ queued (≈ 13:00 → 20:20) |
 | 3.7 | Vendor isolation guard (`isolation-check.sh` in every run); all Datadog Agent units pinned + measured (`dd-agent.sh`) | ✅ |
 
 ## Decisions (user)
@@ -62,6 +63,7 @@ content equalized with OTel as far as possible. Results folder: `results/08-data
 | Trace similarity (10-10 16:00) | **Nominal equalization**: attributes matched by MEANING (equal meaning = equal key), not renamed; goal: comparable volume between Datadog and OTel |
 | 60% level (10-11) | **Analyse 20 / 40% now; re-run 60% later** |
 | Java research (10-11 22:20) | **Explain the Datadog / Dynatrace gaps** (OTel ↔ Datadog should be close, not 2×), as for Go / Beyla; write `model.md` (task.md); **vendor isolation**: no Dynatrace process during Datadog runs and vice versa |
+| 12-hour plan (10-12 08:45) | Sweep + **essentials only** in ~12 h: 60% level (2 reps, + Dynatrace RUM off), Datadog native memory, startup series; the rest later |
 | Driver sweep (10-12 00:40) | **Measure what drives CPU / latency** (attributes, bytes, spans per request) — important for OTel too; queue after `explain1` |
 | Order (10-11 22:35) | **Plan (tests.md §5) approved; explanation runs first**, then 32 GB check + 60% level |
 | VM RAM (10-11 22:30) | Host RAM upgraded (64 GB) → **VM 32 GB** (was 16 GB; vCPUs stay 16), purpose: headroom only (same apps, heaps, design). **Java 20 / 40% kept if a 40% check (baseline + OTel agent, 1 rep) is within ~2% of `final2040`**, else the Java campaign is re-run |
@@ -94,6 +96,7 @@ content equalized with OTel as far as possible. Results folder: `results/08-data
 ## Log
 | Time | Event |
 |---|---|
+| 2026-10-12 08:49 | `bench-batch2` queued (`scripts/batch2-java.sh`); new variant `dt-norum` (java.env, isolation-check, run-one-java.next.sh), `APP_ENV_EXTRA` in run-one-java.next.sh |
 | 2026-10-12 08:42 | Charts (user: tables hard to read, wants task 03 style): `images/07-java-overhead-vs-rate.png` (task 03 `plots.fig_overhead`, `scripts/overview-java.py`) replaces 01 in results.md §1; §6 gets 03 CPU causes, 04 cost per trace, 05 Dynatrace switches, 06 memory split (`scripts/charts-explain.py`) |
 | 2026-10-12 08:37 | results.md §6 "Why the vendors differ (Java)" written; §1 bullets updated with the causes |
 | 2026-10-12 08:35 | `explain1` analysed (R20) → `raw/explain1/` (runs.md/json, profile-*.md, flame-*.html). Sweep restarted 08:32 after a too-strict check |
