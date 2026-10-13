@@ -1,0 +1,15 @@
+### Context
+In this task we should focus on metrics capturing. Our target architecture will be VictoriaMetrics + OTEL. 
+From VictoriaMetrics we'll take VMAgent, VMInsert, VMStore and VMSelect. And we'll work with VM using Prometheus protocol. 
+
+We need to extend our Java test application with everything related to a metrics capturing. OTEL agents should start exposing metrics, these metrics should be scraped via VMAgent and stored to VM. We should focus on:
+* Understand which metrics are captured and how these metrics are described by OTEL semconv standard (1.44 or similar)
+* Understand the performance impact of metrics capturing and split this impact on parts as we did for traces. Compare it for agent and native modes
+* For GoLang we should compare two means of metrics capturing- via library and via eBPF. I have a guess that eBPF could be useful, if is used for both traces and metrics capturing at a time as if we already read core signals for tracing- it wolud be easier to capture metrics out of them. 
+* Again it is important to compare metrics produced by agent and eBPU in terms of their contracts. 
+
+### Task
+We'll start from survey step-try to capture all the low hanging fruits, then analyze the results and decide where to go next.
+Start with Java. Prepare Sample app + VM stack. We need to:
+* understand how to switch off metrics storage in the same manner we did for traces collector. We collect traces and send them to /dev/null. The same here - metrics themselves are required only to capture the contract, 
+* we need to capture metrics volumetrics-size (troughput) 
