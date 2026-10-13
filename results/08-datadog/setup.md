@@ -88,3 +88,30 @@ All settings live in [`scripts/java.env`](scripts/java.env).
 
 OpenJDK 25.0.4.1 · Spring PetClinic @500158f (Spring Boot 4.1) · OTel Java agent 2.31.1 · dd-java-agent 1.67.1 ·
 Datadog Agent 7.84.2 · Dynatrace OneAgent 1.347.53 (app-only) · otelcol-contrib 0.162.0 · k6 v2.3.0.
+
+
+## 6. Go
+
+Environment of task 04 in the Go distro `Ubuntu-24.04-go` (service on 4 vCPUs, PostgreSQL 18 on 2, collector on 1, k6 on 7), same host tuning.
+The service is the OTel demo's product-catalog (gRPC server, `database/sql` + `lib/pq`), branch `perf-baseline` of the local
+`opentelemetry-demo` (no OTel, flagd or OpAMP).
+
+| Variant | Binary | Built / injected by |
+|---|---|---|
+| `baseline` | `pc-baseline` (Go 1.27.1) | `go build` |
+| `agent` | `pc-agent` | `otelc go build` (OpenTelemetry compile-time instrumentation, task 04) |
+| `dd` | `pc-dd` | **Orchestrion v1.13.1**: `orchestrion pin` (adds `orchestrion.tool.go`, dd-trace-go v2.11.1), then `orchestrion go build`; the same source as `baseline` |
+| `baseline126` | `pc-baseline-126` (Go 1.26.3) | `GOTOOLCHAIN=go1.26.3 go build`: baseline for Dynatrace |
+| `dt` | `pc-baseline-126` | Dynatrace OneAgent 1.347.53 (app-only, PaaS code modules): `LD_PRELOAD=/opt/dynatrace/oneagent/agent/lib64/liboneagentproc.so` patches the Go binary at run time; the binary is unchanged |
+
+- **Datadog sink:** otelcol-contrib 0.162.0 (`datadog` receiver on :8126 → `nop`), as in Java; no Datadog Agent. Settings equalized to
+  OTel as in Java ([`scripts/go.env`](scripts/go.env) `DD_COMMON`): every trace kept (`DD_TRACE_SAMPLE_RATE=1`, rate limit raised),
+  stats, runtime metrics, telemetry, profiling, AppSec, remote configuration and data streams off.
+- **Dynatrace:** traces to the trial tenant, as shipped (adaptive traffic management). **Go versions:** OneAgent 1.347 injects Go 1.26.0 and
+  1.26.3 only (1.27.1 and 1.26.9: "unsupported Go version, runtime metadata unavailable", restricted mode, no tracing), hence `baseline126`.
+- **Isolation:** the Dynatrace library is loaded only into the `dt` process; no vendor process runs in the other variants.
+- **Scripts** ([`scripts/`](scripts/)): `00-install-datadog-go.sh` (collector + Orchestrion), `02-build-dd-go.sh`, `02-build-go126.sh`,
+  `02-build-go-prof.sh` (pprof builds for the explanation runs), `go.env`, `run-one-go.sh` / `run-matrix-go.sh` (task 04's harness with
+  the contrib collector and the new variants), `batch-go.sh` (campaign), `explain-go.sh`, `stable-window-go.sh`, `analyze-go.py`,
+  `overview-go.py`, `progress-go.sh`, `traces/capture-go.sh`, `go-smoke.sh`.
+- **Versions:** Go 1.27.1 / 1.26.3, Orchestrion v1.13.1, dd-trace-go v2.11.1, otelcol-contrib 0.162.0, otelc v1.1.0, OneAgent 1.347.53.

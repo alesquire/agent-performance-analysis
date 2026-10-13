@@ -227,3 +227,14 @@ Not tonight: Go / .NET / Python (own VM, set-up), Dynatrace sweep (needs tenant-
 Note: the `sa-otel-0` failure in repetition 1 was my edit of `run-one-java.next.sh` while that run was active
 (bash reads a script incrementally: "line 146: .17: command not found"), not a defect; scripts must not be edited while
 a unit runs.
+
+
+## 9. Go
+
+| Block | Runs | What |
+|---|---|---|
+| Smoke (2026-10-13 09:47–10:03) | 6 × 90 s | baseline, agent, dd at 2,000 req/s: 2 spans per request, CPU per request +7.9% / +10.8%; Dynatrace: injection fails on Go 1.27.1 (→ `baseline126`) |
+| Campaign (`batch-go.sh`, 10:05–20:23) | 24 | 5 variants × 20 / 40 / 60% of 39,000 req/s, 600 s warmup + 900 s measure; repetition 1 at all levels, repetition 2 at 60% and (4 of 5) 40% |
+| Explanation (`explain-go.sh`) | 7 | at 40% (15,600 req/s), 300 + 300 s: reference baseline / OTel agent / Datadog, both tracers loaded but switched off (`OTEL_SDK_DISABLED`, `DD_TRACE_ENABLED=false`), pprof CPU + allocation profiles of OTel agent and Datadog (120 s; `*-prof` binaries with a pprof endpoint, not used for the CPU figures) |
+
+Analysis: one most-stable 5-minute period per level (`stable-window-go.sh`), the explanation runs the last 295 s of the measure phase.

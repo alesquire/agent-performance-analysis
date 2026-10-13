@@ -2,7 +2,7 @@
 
 > **Status (2026-10-13): Java complete — 20 / 40 / 60% (2 repetitions at 60%), Dynatrace with browser monitoring off,
 > driver sweep (2 repetitions), rate series, memory and startup series. The gaps between the vendors are explained
-> (§5b–§6).** Go, .NET, Python follow.
+> (§5b–§6). Go: §8.** .NET, Python follow.
 
 ## 1. Java in brief
 
@@ -273,3 +273,96 @@ runs of a variant. Full tables: [`raw/final2040/stable/comparison.md`](raw/final
 [`raw/final60/stable/comparison.md`](raw/final60/stable/comparison.md); Dynatrace RUM off at 20 / 40% (r1) analysed in the same
 periods as the other variants ([`raw/norum2040/`](raw/norum2040/comparison.md)). Sweep, rate series and profiles: 5 + 5 min,
 3,000 req/s unless stated, `DIAG=1`; setups in [`tests.md`](tests.md) §5–§8. Charts follow the rules: linear axes, Y from 0 unless negative values.
+
+## 8. Go: Datadog and Dynatrace against the OTel compile-time agent
+
+### 8.1 In brief
+
+![Go overhead vs request rate](images/02-go-overhead-vs-rate.png)
+
+OpenTelemetry's Go "agent" (`otelc`), Datadog's (Orchestrion) and Dynatrace's (OneAgent) all work on the unchanged
+service source: the first two rewrite it while `go build` runs, Dynatrace patches the running binary. Same service as
+task 04 (product-catalog, gRPC + PostgreSQL, 2 spans per request), capacity 39,000 req/s.
+
+| Go vs baseline, 20% → 40% → 60% load | OTel agent | **Datadog** | **Dynatrace** |
+|---|---|---|---|
+| **CPU per request** | +8.9 → +10.4 → +10.2% | +12.4 → +13.4 → +12.2% | **+17.4 → +20.2 → +22.5%** |
+| CPU per request, absolute | +24.5 → +17.5 → +12.8 µs | +34.2 → +22.7 → +15.3 µs | +48.0 → +34.2 → +28.0 µs |
+| CPU per span | 12.3 → 8.8 → 6.4 µs | 17.1 → 11.3 → 7.6 µs | – |
+| Latency p50 | +2 → +5 → +17% | +6 → +5 → +6% | +2 → +4 → **+102%** |
+| Latency p99 | +8 → +53 → +69% | +8 → +67 → +76% | +54 → +158 → **+513%** (+13.6 ms) |
+| **Memory (RSS)** | +10 → +11 → +12 MB | **+38 → +44 → +44 MB** | **+40 → +41 → +57 MB** |
+| **Startup to first request** | none | none | **+4.6 → +4.0 → +3.6 s** |
+| Spans exported per request | 2 | 2 (1.997) | not counted (tenant) |
+| Binary | 27.7 MB (+9 MB) | 34.9 MB (+16 MB) | unchanged (patched at run time) |
+
+1. **Datadog costs ~1.3× the OTel agent's CPU** (+12…13% vs +9…10%), the same tracing work in a heavier tracer: ≈ 2–4 µs
+   per span more. The gap is far smaller than in Java (2× at 20 / 40%). **Why:** §8.5.
+2. **Dynatrace costs ~2× the OTel agent's CPU** (+17…23%) and **breaks down near capacity**: at 60% load it needs 3.6 of the 4
+   vCPUs (baseline 2.9), so p50 doubles and p99 grows ×6 (+13.6 ms); its CPU grows with load (+17 → +23%).
+3. **Memory: Datadog and Dynatrace need 4–5× the OTel agent's extra** (+38…57 MB vs +10…12 MB on a 25–34 MB service).
+4. **Startup: only Dynatrace has one**: +3.6…4.6 s before the first request (its agent loads and fetches configuration from the
+   tenant), 123 ms of startup CPU vs 6 ms. Orchestrion and `otelc` do their work at build time.
+5. **The OTel agent reproduces task 04**: +8.9…10.4% vs +9.5…10.7%, RSS +10…12 vs +10…14 MB.
+
+### 8.2 What was compared
+
+| | OTel agent (`otelc`) | Datadog (Orchestrion) | Dynatrace (OneAgent) |
+|---|---|---|---|
+| Injection | at build: `otelc go build` | at build: `orchestrion pin` + `orchestrion go build`, dd-trace-go v2.11.1 | at run time: `LD_PRELOAD=liboneagentproc.so` patches the binary |
+| Go version | 1.27.1 | 1.27.1 | **1.26.3**: 1.27.1 and even 1.26.9 are rejected ("unsupported Go version, runtime metadata unavailable", restricted mode, no tracing); 1.26.0 and 1.26.3 are injected |
+| Baseline for the comparison | `baseline` (1.27.1) | `baseline` | `baseline126` (same source, Go 1.26.3; CPU / latency / RSS equal to `baseline` within 0.3%) |
+| Traces | collector, OTLP | collector's `datadog` receiver → `nop` | the tenant (no local sink), as shipped |
+
+Trace content: [`model.md`](model.md) §2 (same two spans per request; Datadog 49 attributes per request against OTel's 13).
+
+### 8.3 Method and reproducibility
+
+Task 04's harness (k6 open model, 4 vCPUs for the service, PostgreSQL, 10 min warmup + 15 min measure), 5 variants × 20 / 40 / 60%,
+repetition 1 at all levels, repetition 2 at 60% (40%: the Dynatrace run was cut by the time limit, repetition 2 not used there).
+One most-stable 5-min period per level ([`raw/go/stable/windows.md`](raw/go/stable/windows.md): r1 at 20 / 40%, r2 at 60%,
+because r1's Dynatrace RSS differed by 33 MB). All runs flat (CPU SD ≤ 0.5%). Repetitions at 60% agree within 0.2% (CPU per
+request: OTel 0.1377 / 0.1379, Datadog 0.1404 / 0.1405, Dynatrace 0.1543 / 0.1542, baseline 0.1252 / 0.1251 ms).
+Tables: [`raw/go/stable/comparison.md`](raw/go/stable/comparison.md).
+
+### 8.4 Memory and startup
+
+| 40% load, MB | baseline | OTel agent | Datadog | Dynatrace |
+|---|---|---|---|---|
+| RSS | 28.9 | 40.3 (+11) | 72.8 (+44) | 70.3 (+41) |
+| of which anonymous | 16.2 | 20.9 | **56.1** | 30.1 |
+| of which file-mapped | 12.0 | 17.4 | 14.2 | **38.8** |
+| Live heap after GC | 4.0 | 6.7 | **16.4** | 4.4 |
+| GC cycles per s | 48 | 66 | **22** | 48 |
+| Threads | 12 | 12 | 13 | 21 |
+
+- **Datadog keeps ~12 MB more live data** (tracer buffers) and so its GC runs half as often (22 vs 48 cycles/s): its heap goal is
+  35 MB against 9 MB. This lowers its CPU slightly (GC share of CPU 2.7% vs 4.8%) and costs the memory.
+- **Dynatrace's 41 MB are mostly file-mapped** (its 39 MB agent libraries) and 9 extra threads.
+
+### 8.5 Why the gaps
+
+Explanation runs at 40% load (7 runs, 300 + 300 s; [`raw/go-explain/`](raw/go-explain/runs.txt)), CPU profiles of the OTel agent and Datadog
+(pprof, 120 s; [`cpu-*-flat.txt`](raw/go-explain/)).
+
+| 40% load, µs per request over baseline (168.7 µs) | OTel agent | Datadog |
+|---|---|---|
+| Tracer built in, **switched off** (`OTEL_SDK_DISABLED`, `DD_TRACE_ENABLED=false`) | **+10.0 (+5.9%)** | +4.8 (+2.8%) |
+| **Tracing work** (spans, attributes, export) | +9.6 | **+18.5** |
+| Total | +19.6 (+11.6%) | +23.3 (+13.8%) |
+| Profile: tracer core, µs per request | OTel SDK + API **12.4** (sdk/trace 10.2, exporter 3.0) | `ddtrace/tracer` **25.2** (StartSpan 16.9, tag setting 10.5, sampling 4.3, flush + encoding 4.2) |
+| RSS over baseline (switched off) | +10.2 (+5.5) | **+39.4 (+13.1)** |
+| Live heap · GC cycles per s (baseline 4.0 MB · 46) | 6.7 MB · 67 | **16.2 MB · 22** |
+
+1. **Datadog's tracing work is 2× the OTel agent's** (18.5 vs 9.6 µs per request; the profile: tracer core 25 vs 12 µs), **but the OTel agent's
+   build-time hooks cost 2× Datadog's even with the SDK off** (+10 vs +5 µs: the wrappers and context plumbing `otelc` puts into
+   gRPC, `database/sql` and the runtime). Net: Datadog is only ~1.2× the OTel agent's total (+23 vs +20 µs).
+   (Subsets of the profile overlap: StartSpan contains tag setting.)
+2. **Datadog's memory is its tracer's working set**: 16 MB live heap (span and trace buffers, caches) against 4 MB, so the GC
+   target is 34 MB (baseline 9) and the GC runs half as often, which saves ~5 points of CPU (GC 2.7% vs 7.6% of the app's CPU
+   with the OTel agent). Merely linking the tracer costs +13 MB (binary +16 MB, initialisation).
+3. **Dynatrace** cannot be profiled the same way (no source access, no pprof). What the data shows: its steady-state CPU is
+   +17…23%, **startup is what costs time** (4 s and 123 ms of CPU before the first request: agent initialisation and
+   configuration from the tenant), 39 MB of mapped agent libraries and 9 more threads; at 60% load it needs 3.6 of the 4 vCPUs,
+   which makes requests queue (p50 ×2, p99 ×6): a consequence of its CPU cost near capacity, not a separate effect (inferred, not
+   tested with a lower-load repetition).

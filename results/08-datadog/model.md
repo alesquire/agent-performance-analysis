@@ -215,3 +215,63 @@ Dynatrace keeps traces in its own store (PurePaths, classic trace storage), not 
 tenant returns nothing and there is no local sink ([status R8](../../plan/08-datadog/status.md)). To be filled from
 the tenant (plan: [tests.md §5](tests.md#5-explaining-the-java-differences-plan)): node tree per request type, the
 attributes Dynatrace captures (request, SQL, thread, CPU time per node) and their meaning-match with OTel.
+
+## 2. Go (product-catalog, gRPC + PostgreSQL)
+
+Captured with [`scripts/traces/capture-go.sh`](scripts/traces/capture-go.sh): the benchmark's own environment, one trace per
+request type (`ListProducts`, `GetProduct`, `SearchProducts`), Datadog's through the collector's `datadog` receiver
+([`raw/traces-go/`](raw/traces-go/)). Dynatrace: no local sink (traces go to the tenant), content not captured.
+
+### 2.1 In brief
+
+| | OTel agent (`otelc`) | Datadog (Orchestrion) |
+|---|---|---|
+| Spans per request | 2 | 2 |
+| Attributes per request | 13 (6 + 7) | **49 (28 + 21)**, of which 28 Datadog-internal |
+| Resource attributes (once per batch) | 12 (host, OS, process, runtime) | 5 (service, SDK, runtime version) |
+| Keys identical to the other | 3 of 6 / 0 of 7 | 3 of 28 / 0 of 21 |
+| Matched **by meaning** | 4 of 6 server, 5 of 7 DB: **9 of 13 (69%)** | |
+
+Trace similarity as in task 03 (≥ 90% keys, ≥ 80% values) is not reached by key names (as in Java); by meaning 69% of OTel's
+attributes have a Datadog equivalent. What OTel records that Datadog does not: the peer address (`client.address`, `client.port`),
+`db.operation.name`, `network.transport`. What Datadog adds: `grpc.code`, `grpc.method.kind`, `rpc.grpc.full_method`,
+`db.user`, `sql.query_type`, `component`, `span.kind`, `language`, `process.pid`, `runtime-id` and 17 internal tags per
+server span (`_dd.*`, sampling priority, trace and span ids).
+
+### 2.2 Span structure (both)
+
+```
+SERVER  oteldemo.ProductCatalogService/GetProduct       OTel 6 attributes · Datadog 28
+ └─ CLIENT  SELECT p.id, p.name, … (the product query)            OTel 7 attributes (name `SELECT`) · Datadog 21 (name `postgres.query`, resource = the SQL)
+```
+
+`ListProducts`, `GetProduct` and `SearchProducts` all have this shape (one query each).
+
+### 2.3 gRPC server span
+
+| Meaning | OTel | Datadog |
+|---|---|---|
+| RPC system / service / method | `rpc.system` = grpc · `rpc.service` · `rpc.method` | the same three keys |
+| Status | `rpc.grpc.status_code` = 0 | `rpc.response.status_code` = 0 · `grpc.code` = OK |
+| Peer | `client.address` = 127.0.0.1 · `client.port` | – |
+| Full method, kind | – | `rpc.grpc.full_method` · `grpc.method.name` · `grpc.method.kind` = unary · `rpc.system.name` |
+| Library, kind | scope `otelc/instrumentation/…/grpc` | `component` = google.golang.org/grpc · `span.kind` = server |
+| Process | (resource) | `process.pid` · `runtime-id` · `language` = go |
+| Datadog internal | – | 17 tags: `_dd.limit_psr`, `_dd.p.dm`, `_dd.p.ksr`, `_dd.p.tid`, `_dd.profiling.enabled`, `_dd.rule_psr`, `_dd.tags.process`, `_dd.top_level`, `_dd.trace_span_attribute_schema`, `_sampling_priority_v1`, `sampling.priority`, `datadog.span.id`, `datadog.trace.id`, `dd.span.Resource`, … |
+
+### 2.4 Database span
+
+| Meaning | OTel | Datadog |
+|---|---|---|
+| Database / system | `db.namespace` = astronomy_db · `db.system.name` = postgresql | `db.name` · `db.system` |
+| Statement | `db.query.text` (the SQL) | `dd.span.Resource` (the SQL) |
+| Server | `server.address` · `server.port` | `out.host` · `out.port` |
+| Operation, transport | `db.operation.name` = SELECT · `network.transport` = tcp | `sql.query_type` = Query |
+| User | – | `db.user` |
+| Library | scope `otelc/instrumentation/database/sql` | `component` = database/sql · `service.name` = postgres.db (own service) |
+| Datadog internal | – | 11 tags (`_dd.base_service`, `_dd.svc_src`, ids, sampling priority, `runtime-id`, …) |
+
+### 2.5 Dynatrace (Go)
+
+Not captured: OneAgent sends PurePath traces to the tenant, the same limits as in Java (§1.5). Go specifics found:
+**supported Go versions only** (1.26.0 / 1.26.3 injected; 1.26.9 and 1.27.1 rejected, restricted mode without tracing).
