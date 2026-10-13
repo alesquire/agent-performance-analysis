@@ -206,3 +206,24 @@ published figure is affected (`dd-real` was only in the discarded 60% runs).
 Results go to `raw/final60/` (campaign format: `stable-window-java.sh final60`, `dt-share.py`, `overview-java.py`
 with the 5,160 point) and `raw/explain2/`, `raw/startup1/`. Risk: daytime host activity at 60% (it ruined the
 2026-10-10 evening runs); the analysis keeps the more stable repetition per level.
+
+## 8. Night plan after the power outage (2026-10-12 22:55 → 08:25, 9.5 h; script `scripts/batch-night.sh`)
+
+> The outage (16:49) cost `dd-r2` and everything after it in §7. Order = time-critical first (Dynatrace trial ends
+> ~10-24), then what answers open questions. Unit `bench-night`, `RuntimeMaxSec` 9.5 h ends the night; finished runs
+> are skipped on a restart. Budget ≈ 9.0 h of runs + ≈ 0.5 h reserve.
+
+| # | Block | Runs | Time | Why |
+|---|---|---|---|---|
+| 1 | 60% repetition 2: `dt`, `dt-norum`; Dynatrace RUM off at 40 / 20% (r1, 900 + 900 s) | 4 | 2.1 h | second Dynatrace repetition, complete the RUM-off curve |
+| 2 | 60% repetition 2: `dd`, `dd-real` | 2 | 1.0 h | finish the level |
+| 3 | **Rate series** on `/scen/payload`: baseline / OTel / Datadog at 1,000, 6,000, 9,000 req/s (3,000 exists), + `dd-noqobf` at 3,000; 300 + 300 s | 10 | 1.8 h | proves the wake-up-per-trace explanation: Datadog cost per request must fall with rate; checks the 6 µs query obfuscation |
+| 4 | Datadog memory at 40%: base / dd with `MALLOC_ARENA_MAX=2`, dd with v0.5 protocol (600 + 300 s) | 3 | 0.8 h | are the ~110 MB native Datadog memory the glibc arenas? |
+| 5 | Startup series: 5 cold starts × baseline / OTel / Datadog / Dynatrace | 20 | 0.6 h | startup mean ± SD |
+| 6 | Sweep repetition 2, 16 points incl. the missing `sa-otel-0` (attrs 0 / 10 / 40, 2 KB, spans 1 / 20), 300 + 300 s | 16 | 2.9 h | repeatability of the sweep; last, cut by the time limit |
+| | **Total** | 55 | **9.2 h** | |
+
+Not tonight: Go / .NET / Python (own VM, set-up), Dynatrace sweep (needs tenant-side request attributes), 80% level.
+Note: the `sa-otel-0` failure in repetition 1 was my edit of `run-one-java.next.sh` while that run was active
+(bash reads a script incrementally: "line 146: .17: command not found"), not a defect; scripts must not be edited while
+a unit runs.

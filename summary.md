@@ -1,23 +1,23 @@
 # OpenTelemetry tracing: hardware overhead of agent, native and eBPF instrumentation
 
-*2026-10-08. Full reports: [.NET agent (task 02)](results/02-dontet/results.md) · [Java agent vs native (task 03)](results/03-java-native/results.md) · [Go agent vs native (task 04)](results/04-golang/results.md) · [Python agent vs native (task 05)](results/05-python/results.md) · [Go agent vs eBPF / Grafana Beyla (task 06)](results/06-golang-ebpf/results.md).*
+*2026-10-13. Full reports: [.NET agent (task 02)](results/02-dontet/results.md) · [Java agent vs native (task 03)](results/03-java-native/results.md) · [Go agent vs native (task 04)](results/04-golang/results.md) · [Python agent vs native (task 05)](results/05-python/results.md) · [Go agent vs eBPF / Grafana Beyla (task 06)](results/06-golang-ebpf/results.md) · [Datadog and Dynatrace vs OTel, Java (task 08)](results/08-datadog/results.md).*
 
 **Question:** what does tracing cost in CPU, RAM, latency and startup, compared with no tracing, when it is added by an **agent** (no code change), **natively** (OpenTelemetry in the code), or, for Go, by **eBPF** (Grafana Beyla traces the unchanged binary from outside)? One service per runtime, constant request rate at 20 / 40 / 60% of its capacity, every request traced and exported (upper bounds). Native and agent produce the same traces; Beyla the same span tree with different attribute names (49% / 91% identical keys / values).
 
 ## Key numbers
 
-Variant minus baseline at the same request rate; ranges = 20% → 60% load (Go eBPF 20% → 40%: it saturates at 60%).
+Variant minus baseline at the same request rate; ranges = 20% → 60% load (Go eBPF 20% → 40%: it saturates at 60%). Java Datadog / Dynatrace: task 08 (Datadog 1.67.1 and Dynatrace OneAgent 1.347 as shipped, the same PetClinic service; Dynatrace exports only 4–8% of traces, adaptive sampling).
 
-| | Java native | Java agent | Go native | Go agent | **Go eBPF (Beyla)** | .NET agent | Python native | Python agent |
-|---|---|---|---|---|---|---|---|---|
-| Spans per request | 6.2 | 6.2 | 2 | 2 | 2 | 13.7 | 10.9 | 10.9 |
-| **CPU per request** | +9.5 … +11.0% | +7.9 … +13.6% | +9.3 … +10.8% | +9.5 … +10.7% | **+28.6 … +36.7%** | +12.2 … +15.1% | **+54 … +59%** | **+60 … +65%** |
-| CPU per span | 7–8 µs | 6–9 µs | 7–13 µs | 7–13 µs | **31–40 µs** | 7–9 µs | **72–75 µs** | **79–84 µs** |
-| **RAM** | +17 … +37 MB | +45 … +73 MB | +10 … +13 MB | +10 … +14 MB | **+314 … +327 MB** per host | +42 … +59 MB | +46 … +51 MB | +34 … +50 MB |
-| Latency p50 | +4 … +8% | +4 … +14% | +3 … +23% | +4 … +21% | +10 … +15% | +11 … +49% | +31 … +41% | +34 … +46% |
-| Latency p99 | +3 … +29% | +2 … +38% | +12 … +94% | +12 … +82% | +25 … +109% | +27 … +61% | ×3.7 … ×4.0 | ×3.8 … ×3.9 |
-| **Startup** | +0.38 s | **+1.93 s** | none | none | none (Beyla attaches in 2.5 s) | +0.91 s | +0.15 s | +0.25 s |
-| Max throughput | – | – | as baseline | as baseline | **−30%** | – | – | **−47%** |
+| | Java native | Java agent | **Java Datadog** | **Java Dynatrace** | Go native | Go agent | **Go eBPF (Beyla)** | .NET agent | Python native | Python agent |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Spans per request | 6.2 | 6.2 | 6.4 | own model | 2 | 2 | 2 | 13.7 | 10.9 | 10.9 |
+| **CPU per request** | +9.5 … +11.0% | +7.9 … +13.6% | **+10 … +15%** | **+29 … +31%** | +9.3 … +10.8% | +9.5 … +10.7% | **+28.6 … +36.7%** | +12.2 … +15.1% | **+54 … +59%** | **+60 … +65%** |
+| CPU per span | 7–8 µs | 6–9 µs | 7–10 µs | – | 7–13 µs | 7–13 µs | **31–40 µs** | 7–9 µs | **72–75 µs** | **79–84 µs** |
+| **RAM** | +17 … +37 MB | +45 … +73 MB | **+143 … +197 MB** | **+241 … +266 MB** | +10 … +13 MB | +10 … +14 MB | **+314 … +327 MB** per host | +42 … +59 MB | +46 … +51 MB | +34 … +50 MB |
+| Latency p50 | +4 … +8% | +4 … +14% | +4 … +10% | **+22 … +97%** | +3 … +23% | +4 … +21% | +10 … +15% | +11 … +49% | +31 … +41% | +34 … +46% |
+| Latency p99 | +3 … +29% | +2 … +38% | +1 … +49% | +12 … +194% | +12 … +94% | +12 … +82% | +25 … +109% | +27 … +61% | ×3.7 … ×4.0 | ×3.8 … ×3.9 |
+| **Startup** | +0.38 s | **+1.93 s** | +1.2 s | **+4.8 s** | none | none | none (Beyla attaches in 2.5 s) | +0.91 s | +0.15 s | +0.25 s |
+| Max throughput | – | – | – | – | as baseline | as baseline | **−30%** | – | – | **−47%** |
 
 ![Overhead vs load, all runtimes](results/summary/overhead-all-runtimes.png)
 
@@ -30,6 +30,58 @@ Variant minus baseline at the same request rate; ranges = 20% → 60% load (Go e
 | .NET: agent | Python: native vs agent |
 |---|---|
 | ![.NET](results/02-dontet/images/06-overhead-vs-rate.png) | ![Python](results/05-python/images/06-overhead-vs-rate.png) |
+
+## Answer: what drives the hardware overhead (Java)
+
+**CPU overhead = traced requests × the tracer's fixed cost per request, plus a little per span and attribute.** The fixed cost is set by *which tracer runs* (and the work it does on every request), not by what the request does.
+
+![What drives the overhead, ranked (Java)](results/summary/what-drives-overhead.png)
+
+*Left: µs of CPU per request each driver adds (blue) or removes (green) over its realistic range. Right: what one Java request (PetClinic, 6 spans) pays per vendor ([`chart_drivers.py`](results/summary/chart_drivers.py)).*
+
+| # | Driver (ranked by influence) | Effect on CPU per request | Evidence |
+|---|---|---|---|
+| 1 | **Which tracer: fixed cost per traced request** (span, context, default attributes, hand-off to the exporter) | One-span request: **OTel agent 16, Java native 20, Datadog 56, Dynatrace 85 µs** | task 03, task 08 §5b |
+| 2 | **Dynatrace: browser-monitoring parsing of every HTML response** (nothing is injected) | **60 µs = half of its cost and of its latency cost**; switchable | task 08 §6.3 |
+| 3 | **Attribute value size** | 12–31 µs per KB (10 attributes); Datadog 2.5× OTel | task 08 sweep |
+| 4 | **Datadog: writer-thread wake-up per trace** | 21 µs; falls to 17 µs at high request rates | task 08 §5b–§5c |
+| 5 | **Dynatrace: JDBC sensor** | 18 µs; switchable | task 08 §6.3 |
+| 6 | **Request rate (a negative driver: more traffic = less CPU per request)** (1,000 → 9,000 req/s) | **−15 µs (Datadog 60 → 45) and −6 µs (OTel 22 → 16)** per request: the writer / exporter threads wake up less often per trace, thread wake-ups are shared | task 08 §5c, task 03 |
+| 7 | **Spans per request** | ~1 µs per tiny span, both agents; the 5–10 µs per span seen in PetClinic is the fixed cost spread over its spans | task 08 sweep |
+| 8 | **Datadog: URL query obfuscation** | 6 µs; switchable | task 08 §5b |
+| 9 | **Attributes per span** | 0.3–0.6 µs each | task 08 sweep |
+| – | **Traced requests per second** | The total CPU is requests × cost per request (which falls slightly with the rate, row 6); sampling does not remove the work (Dynatrace keeps 4–8% of traces and still costs +29% CPU) | task 08 |
+
+**It predicts the measurement:** per request = fixed + extra spans × 1 µs + extra attributes × per-attribute cost: OTel 16 + 5 × 1 + 28 × 0.6 ≈ 38 µs (measured 33–37); Datadog 56 + 4 × 1 + 11…69 attributes × 0.3 ≈ 65–80 µs (measured 63–65; the range depends on whether its internal tags are counted): within ~20%. The percentage differs per service only because the same extra µs are divided by a different base (0.15 ms for a one-span endpoint, 0.42 ms for PetClinic): **short requests pay a large percentage, slow ones almost nothing.**
+
+**Memory and startup are a different driver: the per-process footprint of the tracer, not the traffic.** OTel agent +90…115 MB and +1.8 s (bytecode-rewriting toolkit, ~4,600 more classes loaded); Datadog +143…197 MB (mostly glibc malloc arenas: `MALLOC_ARENA_MAX=2` removes 96 of 158 MB) and +1.2 s; Dynatrace +240 MB and +4.8 s (native agent, even with every sensor off).
+
+**What does *not* drive it** (varied on its own, no effect): response and request size (0–64 KB), request duration and waiting (0–10 ms), handler CPU time, thread model; **agent vs native instrumentation** (same work, same cost).
+
+**So, in practice:** cost ≈ (traced requests/s) × (fixed cost of the chosen tracer + its spans and attributes). To lower it: trace fewer operations (not fewer *kept* traces), keep attribute values short, switch off vendor extras that act on every request (Dynatrace browser monitoring and sensors, Datadog query obfuscation), and expect the cheapest fixed path from the OTel agent (16 µs) or native instrumentation (20 µs).
+
+## Answer: what drives the latency overhead (Java)
+
+**With headroom, tracing adds tens of microseconds to the median request; near saturation the same tracer adds milliseconds to the tail.** The tracer's extra CPU is the cause, the load level decides how much of it turns into waiting: extra p99 latency per point of extra CPU is **~3 µs at 20% load, ~18 µs at 40%, ~100 µs at 60%** (queueing: requests wait for a busy CPU, not for the tracer).
+
+![What drives the latency overhead, ranked (Java)](results/summary/what-drives-latency.png)
+
+*Left: µs added to the median request by each driver over its realistic range. Right: extra p99 latency per load level and variant ([`chart_latency.py`](results/summary/chart_latency.py)).*
+
+| # | Driver (ranked by influence on the median) | Effect on latency | Evidence |
+|---|---|---|---|
+| 1 | **CPU utilisation of the service (load level)** | Median 20% → 60% load: Dynatrace +105 → +477 µs, OTel +17 → +78, Datadog +21 → +50. **Tail (p99): OTel +35 → +1,348 µs, Datadog +6 → +849, Dynatrace +129 → +3,386** | task 08 §1, §5 |
+| 2 | **Dynatrace: browser-monitoring parsing of every page** | ~75 µs of its ~110 µs median cost; with it off Dynatrace's median cost is +34…37 µs; at 60% load p99 +3.4 → +1.2 ms | task 08 §6.3 |
+| 3 | **Attribute value size** | 10 attributes × 2 KB: Datadog +48 µs, OTel +10 µs on the median (p99 Datadog +75 µs) | task 08 sweep |
+| 4 | **Dynatrace: everything else** (sensors, capture) | +34…37 µs | task 08 §6.3 |
+| 5 | **Which tracer: cost per request** | Median +21…29 µs Datadog, +17…24 µs OTel (20 / 40% load); one-span endpoint +11 / +8 µs | task 08 §5b |
+| 6 | **Attributes per span** (+40) | +6 µs OTel, +8 µs Datadog | task 08 sweep |
+| 7 | **Spans per request** (+19 tiny spans) | +2…3 µs | task 08 sweep |
+| – | Agent vs native, payload size, duration, handler CPU | no effect | tasks 03, 08 |
+
+- **Less CPU = less latency:** the vendor ranking by tail latency follows the ranking by extra CPU (60% load: Dynatrace +30% CPU → p99 +3.4 ms, OTel +12% → +1.3 ms, Datadog +10% → +0.85 ms; RUM off cuts Dynatrace's p99 by 63%).
+- **Below ~40% load the p99 differences are within noise (±0.1 ms);** only the median shows the tracer's own cost, and it is small next to the service's own 0.5 ms.
+- **In practice:** keep the service away from saturation (what the tracer costs in CPU is multiplied by the queue), switch off per-request vendor extras (Dynatrace browser monitoring), keep attribute values short.
 
 ## Conclusions
 
@@ -101,6 +153,27 @@ cells: not measured. At 50 attributes, transform from 25 renamed and attributes 
    conditions do not make skipped spans free (≈ 0.03 µs each), group conditions and resource-level rules help;
    memory does not change (except the routing connector, +50–100 MB).
 
+## Vendor agents: Datadog and Dynatrace vs the OTel agent (task 08, Java so far)
+
+Same PetClinic service, same load, same span tree (Datadog integrations matched to OTel; Datadog traces to the same dummy
+collector, Dynatrace OneAgent app-only, as shipped). Variant minus baseline at the same rate
+([results](results/08-datadog/results.md)); Go, .NET and Python follow.
+
+| Java, 20% → 40% → 60% load | OTel agent | **Datadog** | **Dynatrace** | Dynatrace, browser monitoring off |
+|---|---|---|---|---|
+| **CPU per request** | +7.6 → +8.8 → +12.0% | +15.1 → +14.9 → **+10.1%** | **+28.6 → +29.3 → +30.5%** | +9.6 → +10.5 → +19.7% |
+| Latency p50 | +4 → +5 → +16% | +4 → +6 → +10% | **+22 → +24 → +97%** | +7 → +8 → +32% |
+| **RAM** (RSS + metaspace) | +90 … +115 MB | +143 … +197 MB | +241 … +266 MB | +217 … +239 MB |
+| **Startup** (baseline 2.8 s) | +1.8 s | +1.2 s | **+4.8 s** | – |
+| Traces exported | every request | every request | **3.5 … 7.7%** (adaptive sampling) | same |
+
+![Java vendors: overhead vs load](results/08-datadog/images/07-java-overhead-vs-rate.png)
+
+1. **Datadog costs ~2× the OTel agent's CPU at 20 / 40% and the same at 60% (within ±3 points).** The cause is a fixed cost per traced request (one-span endpoint: ~55 µs vs ~16 µs), not the number of spans or attributes (≈ 1 µs per span and 0.3–0.6 µs per attribute in both). Profile of the extra 48 µs vs OTel's 14: one writer-thread wake-up per trace 21 µs (falls with the request rate: 27 → 17 µs from 1,000 to 9,000 req/s), URL query obfuscation 6 µs, the rest tags / serialization; the second span costs ~7 µs.
+2. **Dynatrace costs ~3.5× the OTel agent's CPU** (+29…+31%) although it exports only 4–8% of the traces: it instruments every request in full and decides afterwards. **Half of the cost is browser-monitoring HTML parsing** of every response (nothing injected): switching it off saves 11–20 points of CPU and half of the p50 latency cost. Its p50 latency cost is ~5× the others'.
+3. **Memory:** Datadog's extra RAM is mostly glibc malloc arenas (`MALLOC_ARENA_MAX=2` removes 96 of 158 MB); Dynatrace carries a 24 MB native agent plus ~120 MB just by being loaded. Startup: Datadog +1.2 s, Dynatrace +4.8 s even with all sensors off.
+4. **Large attribute values hit Datadog 2.5× harder** (10 × 2 KB: +117 vs +46 µs per request). The OTel agent's Java figures reproduce task 03 (20 / 40%: +7.6 / +8.8% vs +7.9 / +9.7%).
+
 ## What was measured
 
 | | |
@@ -112,4 +185,6 @@ cells: not measured. At 50 attributes, transform from 25 renamed and attributes 
 
 **Collector (task 07):** the collector alone on 2 vCPUs, replayed spans at a fixed rate and as fast as it accepts, `nop` exporter; 30 s warmup + 120 s measured, 2 repetitions; every rule set checked for correct output first.
 
-**Limits:** one service per runtime (compare relative overheads, not absolute numbers); no sampling, no CPU quotas; .NET agent only; Go eBPF traces miss the attribute-similarity target, and its many-services break-even is extrapolated from up to 20 different services.
+**Vendors (task 08):** as above, plus Datadog Agent 7.84 / dd-java-agent 1.67.1, Dynatrace OneAgent 1.347 (trial tenant, app-only injection); 60% level in 2 repetitions (OTel vs Datadog not separable there), sweeps of attributes / bytes / spans, CPU profiles (async-profiler).
+
+**Limits:** one service per runtime (compare relative overheads, not absolute numbers); vendor agents measured on Java only so far; no sampling (Dynatrace samples by itself), no CPU quotas; .NET agent only; Go eBPF traces miss the attribute-similarity target, and its many-services break-even is extrapolated from up to 20 different services.

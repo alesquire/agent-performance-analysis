@@ -1,34 +1,38 @@
 # Task 08 — results: Datadog and Dynatrace vs OpenTelemetry
 
-> **Status (2026-10-12): Java 20 / 40% analysed; the gaps between the vendors explained (§6). Running: what drives
-> the agents' cost (attributes / bytes / spans per request, tests.md §6). The 60% level (with `dd-real`) is re-run
-> later (§5).** Go, .NET, Python follow.
+> **Status (2026-10-13): Java complete — 20 / 40 / 60% (2 repetitions at 60%), Dynatrace with browser monitoring off,
+> driver sweep (2 repetitions), rate series, memory and startup series. The gaps between the vendors are explained
+> (§5b–§6).** Go, .NET, Python follow.
 
 ## 1. Java in brief
 
 ![Java overhead vs request rate](images/07-java-overhead-vs-rate.png)
 
-| vs no tracing (20% → 40% load) | OTel agent | **Datadog** | **Dynatrace** |
-|---|---|---|---|
-| **CPU per request** | +7.6% … +8.8% | **+15.1% … +14.9%** | **+28.6% … +29.3%** |
-| CPU per request, absolute | +0.033 … +0.037 ms | +0.065 … +0.063 ms | +0.124 … +0.123 ms |
-| CPU per span | 5.4 … 6.0 µs (6.15 spans) | 10.2 … 9.8 µs (6.40 spans) | – (own trace model) |
-| Latency p50 | +0.017 … +0.024 ms | +0.021 … +0.029 ms | **+0.105 … +0.116 ms (+22…+24%)** |
-| Latency p99 | +0.04 … +0.22 ms | +0.01 … +0.24 ms | +0.13 … +0.35 ms |
-| **Memory (RSS + metaspace)** | +90 … +92 MB | **+197 … +184 MB** | **+266 … +245 MB** |
-| **Startup to first request** (baseline 3.2 s) | +1.9 s | **+1.1 s** | **+5.6 s** |
-| Traces exported | every request | every request | **3.5 … 7.7% of requests** (Adaptive Traffic Management) |
+| vs no tracing (20% → 40% → 60% load) | OTel agent | **Datadog** | **Dynatrace** | Dynatrace, RUM off |
+|---|---|---|---|---|
+| **CPU per request** | +7.6 → +8.8 → +12.0% | +15.1 → +14.9 → **+10.1%** | **+28.6 → +29.3 → +30.5%** | +9.6 → +10.5 → +19.7% |
+| Latency p50 | +4 → +5 → +16% | +4 → +6 → +10% | **+22 → +24 → +97%** | +7 → +8 → +32% |
+| **Memory (RSS + metaspace)** | +90 → +92 → +115 MB | +197 → +184 → +143 MB | +266 → +245 → +241 MB | +237 → +239 → +217 MB |
+| **Startup to first request** (baseline 2.8 s, 5 cold starts) | +1.8 s | **+1.2 s** | **+4.8 s** | – |
+| Traces exported | every request | every request | **3.5 … 7.7% of requests** (Adaptive Traffic Management) | same |
+| CPU per span (20 / 40%) | 5.4 … 6.0 µs (6.15 spans) | 10.2 … 9.8 µs (6.40 spans) | – (own trace model) | – |
 
-1. **Datadog costs about twice the OTel agent's CPU** for the same requests and nearly the same trace volume
-   (+4% spans): ~10 µs per span vs ~5.5 µs. **Why** ([§6](#6-why-the-vendors-differ-java)): its background writer
-   costs ~21 µs per trace whatever the trace size (OTel ~3 µs); the span-tree difference plays no role.
+Percentages are vs the baseline of the same level and period (one most-stable 5-min period per level, r1). At 60% the
+second repetition differs by up to ±5 points ([§5](#5-the-60-level-5160-reqs)), so read 60% as ±3 points.
+
+1. **Datadog costs about twice the OTel agent's CPU at 20 / 40% and the same at 60% (within noise)** for the same
+   requests and nearly the same trace volume (+4% spans). **Why** ([§5b–§6](#5b-what-drives-the-cost-attributes-bytes-spans-sweep-3000-reqs)):
+   a fixed cost per traced request (≈ 56 vs ≈ 16 µs on a one-span endpoint): +15 µs more on the request threads,
+   +14…22 µs more in the writer thread (one wake-up per trace, falls with the rate), query obfuscation 6 µs.
+   The span-tree difference plays no role, per-span and per-attribute costs are about equal.
 2. **Dynatrace costs about 3.5× the OTel agent's CPU** although it exports only 4–8% of the traces: it instruments
    every request in full and decides afterwards which to send. Its latency cost is 5× the others' (+0.1 ms per
    request at the median). **Half of it is browser-monitoring HTML parsing** of every page, although nothing is
    injected ([§6](#6-why-the-vendors-differ-java)).
-3. **Memory: Datadog +2×, Dynatrace +2.8× the OTel agent.** Both are mostly native memory outside what the JVM
-   tracks: Datadog ~120 MB, Dynatrace its native agent ([§6.4](#64-memory-and-startup)).
-4. **Startup: Datadog starts fastest of the three (+1.1 s), Dynatrace slowest (+5.6 s**, agent initialisation and
+3. **Memory: Datadog +1.6…2×, Dynatrace +2.1…2.8× the OTel agent.** Both are mostly native memory outside what the JVM
+   tracks. **Datadog's native memory is mostly glibc malloc arenas** (`MALLOC_ARENA_MAX=2` removes 96 of its 158 MB,
+   [§6.4](#64-memory-and-startup)); Dynatrace's is its native agent. RUM off saves no memory.
+4. **Startup: Datadog starts fastest of the three (+1.2 s), Dynatrace slowest (+4.8 s**, agent initialisation and
    the tenant connection, the same with every sensor off).
 5. **The OTel figures reproduce task 03** at 20 / 40% (CPU per request within 1.5–3%, overhead +7.6 / +8.8% vs +7.9 /
    +9.7%, startup +1.92 vs +1.93 s), so the three vendors can be compared with tasks 01–06.
@@ -77,13 +81,81 @@ Details: [tests.md §2](tests.md#2-variants-and-trace-content-done), [`raw/trace
 [Dynatrace kept share per run](raw/final/dt-share.md): 20% 5.7 / 7.7%, 40% 4.0 / 3.5% (≈ 6,000–8,000 traces per
 minute; 1,000 per minute in the first minutes of a new tenant).
 
-## 5. The 60% level (to be re-run)
+## 5. The 60% level (5,160 req/s)
 
-Gate and 60% runs (2026-10-10 16:01–22:04) were disturbed: CPU per request of the same variant varied by up to 14%
-between runs (baseline 0.4423–0.5032 ms vs task 03's 0.4153), in step with host load; 0 of 12 runs strictly flat.
-The night levels (20 / 40%) are flat and reproduce task 03. Data kept in [`raw/final/`](raw/final/) and
-[`raw/gate/`](raw/gate/) (gate verdict: [`gate.md`](raw/gate/gate.md)); the 60% numbers are not used. To re-run:
-all 5 variants × 2 at a quiet time (~5 h).
+Quiet host (runs 2026-10-12 13:00 → 2026-10-13 01:50): all 12 runs flat (CPU SD ≤ 1.1%), baseline 0.4166 ms = the
+agent-off reference (0.416), so the 20 / 40% figures stand. Chosen period r1, minutes 1–6
+([`raw/final60/stable/`](raw/final60/stable/comparison.md); RSS outlier limit 60 MB instead of 30: the RSS of the
+same variant differs between repetitions by up to 111 MB, `dd-real` 1452 vs 1563 MB).
+
+| CPU per request vs same-repetition baseline | OTel agent | Datadog | Datadog + real Agent | Dynatrace | Dynatrace, RUM off |
+|---|---|---|---|---|---|
+| chosen period (r1) | +12.0% | +10.1% | +14.2% | +30.5% | +19.7% |
+| whole run r1 / r2 | +11.4 / +17.5% | +10.0 / +14.9% | +14.9 / +11.9% | +30.9 / +34.7% | +18.5 / +14.7% |
+| absolute r1 / r2, ms (baseline 0.418 / 0.403) | 0.466 / 0.473 | 0.460 / 0.463 | 0.481 / 0.451 | 0.547 / 0.542 | 0.496 / 0.462 |
+| Latency p50 (r1 / r2) | +15 / +21% | +10 / +12% | +32 / +8% | **+92 / +75%** | +29 / +14% |
+
+- **At 60% OTel and Datadog cost the same within noise** (absolute 0.466 / 0.473 vs 0.460 / 0.463 ms; the
+  percentages move with the baseline, which itself differs by 3.7% between repetitions). The earlier reading "Datadog
+  drops below OTel" is not supported; what holds: Datadog's *extra* cost per request falls with load (+15% → +10%),
+  the writer wakes less often (§5c).
+- **Real Datadog Agent adds ≈ 0…4 points** on the application host (+0.017 ms in r1, −0.01 in r2: not separable).
+- **Dynatrace +31…35%, reproducible. RUM off saves 11…20 points** of CPU and half of the latency cost.
+- Tails grow for every variant at 60% (baseline p99 1.6–1.8 ms): p99 gaps are mostly queueing, read them with p50.
+
+## 5b. What drives the cost: attributes, bytes, spans (sweep, 3,000 req/s)
+
+![Sweep](images/08-java-sweep.png)
+
+Extra CPU per request vs baseline of the same point, µs (baseline ≈ 138–154 µs; 5 min per point, two repetitions
+[`raw/sweep1/`](raw/sweep1/sweep.md), [`raw/sweep2/`](raw/sweep2/sweep.md); chart: line = r1, hollow = r2):
+
+| Driver | OTel agent r1 / r2 | Datadog r1 / r2 |
+|---|---|---|
+| **Default span(s), nothing added** (OTel 1 span / 15 attributes; Datadog 2 spans / 34 + 12) | – / **15.4** (r1 point lost, fit ≈ 17) | **56.2 / 55.2** |
+| per attribute added to the span (64 B) | 0.60 / 0.66 µs | 0.31 / 0.37 µs |
+| 10 attributes of 2 KB each (total extra) | 49 / 43 µs | 120 / 117 µs |
+| per extra span (≈ 1 µs of work inside), 1 → 20 spans | 0.95 / 1.25 µs | 0.59 / 1.17 µs |
+| median latency, default span(s) | +8 µs | +11 µs |
+
+- **Repeatable:** the two repetitions agree within ±4 µs per point (≈ 5%); the span slopes differ more (the 5-span
+  point was not repeated): read them as ≈ 1 µs per span for both agents.
+- **The gap between the agents is a fixed per-request cost, and the profile shows where** (`/scen/payload`, 3,000 req/s,
+  5 min async-profiler; [`raw/scen2/`](raw/scen2/)). The application part is identical (157 µs vs 157 µs); the whole
+  difference is in the vendor's own frames. Profile shares × the run's CPU per request (the profiler adds ~2–4%);
+  only the first three rows are direct profile figures:
+
+| µs per request | OTel | Datadog |
+|---|---|---|
+| total CPU (baseline 151) | 172 | 206 |
+| vendor code (share of app CPU) | **14 µs (8.3%)** | **48 µs (23.3%)** |
+| of which: hand-off of the trace to the writer thread (`offerAndWakeup` 15.5 + `parkUntilNext` 5.5) | ≈ 3 (background threads, explain1) | **21** |
+| URL query-string obfuscation (`QueryObfuscator`; this endpoint has `?bytes=0`) | ~0.4 (sanitizer) | **6** |
+| serialization (`FlushingBuffer`, UTF-8 cache, msgpack writer) | not itemised | 3.9 |
+| tags, span / context objects, rest | not itemised | 17 (residual) |
+
+- **Not a measurement error:** three independent routes (sweep, explain1 single-span, profile) give +45…56 µs vs +13…26.
+- The second span is cheap: Datadog with its controller span off (1 span like OTel) 0.1956 vs 0.2027 ms, ≈ 7 µs.
+- **Big values hit Datadog 2.5× harder than OTel** (2 KB × 10 attributes: +117…120 vs +43…49 µs): serialization
+  and obfuscation work scales with bytes.
+
+## 5c. Rate series: does the cost per request fall with load?
+
+![Rate series](images/09-java-rate-series.png)
+
+Single-span endpoint, 5 + 5 min per point ([`raw/scenrate/`](raw/scenrate/runs.md); 3,000 req/s from explain1).
+
+| µs per request over baseline | 1,000 | 3,000 | 6,000 | 9,000 req/s |
+|---|---|---|---|---|
+| OTel: total (request threads / background) | 22 (16 / 5) | 16 (13 / 3) | 16 (13 / 3) | 16 (13 / 3) |
+| **Datadog: total** (request threads / background) | **60 (34 / 27)** | **53 (28 / 24)** | **47 (28 / 19)** | **45 (28 / 17)** |
+| gap Datadog − OTel | 38 | 37 | 31 | 29 |
+
+- **Confirmed in part:** Datadog's writer thread costs 27 → 17 µs per request as the rate rises (fewer wake-ups per
+  trace), OTel's stays ≈ 3. The request-thread cost is constant (Datadog 28 vs OTel 13 µs).
+- **A fixed gap of ≈ 29 µs remains at 9,000 req/s**: ≈ 15 µs on the request threads (two spans, ~46 tags, propagation)
+  and ≈ 14 µs in the writer (serialization, per-trace work).
+- Query-string obfuscation off (3,000 req/s): 0.1971 vs 0.2027 ms = **−6 µs**, as the profile said.
 
 ## 6. Why the vendors differ (Java)
 
@@ -176,15 +248,28 @@ low). Run-to-run noise of a step: ±0.004–0.006 ms.
 | JVM-tracked memory (NMT committed) | +48 MB | +34 MB | – |
 | **Outside what the JVM tracks** | ~+20 MB | **~+120 MB** | native agent (24 MB library + its heap) |
 | Agent loaded, switched off | +14 MB | +37 MB | **+120 MB** |
-| Startup | +1.6 s | +0.8 s | **+4.0 s** (all sensors off: +4.1 s) |
+| **`MALLOC_ARENA_MAX=2`** (40%, 15 min) | not run | **+158 → +78 MB** | not run |
+| Datadog trace protocol v0.5 (compact) | – | RSS +47 MB *more* (1589 vs 1542) | – |
 
-- **Datadog's extra memory is native** (allocated outside the Java heap, metaspace and other JVM pools); which
-  component allocates it is not identified (no native library mapped besides its jar).
+- **Datadog's extra native memory is mostly glibc allocator arenas** (96 of 158 MB gone with 2 arenas; the baseline
+  itself loses only 16 MB; CPU unchanged, 0.468 vs 0.463 ms). The same setting was **not** tried with the OTel agent,
+  so "Datadog needs more arenas than OTel" is not proven; its RSS varies by ±50 MB between identical runs.
 - **Dynatrace needs +120 MB and +4 s just by being loaded**; its startup cost does not depend on the sensors.
+
+**Startup** (5 cold starts each, 5 s of load, [`raw/startup/startup.json`](raw/startup/startup.json)):
+
+| | baseline | OTel agent | Datadog | Dynatrace |
+|---|---|---|---|---|
+| Ready, s (mean ± SD) | 2.81 ± 0.03 | 4.59 ± 0.05 | 3.97 ± 0.03 | **7.57 ± 0.37** |
+| Extra vs baseline | – | +1.8 s | +1.2 s | +4.8 s |
+| Startup CPU, s | 8.2 | 14.0 | 12.1 | 9.9 |
 
 ## 7. Method
 
 As task 03: 15 min warmup + 15 min measure per run, fresh JVM, open-model k6 at a fixed rate, 2 repetitions
 interleaved; one most-stable 5-min period per level (here r1 at both levels,
 [`raw/final2040/stable/windows.md`](raw/final2040/stable/windows.md)); CPU from the app cgroup; startup = mean of all
-runs of a variant. Full tables: [`raw/final2040/stable/comparison.md`](raw/final2040/stable/comparison.md).
+runs of a variant. Full tables: [`raw/final2040/stable/comparison.md`](raw/final2040/stable/comparison.md),
+[`raw/final60/stable/comparison.md`](raw/final60/stable/comparison.md); Dynatrace RUM off at 20 / 40% (r1) analysed in the same
+periods as the other variants ([`raw/norum2040/`](raw/norum2040/comparison.md)). Sweep, rate series and profiles: 5 + 5 min,
+3,000 req/s unless stated, `DIAG=1`; setups in [`tests.md`](tests.md) §5–§8. Charts follow the rules: linear axes, Y from 0 unless negative values.
