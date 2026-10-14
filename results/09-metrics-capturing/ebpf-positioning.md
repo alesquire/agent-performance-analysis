@@ -4,6 +4,8 @@
 
 ## Answer first
 
+*Update 2026-10-14: §6 tests the "industry recommends both" claim against Grafana, OpenTelemetry, Datadog and Dynatrace. It holds for Grafana and OpenTelemetry, partly for Datadog, not for Dynatrace.*
+
 **eBPF is positioned as a zero-code baseline for RED metrics and service graphs on every workload, not as a replacement for an in-process agent or SDK.** Your supposition holds for metrics: it is the signal eBPF does best. It sees the wire (requests, errors, latency, DB calls, bytes), not the JVM (heap, GC, threads) and not business meaning.
 
 ## 1. The common approaches
@@ -57,6 +59,31 @@ OBI is the donation of Beyla to OpenTelemetry. The first alpha was announced in 
 | eBPF vs vmagent (task.md, 2026-10-14) | Beyla / OBI expose a Prometheus endpoint or push OTLP; they **capture, they do not scrape or ship**. With the pull model a scraper is still needed. With OTLP push, VictoriaMetrics can take OTLP directly (general knowledge, to verify), so vmagent is not essential there. This is a test for the later step |
 | Go | the comparison library vs eBPF is where eBPF also gives traces; unchanged |
 
+## 6. Vendor evidence: do they recommend agent + eBPF together? (task item 2, 2026-10-14)
+
+| Vendor | eBPF is used for | Agent / SDK is used for | Stated relation | Evidence level |
+|---|---|---|---|---|
+| **Grafana Labs** (Beyla, Alloy) | RED metrics, service graph, network flows for every workload | detailed traces, JVM / runtime metrics, custom metrics, trace ids in logs | **explicit hybrid**: "eBPF for baseline, SDKs for deep insight"; assign each signal to one producer; Beyla / OBI detect an SDK and skip the overlapping signals | vendor blog + docs (strong); duplicate-handling details from a third-party article |
+| **OpenTelemetry** (OBI) | same as Beyla (it is the donation) | SDKs and agents | **explicit hybrid is a 2026 goal**: epic #1140 "OBI additive to apps with OTel SDK / agents, without duplicates". Today detection is *reactive* (watches OTLP export), all-or-nothing per signal; for **Java**, discovery / additive coverage / request timing are *partial*, exemplars and metrics API *not started*. Logs and profiles out of scope | project docs (strong) |
+| **Datadog** | Universal Service Monitoring (system-probe): `universal.http.server/client` golden signals for services that are not instrumented; network monitoring | APM tracers: `trace.*` metrics, spans | **complementary, not merged**: separate metric families (`universal.http.*` vs `trace.*`), translation tables; USM named from env vars, so a service named in code differs between the two; third parties: "APM by default, USM as stop-gap / breadth". **No official precedence rule found** | docs (medium); coexistence is inferred |
+| **Dynatrace** | service discovery and the NetTracer (TCP connection metrics: bytes, retransmits, RTT); community: "not much adoption beyond discovery" | OneAgent injection (LD_PRELOAD, code modules) for code-level data, **and** OTLP ingest; "for most cases export OTLP directly, without OneAgent" | **eBPF is not a metrics source for applications**; the pair that is recommended is OneAgent *or* OTel, with duplicate-span warnings when both are on | docs + community (medium) |
+
+### Other domains: logs and traces
+
+| Signal | Who produces it | Evidence |
+|---|---|---|
+| **Traces** | agent / SDK everywhere; eBPF only for Go, Node, Python, Ruby, NGINX, PHP; weak for Java (reactive, virtual threads, pools) | OBI release blog, Grafana blog |
+| **Logs** | **never eBPF**: Grafana: only SDKs add trace ids to logs; OBI epic: logs out of scope; Datadog: logs correlate by service tags; Dynatrace: OneAgent log module or OTLP | Grafana blog, epic #1140 |
+| **Metrics** | the one signal where eBPF is a first-class source (RED, process, network); runtime / custom metrics stay with the agent | all of the above |
+
+### Takeaways
+
+1. **"Agent + eBPF together" is the explicit recommendation of Grafana and OpenTelemetry**, not of the industry in general. Datadog sells them as complementary products (breadth vs depth) and Dynatrace does not use eBPF for application metrics at all.
+2. **The split is by signal and by depth**: eBPF owns the wire-level RED, process and network metrics; the agent owns JVM, internals, custom metrics, traces and log correlation.
+3. **Coexistence is not free**: duplicates are suppressed by detection (OBI / Beyla) or by tagging (`span.metrics.skip`), and OBI's own epic calls the current detection coarse. Service identity must match between the two (`service.name`, `service.instance.id`; Datadog: unified service tags).
+4. **For Java the evidence is the weakest**: OBI's Java coexistence is "partial" and Java tracing is a known weak spot, so measure it here (contract, duplicates, cost) instead of relying on the claim.
+5. **Gaps in the evidence**: no official Datadog statement on precedence when USM and APM cover the same service; no Dynatrace statement on eBPF next to OneAgent code modules; overhead numbers are vendor claims.
+
 ## Sources
 
 - [Why OpenTelemetry instrumentation needs both eBPF and SDKs](https://grafana.com/blog/why-opentelemetry-instrumentation-needs-both-ebpf-and-sdks/) (Grafana)
@@ -64,5 +91,9 @@ OBI is the donation of Beyla to OpenTelemetry. The first alpha was announced in 
 - [Beyla exported metrics](https://grafana.com/docs/beyla/latest/metrics/); [Beyla histograms](https://grafana.com/docs/beyla/latest/configure/metrics-histograms/); [Beyla cardinality thread](https://community.grafana.com/t/understanding-beyla-cardinality/137203)
 - [Grafana Beyla OSS](https://grafana.com/oss/beyla-ebpf/); [OBI 1.0 roadmap guide](https://dev.to/x4nent/opentelemetry-ebpf-instrumentation-obi-the-complete-guide-kubecon-eu-2026-beta-launch-5e2o)
 - [eBPF vs traditional APM agents](https://www.groundcover.com/guides/ebpf-vs-traditional-apm-agents); [eBPF auto instrumentation](https://www.groundcover.com/guides/ebpf-auto-instrumentation-explained); [Odigos: what is eBPF](https://odigos.io/blog/what-is-ebpf); [Pixie alternatives](https://betterstack.com/community/comparisons/pixie-alternatives/)
+
+- OBI coexistence: [Epic: OTel API/SDK Integration #1140](https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/issues/1140); [OBI 2026 goals](https://opentelemetry.io/blog/2026/obi-goals/); [Beyla + OTel without duplicates](https://oneuptime.com/blog/post/2026-08-30-how-to-combine-beyla-with-opentelemetry-sdk-instrumentation-without-duplicate-spans-or-metrics/view) (third party)
+- Datadog: [Universal Service Monitoring](https://docs.datadoghq.com/universal_service_monitoring/); [USM metrics vs APM metrics](https://docs.datadoghq.com/universal_service_monitoring/guide/using_usm_metrics/); [APM vs USM](https://www.nobs.tech/blog/datadog-apm-vs-usm) (third party)
+- Dynatrace: [eBPF Service Discovery](https://community.dynatrace.com/t5/Dynatrace-tips/eBPF-Service-Discovery/m-p/256019); [NetTracer](https://github.com/dynatrace-oss/nettracer-bpf); [OneAgent with OpenTelemetry data](https://docs.dynatrace.com/docs/ingest-from/dynatrace-oneagent/oneagent-and-opentelemetry/oneagent-otel); [Usage of eBPF within Dynatrace](https://community.dynatrace.com/t5/Open-Q-A/Usage-of-eBPF-within-Dynatrace/m-p/284855)
 
 Overhead figures and release numbers come from vendor or blog sources and are not verified.

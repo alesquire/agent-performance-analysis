@@ -34,50 +34,51 @@ Task 09 requires that Micrometer is removed from the sample app. The app has no 
 
 Jar counts per build are reported next to the results (classpath size costs CPU in PetClinic, [01 tests.md §9.3](../01-java-agent/tests.md)).
 
-## 4. Tests
+## 4. Tests (numbering follows task.md, Tasks 1–4, revised 2026-10-14 10:23)
 
-| # | Test | Variants | Load | Est. time |
-|---|---|---|---|---|
-| T1 | Storage off vs on | `otelm` with `null` and `full`, 2 reps | 40% | 0.4 h |
-| T2 | **Contract survey** (main): scrape, inventory, semconv 1.44 (name, unit, type, attributes, values), Micrometer vs agent vs bridge; extra scrapes under errors (4xx / 5xx) and at 20 / 60% | `mm`, `otelm`, `mm+otelm` | 20 / 40 / 60% | from T3 runs + 0.5 h |
-| T3 | Cost matrix | §5 | 20 / 40 / 60%, 2 reps | ≈ 6.4 h |
-| T4 | Volumetrics: series and bytes vs request rate | scrapes of the T3 runs with a scrape target | 20 / 40 / 60% | from T3 |
-| T5 | Cost split by part: collection (agent / registry), aggregation, scrape serving, vmagent + VM | differences of T3 variants + per-thread CPU on 60% runs | 60% | 0.5 h |
+| Task | Test | Variants | Load | Est. time | State |
+|---|---|---|---|---|---|
+| **1** | **Contract table**: one row per metric, columns agent / Micrometer / eBPF, each with name, version, OTel contract version ([contracts.md](contracts.md) §0) | `otelm`, `mm`, `obi` (+ `mm+otelm`) | scrapes at 20 / 40 / 60%, plus errors (4xx / 5xx) | 1.5 h + install | agent and Micrometer columns measured; **eBPF column from documentation only** until Beyla / OBI is installed |
+| **2** | **Positioning of eBPF vs agent / vmagent** in the industry (Datadog, Dynatrace, Grafana Labs, OTel), metrics first, then logs + traces; takeaways in [ebpf-positioning.md](ebpf-positioning.md) §6 | desk research | – | done | done; the test of the hybrid is `obi+otelm` below |
+| 3 | Volumetrics: series, bytes per scrape, samples per second, growth with load | scrapes of the matrix runs that have a target | 20 / 40 / 60% | from matrix | – |
+| 4 | Cost of all means of capturing: CPU, RAM, latency, split by part | §5 | 20 / 40 / 60%, 2 reps | ≈ 6.9 h | legacy series at 40% rep 1 done |
+| – | Storage off vs on (decides the store of the matrix) | `otelm` with `null` and `full` | 40%, 2 reps | 0.4 h | `mm+otelm-full` rep 1 done |
 
-T1 decides the store for T3: if the app-side cost is the same (within noise), T3 runs with the stub (`null`), as for traces.
-
-## 5. Cost matrix (T3)
+## 5. Cost matrix (Task 4)
 
 `run-matrix09.sh`, interleaved per level and repetition. 100% = 8,600 req/s (60% = 5,160 as in tasks 01 / 03). 240 s warmup + 360 s measure; one run takes about 10 min.
 
-| Variant | App | Agent metrics | Agent traces | Scrape | Answers |
-|---|---|---|---|---|---|
-| `base` | clean | – | – | – | reference |
-| `legacy` | legacy | – | – | – | cost of the embedded Micrometer (`legacy` − `base`); baseline of tasks 01–08 |
-| `mm` | Micrometer | – | – | Micrometer | Micrometer mode |
-| `otelm` | clean | yes | – | agent | agent metrics mode |
-| `tr` | clean | – | yes | – | traces alone (cross-check with task 01) |
-| `tr+otelm` | clean | yes | yes | agent | traces + metrics |
+| Variant | App | Agent metrics | Agent traces | eBPF | Scrape | Levels | Answers |
+|---|---|---|---|---|---|---|---|
+| `base` | clean | – | – | – | – | 20 / 40 / 60 | reference |
+| `mm` | Micrometer | – | – | – | Micrometer | 20 / 40 / 60 | Micrometer mode |
+| `otelm` | clean | yes | – | – | agent | 20 / 40 / 60 | agent metrics mode |
+| `obi` | clean | – | – | Beyla / OBI | eBPF | 20 / 40 / 60 | eBPF mode |
+| `obi+otelm` | clean | yes | – | Beyla / OBI | both | 20 / 40 / 60 | **the hybrid the vendors recommend** (Task 2) |
+| `legacy` | legacy | – | – | – | – | 40 | cost of the embedded Micrometer (`legacy` − `base`) |
+| `tr` | clean | – | yes | – | – | 40 | traces alone (cross-check with task 01) |
+| `tr+otelm` | clean | yes | yes | – | agent | 40 | traces + metrics |
+| `mm+otelm` | Micrometer | yes | – | – | both | 40 | bridge, contract only |
 
-6 variants × 3 levels × 2 reps = 36 runs. Extra: `mm+otelm` (bridge, contract only) at 40%, 2 reps; T1 (`otelm-full`) at 40%, 2 reps. **40 runs ≈ 6.8 h.** `tr+mm+otelm` is dropped (no real mode, adds no contract).
+5 variants × 3 levels × 2 reps = 30 runs, 4 variants × 40% × 2 reps = 8 runs, plus the storage check `otelm-full` 2 runs: **40 runs ≈ 6.9 h.**
 
-### Corrections to the earlier proposal (2026-10-14 08:52)
+### Corrections to the earlier proposals
 
 | Earlier | Now | Why |
 |---|---|---|
-| `base` ran on the app with Micrometer inside | `base` = clean app; the old one is `legacy` | task.md: remove Micrometer |
-| `otelm`, `tr`, `tr+otelm` on that app | on the clean app | same |
-| 7 variants incl. `tr+mm+otelm` | 6 variants + `mm+otelm` contract run | cost, no extra information |
-| T1 on `mm+otelm`, 60% | T1 on `otelm`, 40% | `otelm` is the real mode |
-| Contract = a part of the work | contract = main result; performance secondary | user, 2026-10-14 |
+| (08:52) `base` on the app with Micrometer inside; 7 variants | `base` = clean app, old app = `legacy`; 6 variants | task.md: remove Micrometer |
+| (09:55) matrix without eBPF | `obi` and `obi+otelm` added; `legacy`, `tr`, `tr+otelm`, `mm+otelm` only at 40% | Task 4 "all means"; keeps the total at ~7 h |
+| (09:55) storage check at 40% | unchanged | – |
 
 ### State of the runs started at 08:52 (40%, rep 1, all on the legacy app)
 
 | Run | Use |
 |---|---|
 | `base` | = `legacy` (valid) |
-| `mm`, `mm+otelm` | valid as they are (Micrometer app) |
-| `otelm`, `tr`, `tr+otelm` | legacy series, kept as extra data: agent cost on top of the embedded Micrometer; must be re-run on the clean app |
+| `mm`, `mm+otelm`, `mm+otelm-full` | valid as they are (Micrometer app) |
+| `otelm`, `tr`, `tr+otelm` | legacy series, extra data: agent cost on top of the embedded Micrometer; to be re-run on the clean app |
+
+Not yet possible: `obi`, `obi+otelm` (Beyla / OBI not installed; downloading needs mirrored networking, which means `wsl --shutdown` and stops a running matrix).
 
 ## 6. Later steps (not in this one)
 
