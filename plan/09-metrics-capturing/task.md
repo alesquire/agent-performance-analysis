@@ -6,7 +6,8 @@ We need to extend our Java test application with everything related to a metrics
 * Understand which metrics are captured and how these metrics are described by OTEL semconv standard (1.44 or similar)
 * Understand the performance impact of metrics capturing and split this impact on parts as we did for traces. Compare it for agent and native modes
 * For GoLang we should compare two means of metrics capturing- via library and via eBPF. I have a guess that eBPF could be useful, if is used for both traces and metrics capturing at a time as if we already read core signals for tracing- it wolud be easier to capture metrics out of them. 
-* Again it is important to compare metrics produced by agent and eBPU in terms of their contracts. 
+* Again, it is important to compare metrics produced by agent and eBPF in terms of their contracts. 
+* We should compare metrics capturing via gent + vmagent versus eBPF if eBPF can replace VMagent, otherwise we should prove that VMAgent is an essential item and is not replaced with eBPF. 
 
 ### Task
 We'll start from survey step-try to capture all the low hanging fruits, then analyze the results and decide where to go next.

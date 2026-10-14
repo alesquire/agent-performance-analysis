@@ -22,4 +22,4 @@
 * [Done] [06-golang-ebpf](06-golang-ebpf)
 * [Done] [07-collector](07-collector)
 * [Done] [08-datadog](08-datadog)
-* [Not Started] [09-metrics-capturing](09-metrics-capturing)
+* [In Progress] [09-metrics-capturing](09-metrics-capturing)
