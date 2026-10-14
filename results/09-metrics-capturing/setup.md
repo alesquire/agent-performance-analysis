@@ -44,7 +44,7 @@ smp ..> app : cgroup CPU / memory
 | Item | Value |
 |---|---|
 | VM | `Ubuntu-24.04` (Java distro), host tuning as in tasks 01 / 03; NAT network for measurements (mirrored only to download) |
-| App | Spring PetClinic 4.0.0 copy `/opt/perf/app09` = task-01 app + `micrometer-registry-prometheus` (Actuator was already in the pom) |
+| App | Spring PetClinic 4.0.0, three builds ([tests.md §3](tests.md#3-the-sample-app-three-builds)): **clean** (Actuator / Micrometer removed; to be built), **legacy** (`/opt/perf/app`, as tasks 01–08), **Micrometer** (`/opt/perf/app09` = legacy + `micrometer-registry-prometheus`) |
 | Agent | OTel javaagent 2.31.1 (`otel.metrics.exporter=prometheus`, `127.0.0.1:9464`); traces via OTLP/HTTP to the nop collector |
 | VM stack | VictoriaMetrics cluster v1.154.0 (`vminsert`, `vmstorage`, `vmselect`) + `vmagent`, single node, `/opt/perf/vm`, retention 1 d |
 | Placement | app 0–3, collector 4–5, k6 6–11, vmagent / VM / stub / sampler 12–15 (nothing of the stack shares the app vCPUs) |
@@ -91,9 +91,73 @@ All three sources on, `STORE=full`, 300 req/s, 40 s warmup + 100 s measure.
 **Takeaway: the pipeline works end to end; stack cost is small at this size.** Smoke results are in WSL
 (`/opt/perf/runs09/smoke-all`), not yet copied to `raw/`.
 
-## 5. Known gaps before measuring
+## 5. Beyla / OBI in the metrics-capturing domain (planned, not installed)
+
+Beyla (Grafana) and its OpenTelemetry donation OBI are **eBPF auto-instrumentation**: a privileged process on the same host attaches probes to the kernel's sockets and syscalls and derives metrics from the traffic of a chosen process. The app is not touched or restarted. Research: [ebpf-positioning.md](ebpf-positioning.md).
+
+```plantuml
+@startuml
+title Where Beyla / OBI sits in the metrics-capturing domain (planned, not installed)
+skinparam componentStyle rectangle
+skinparam defaultFontSize 12
+
+node "WSL2 VM (Linux kernel 6.6)" {
+  node "PetClinic JVM (vCPUs 0-3)" as jvm {
+    component "app code\n(no Micrometer in the clean build)" as app
+    component "OTel javaagent\nin-process: JVM, HTTP, DB pool" as agent
+    component "Micrometer + Prometheus registry\nin-process: JVM, HTTP, Hikari, Tomcat" as mm
+  }
+
+  node "Linux kernel" as kern {
+    component "sockets / syscalls\nTCP, HTTP, SQL on the wire" as sock
+    component "eBPF probes\n(kprobes, uprobes, socket filter)" as probes
+  }
+
+  component "Beyla / OBI\nprivileged process, no restart\nselects the app by port or executable" as beyla
+}
+
+component "vmagent\n(scrape 30 s)" as vma
+database "VictoriaMetrics\nvminsert -> vmstorage <- vmselect" as vm
+component "null stub\n(204)" as nul
+
+app -down-> sock : requests, DB calls
+sock -right-> probes : events
+probes -right-> beyla : RED, process,\nnetwork flows
+
+agent -down-> vma : :9464 /metrics
+mm -down-> vma : :8080 /actuator/prometheus
+beyla -down-> vma : Prometheus endpoint\n(or OTLP push)
+
+vma --> vm : remote write\nSTORE=full
+vma --> nul : remote write\nSTORE=null
+
+note bottom of beyla
+  sees: http.server / client duration, rpc, db.client.operation.duration,
+  process.*, network bytes - any language, no code
+  does NOT see: JVM heap / GC / threads, internal spans, custom metrics
+  captures only: it does not scrape or ship, a scraper (vmagent) is still needed
+  unless the backend takes OTLP directly
+end note
+@enduml
+```
+
+Source: [`images/beyla-role.puml`](images/beyla-role.puml). PlantUML cannot be rendered offline on this host, so there is no PNG yet.
+
+| | In-process (agent, Micrometer) | eBPF (Beyla / OBI) |
+|---|---|---|
+| Sits | inside the JVM | in the kernel, outside the process |
+| Sees | JVM, framework, pool, custom meters | requests, DB calls, bytes on the wire; process and network metrics |
+| Misses | queue time before the app sees the request | JVM internals, internal spans, business metrics |
+| Contract | agent: semconv, narrow; Micrometer: own | semconv names (`http.server.request.duration`, `db.client.operation.duration`, `process.*`) |
+| Output | pull endpoint (here :9464, :8080) | Prometheus endpoint or OTLP push |
+| Role in the stack | source | **source only**: vmagent still scrapes it, unless the backend accepts OTLP |
+
+**Takeaway: Beyla replaces nothing in the JVM and nothing in the pipeline; it is a third, code-free source that fills the agent's gaps (DB operations, process) and lacks all `jvm.*`.** Planned use: a third source in the contract comparison and one more cost variant (`obi`); see [tests.md](tests.md).
+
+## 6. Known gaps before measuring
 
 - `STORE=null` vs `STORE=full` equivalence is not yet checked (tests.md T1).
+- The **clean app is not built yet** and `run-one09.sh` has no switch for the app build (`APP=clean|legacy|mm`); until then `MM=0` runs use the legacy app.
 - Scripts: `run-one09.sh`, `run-matrix09.sh`, `null-write.py`, `bench09.env` in [`scripts/`](scripts); analysis scripts
   (windows, volumetrics, semconv comparison) are not written yet.
 - Semconv 1.44 reference tables (stable / experimental names) are not extracted yet.
