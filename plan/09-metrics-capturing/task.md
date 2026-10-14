@@ -10,12 +10,10 @@ We need to extend our Java test application with everything related to a metrics
 * We should compare metrics capturing via gent + vmagent versus eBPF if eBPF can replace VMagent, otherwise we should prove that VMAgent is an essential item and is not replaced with eBPF.
 * If there are already some embedded metrics capturing in the sample application (Micrometer)- they should be removed from code base. But we can make a comparison of agent, native and Micrometer modes
 
-### Task
 We'll start from the survey step-try to capture all the low-hanging fruits, then analyze the results and decide where to go next.
-Start with Java. Prepare a Sample app + VM stack. We need to:
-* understand how to switch off metrics storage in the same manner we did for traces collector. We collect traces and send them to /dev/null. The same here - metrics themselves are required only to capture the contract, 
+Start with Java. Prepare a Sample app + VM stack. We need to understand how to switch off metrics storage in the same manner we did for traces collector. We collect traces and send them to /dev/null. The same here - metrics themselves are required only to capture the contract, 
 
-### Tests and measurements
+### Tasks
 1. compare metric contracts. I expect at least the following table:
   * every row is a metric name
   * there are columns: agent (assume that in terms of a contract agent and native are equivalent), Micrometer, eBPF 
@@ -23,5 +21,6 @@ Start with Java. Prepare a Sample app + VM stack. We need to:
     * name
     * version of library/ebpf
     * version of OTEL contract this particular library follows
-2. we need to capture metrics volumetrics-size (throughput)
-3. We need to compare all means of metrics capturing in terms of HW as we did for tracing
+2. We need to get a clear picture of the architecture positioning of eBPF vs. VMagent/agent. according to `results/09-metrics-capturing/ebpf-positioning.md` it looks like industry recommends using both at the same time: agent + eBPF. I need more proofs. Compare DataDog, Dynatrace, GrafanaLabs and OTEL to capture how they recommend agent and eBPF to coexist in metrics domain (first) and other domains at a time (logs+ metrics + traces). Place the takeaways to this document. 
+3. we need to capture metrics volumetrics-size (throughput)
+4. We need to compare all means of metrics capturing in terms of HW as we did for tracing
