@@ -1,27 +1,27 @@
-# Task 09 — eBPF for metrics: how the industry positions it
+# eBPF for metrics: how the industry positions it, and what it costs next to the agent
 
-*2026-10-14. Desk research (sources at the end), no measurements. Question: can eBPF (Grafana Beyla, OpenTelemetry eBPF Instrumentation = OBI) capture metrics for Java, and where does it sit next to the agent and Micrometer?*
+Can eBPF (Grafana Beyla, OpenTelemetry eBPF Instrumentation = OBI) capture metrics for a Java service, and where does it sit next to the OTel Java agent and Micrometer? Sections 1-6 are desk research (sources at the end), section 7 uses the measurements of this task (versions: OTel Java agent 2.31.1, Beyla 3.36.0, Micrometer 1.17.0; costs in `results.md`, contract details in `contracts.md`).
 
 ## Answer first
 
-> **Correction 2026-10-14 (read first).** Newer OBI releases do export **HotSpot JVM runtime metrics**: `jvm.memory.used`, `jvm.memory.committed`, `jvm.memory.limit`, `jvm.memory.used_after_last_gc` with the semconv attributes `jvm.memory.type` / `jvm.memory.pool.name` (OBI exported-metrics page), and since v0.13.0 also JVM class, thread and CPU metrics (names not listed in the docs). My first version said eBPF has no `jvm.*` metrics; that came from an older Grafana article and is wrong for OBI v0.13+. Also, for Java the OBI release notes mention **injecting a Java agent** (e.g. "report incompatible preloaded agents", "limit Java TLS buffer allocation"), so for Java it is not purely out-of-process (inference from the titles, not verified).
+**eBPF is positioned as a zero-code baseline for RED metrics and service graphs on every workload, not as a replacement for an in-process agent or SDK.** For metrics it is what eBPF does best: it sees the wire (requests, errors, latency), not business meaning.
 
-*Update 2026-10-14: §6 tests the "industry recommends both" claim against Grafana, OpenTelemetry, Datadog and Dynatrace. It holds for Grafana and OpenTelemetry, partly for Datadog, not for Dynatrace.*
+In this task eBPF means Beyla / OBI as an eBPF filter only: it does not load anything into the service, so it has no JVM metrics. Next to the OTel Java agent the two overlap on a single metric, the HTTP request-duration histogram (measured scrapes, Beyla without the series of its injected agent, see section 7):
 
-**eBPF is positioned as a zero-code baseline for RED metrics and service graphs on every workload, not as a replacement for an in-process agent or SDK.** Your supposition holds for metrics: it is the signal eBPF does best. It sees the wire (requests, errors, latency, DB calls, bytes), not business meaning, and only a subset of the JVM (memory, since v0.13 class / thread / CPU; GC durations and buffer pools are not documented).
+![Euler diagrams agent vs OBI](images/overlap-euler.png)
+
+*Figure 1. What the OTel Java agent, Beyla (eBPF only) and both capture, by logical metric (circle area proportional to the number of metric names; details in section 7).*
+
+Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK explicitly, Datadog partly, Dynatrace does not. Section 7 shows the overlap with Euler diagrams and the metric paths to VictoriaMetrics.
 
 ## 1. The common approaches
 
 | Approach | Examples | Metrics it gives | Needs |
 |---|---|---|---|
-| Library / framework metrics | Micrometer, Prometheus client | whatever the code or framework registers (JVM, HTTP, pools, custom) | dependency in the app; own naming |
-| Language agent | OTel Java agent, vendor APM agents | semconv HTTP / JVM / DB-pool metrics, spans, custom via API | `-javaagent`, restart |
-| SDK in code | OTel SDK + API | anything, incl. business metrics | code changes |
-| **eBPF auto-instrumentation** | **Beyla / OBI**, Odigos (eBPF fallback), Pixie, Coroot, Datadog USM | RED per service (HTTP, gRPC, SQL, Redis, Kafka …), process, network flows | Linux kernel, privileges; no restart, no code |
-| Mesh / proxy | Envoy, Istio | RED at the proxy | sidecar or ambient mesh |
-| Spans to metrics | collector `spanmetrics`, Tempo generator | RED from traces | 100% of spans |
+| Library / framework metrics | Micrometer | whatever the code or framework registers (JVM, HTTP, pools, custom) | dependency in the app; own naming |
+| Language agent | OTel Java agent | semconv HTTP / JVM / DB-pool metrics, spans, custom via API | `-javaagent`, restart |
+| **eBPF auto-instrumentation** | **Beyla / OBI** | RED per service (HTTP, gRPC, SQL, Redis, Kafka …), process, network flows | Linux kernel, privileges; no restart, no code |
 
-*The last two rows are general knowledge, not from the sources below.*
 
 ## 2. What eBPF gives and does not give
 
@@ -32,36 +32,32 @@
 | Service graph | yes (Kubernetes only so far) | needs 100% of spans |
 | Process metrics (CPU, memory, disk, network) | yes | agent: no `process.*` here |
 | Network flow bytes | yes (`beyla.network.flow.bytes`) | no |
-| JVM runtime metrics | **partial** (OBI: 4 memory metrics, class / thread / CPU since v0.13; GC duration, buffers not documented) | yes (agent: memory, GC, threads, classes, CPU) |
+| JVM runtime metrics | **no** (an eBPF filter does not see the JVM runtime) | yes (memory, GC, threads, classes, CPU) |
 | Internal spans, exceptions, custom / business metrics | **no** | yes |
 | Distributed tracing for Java | weak: reactive frameworks, virtual threads, thread pools | yes |
-| Overhead | vendor claims differ widely (one test: Pixie +32% CPU; one: Beyla −24% throughput; "<2%" has no method). **Unverified, to measure here** | measured in tasks 01–08 |
+| Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). **Not measured here yet** | agent +4 to +7 pp (`results.md`) |
 
 ## 3. Contract questions it raises
 
 | Topic | Note |
 |---|---|
-| Naming | Beyla follows stable semconv since v1.3.1: `http.server.request.duration` (`http_server_request_duration_seconds`), `db.client.operation.duration`, `rpc.*`, `process.*`. It fills the **gaps of the Java agent in `contracts.md`**: `db.client.operation.duration` (stable) and `process.*` |
+| Naming | Beyla follows stable semconv since v1.3.1: `http.server.request.duration` (`http_server_request_duration_seconds`), `db.client.operation.duration`, `rpc.*`, `process.*`. In the Java scrape it adds `process.*` and body-size histograms; `db.client.operation.duration` did not appear |
 | Attributes | default `http.route` only with a `routes` config; `url.path`, `client.address` hidden by default; `server_port` has been seen driving series counts |
 | Buckets | configurable (`buckets`), unlike the agent's fixed advice buckets |
 | Identity | resource attributes (`k8s.*`, `host.*`) added only when metadata is enabled; `target_info` not documented |
-| Duplicates | with an SDK present OBI / Beyla disable the overlapping signals; with spans-to-metrics also on, `span.metrics.skip=true` avoids double counting |
+| Duplicates | vendors say OBI / Beyla skip signals an SDK already exports; in our scrapes (agent + Beyla) the HTTP histogram appears in both, nothing was skipped (section 7) |
 
-## 4. Maturity
-
-OBI is the donation of Beyla to OpenTelemetry. The first alpha was announced in November 2025, a beta around KubeCon EU 2026, and 1.0 is on the 2026 roadmap. Release numbers in the sources disagree, so check the repository before citing a version. Beyla stays as Grafana's distribution. Kernel 5.8+ with BTF is required for Beyla; this WSL kernel is 6.6.
-
-## 5. What it means for this task
+## 4. What it means for this task
 
 | Item | Consequence |
 |---|---|
-| Java survey (now) | Keep agent vs Micrometer; **add OBI / Beyla for Java as a third source** in the contract comparison: it is a metrics-only, zero-code option and fills the agent's `db.client.operation.duration` / `process.*` gaps. JVM coverage is partial (memory, class, thread, CPU); the comparison should show exactly which |
-| Hypothesis to test | The best combination is eBPF (RED, DB, network, JVM memory) + agent / Micrometer for the rest of the JVM (GC, buffers), traces and custom metrics — the "hybrid" the industry recommends — and then the agent's HTTP metrics become redundant |
-| Cost | measure OBI like the agent: base vs OBI at 20 / 40 / 60% |
-| eBPF vs vmagent (task.md, 2026-10-14) | Beyla / OBI expose a Prometheus endpoint or push OTLP; they **capture, they do not scrape or ship**. With the pull model a scraper is still needed. With OTLP push, VictoriaMetrics can take OTLP directly (general knowledge, to verify), so vmagent is not essential there. This is a test for the later step |
+| Java survey | Agent and Beyla are compared in section 7; Micrometer is covered in `contracts.md` and `results.md` |
+| Hybrid | The industry's hybrid (eBPF baseline plus agent for JVM, traces and custom metrics) saves cost only if each signal has one owner. With pure eBPF the only overlap is the HTTP histogram (section 7) |
+| Cost | agent measured; pure eBPF pending a run with the injected agent switched off |
+| eBPF vs vmagent | Beyla / OBI expose a Prometheus endpoint or push OTLP; they **capture, they do not scrape or ship**. With the pull model a scraper is still needed. With OTLP push, VictoriaMetrics can take OTLP directly (general knowledge, to verify), so vmagent is not essential there. Not measured yet |
 | Go | the comparison library vs eBPF is where eBPF also gives traces; unchanged |
 
-## 6. Vendor evidence: do they recommend agent + eBPF together? (task item 2, 2026-10-14)
+## 5. Vendor evidence: do they recommend agent + eBPF together?
 
 | Vendor | eBPF is used for | Agent / SDK is used for | Stated relation | Evidence level |
 |---|---|---|---|---|
@@ -88,7 +84,7 @@ OBI is the donation of Beyla to OpenTelemetry. The first alpha was announced in 
 6. **Datadog details**: USM runs in the Agent as a separate process and reads service names from environment variables set at process start (names set in code are seen by the tracer but not by USM); its metrics are separate from `trace.*`; the service dependency map and Software Catalog endpoints still depend on APM traces.
 7. **Gaps in the evidence**: no official Datadog statement on precedence when USM and APM cover the same service; no Dynatrace statement on eBPF next to OneAgent code modules; overhead numbers are vendor claims.
 
-## 7. Architectures: where eBPF and the agent sit (pictures)
+## 6. Architectures: where eBPF and the agent sit (pictures)
 
 Each picture marks what the sources document in its note; elements marked as general knowledge are not from the sources. The diagrams are PlantUML blocks embedded in this text.
 
@@ -318,6 +314,165 @@ note right of oa
 end note
 @enduml
 ```
+
+## 7. Overlap: what is captured by the agent, by OBI, by both
+
+Starting point: a clean microservice that produces no metrics or traces. We add either the OTel Java agent, or eBPF (Beyla / OBI), or both, each with a collector path to VictoriaMetrics. Beyla is an **eBPF filter only: it does not load a Java agent into the service**. Sources: agent 2.31.1 (20 metric names), Beyla 3.36.0 (9 names). Only captured measurements are counted: info and self-metrics (`target_info`, `beyla_build_info`, Beyla's own endpoint errors) are left out, and one metric name means all its series (a histogram's buckets, sum and count are one metric).
+
+Figure 1 (Answer first) shows the overlap. The Beyla scrape is the default Beyla scrape with its `jvm_*` series removed (`scripts/pure_ebpf09.py`); scripts `scripts/overlap09.py`, `scripts/overlap_chart09.py`, data `raw/cost/overlap.json`.
+
+| Region | Names | Series | What it is |
+|---|---|---|---|
+| **Agent only** | 19 (68%) | 109 (32%) | all `jvm.*` (12 names), `db.client.connections.*` (7 names, connection pool) |
+| **Both** | 1 (4%) | agent 85 / OBI 90 (26%) | `http.server.request.duration`, the RED histogram: one metric name, but about 85 series (routes × status codes × buckets) in each source |
+| **OBI only** | 8 (29%) | 142 (42%) | `http.server.request.body.size` / `response.body.size` (130 series, over half of everything OBI exports), `process.*` (6 names, 12 series) |
+
+Takeaways:
+
+- **Only one real metric is duplicated: the HTTP RED histogram.** It is 1 of 28 names but 26% of the series, because histograms are series-heavy (the RED histogram alone is 75 / 80 bucket series).
+- **The split of work is then clean:** the agent owns JVM and DB pool, eBPF owns process counters and body sizes, and the one overlap is the HTTP histogram. Both time the same request, at different points (servlet vs socket), so labels and buckets differ slightly. One of them can be switched off.
+- **Over half of OBI's series are the two body-size histograms**, low value for most services. They are a candidate to drop.
+
+### What each setup costs
+
+| Setup | Metric names | Series per scrape | Extra CPU per request (40% load) |
+|---|---|---|---|
+| A. Agent only | 20 | 194 | +7.0 pp |
+| B. eBPF only (Beyla, no injected agent) | 9 | 232 | not measured yet |
+| C. Both | 28 | 426 (about 339 if the HTTP histogram is taken from one side only) | not measured yet |
+
+### How the metrics reach VictoriaMetrics
+
+Beyla does not assume vmagent, and the agent does not either. Both only expose data: Beyla a Prometheus endpoint (`:9400`) or OTLP push, the agent a Prometheus endpoint (`:9464`) or OTLP push. Something must pull or receive it, and that can be vmagent, an OTel Collector, or (for OTLP push only) VictoriaMetrics itself. VictoriaMetrics accepts OTLP at `/opentelemetry/v1/metrics` (single node) and `/insert/<tenant>/opentelemetry/v1/metrics` (vminsert); a collector can push there with the `otlphttp` exporter. In our measurements vmagent scraped both endpoints (Beyla needed `honor_labels` because it sets `job` / `instance` itself).
+
+Three setups on the same clean service. Dotted lines are not data flow. Red marks what reaches VictoriaMetrics twice in setup C.
+
+```plantuml
+@startuml
+title Metric paths: microservice (left) to VictoriaMetrics (right)
+skinparam componentStyle rectangle
+skinparam defaultFontSize 12
+left to right direction
+
+rectangle "A. OTel Java agent only" as A {
+  component "Service (JVM)\n+ OTel Java agent\nHTTP RED, JVM, DB pool" as a_app #lightblue
+  component "vmagent or\nOTel Collector" as a_col
+}
+
+rectangle "B. eBPF only (pure, no injected agent)" as B {
+  component "Service (JVM)\nunchanged" as b_app
+  component "Beyla / OBI + eBPF probes\nHTTP RED, body sizes, process" as b_obi #lightgreen
+  component "vmagent or\nOTel Collector" as b_col
+}
+
+rectangle "C. Agent + pure eBPF" as C {
+  component "Service (JVM)\n+ OTel Java agent\nJVM, DB pool, HTTP RED" as c_app #lightblue
+  component "Beyla / OBI + eBPF probes\nHTTP RED, body sizes, process" as c_obi #lightgreen
+  component "vmagent or\nOTel Collector\n(two sources)" as c_col
+}
+
+node "VictoriaMetrics cluster" as vm {
+  component "vminsert" as vi
+  database "vmstorage" as vs
+  component "vmselect" as vsel
+}
+
+a_app -> a_col : Prometheus :9464\nor OTLP push
+b_obi -> b_col : Prometheus :9400\nor OTLP push
+b_app .. b_obi : observed from the kernel
+c_app -[#red]-> c_col : HTTP RED + JVM + DB pool
+c_obi -[#red]-> c_col : HTTP RED + body sizes + process
+c_obi .. c_app : observes
+
+a_col --> vi : remote write / OTLP
+b_col --> vi : remote write / OTLP
+c_col --> vi : remote write / OTLP
+vi --> vs
+vs --> vsel
+
+note bottom of C
+  Duplicate in C (red): http.server.request.duration
+  = 85 + 90 series paid twice.
+  Unique: agent JVM and DB pool; OBI body sizes and process.*
+end note
+@enduml
+```
+
+### vmagent or OpenTelemetry Collector?
+
+Yes, the Collector can replace vmagent for metrics, with trade-offs. vmagent column checked against the vmagent docs; Collector column is general knowledge of the contrib distribution (not re-verified here).
+
+| Function | vmagent | OpenTelemetry Collector (contrib) |
+|---|---|---|
+| Signals | metrics only | metrics, traces, logs |
+| Pull (scrape) | native Prometheus scrape configs, all Prometheus service discovery | `prometheus` receiver (embedded Prometheus scraper, same discovery); a separate scrape config inside the collector YAML |
+| Push in | Prometheus remote write, OTLP over HTTP, InfluxDB, Graphite, Datadog, and more | OTLP over gRPC and HTTP, and hundreds of receivers |
+| Label / data editing | Prometheus relabeling, global and per destination | processors: `attributes`, `resource`, `filter`, `transform` (OTTL), `metricstransform` |
+| Aggregation, dedup | built-in streaming aggregation and deduplication | limited (`interval`, `cumulativetodelta`, `deltatocumulative`) |
+| Buffering when VM is down | on-disk queue, size cap per URL, on by default | in-memory queue and retry; persistent queue needs the `file_storage` extension |
+| Several destinations | replicate or shard per URL, per-destination relabeling | several exporters in a pipeline (fan-out) |
+| Cardinality protection | per-target limits, hourly and daily series limits | none built in |
+| To VictoriaMetrics | remote write (native) | `prometheusremotewrite` or `otlphttp` exporter |
+| Histogram / temporality handling | passes data as it is | can convert (delta to cumulative), needs care with OTLP delta |
+| Cost | not measurable on the app side (< 1 µs/req in our runs) | not measured in this task |
+
+- **Metrics only, Prometheus-style:** vmagent is simpler and safer (disk buffer, series limits, aggregation).
+- **Traces or logs in the same design:** the Collector is needed anyway, and it can also carry the metrics, so one component instead of two.
+- **Mixed designs are common:** vmagent for scraping metrics, Collector for traces.
+
+### Metrics and traces together
+
+The agent captures the traces (Java is where eBPF traces are weakest, see section 5); eBPF captures the metrics. The agent's own metrics are turned off (`otel.metrics.exporter=none`), so the only duplicate of setup C disappears: the HTTP RED histogram then comes from eBPF alone.
+
+```plantuml
+@startuml
+title Traces + metrics: elements and flows
+skinparam componentStyle rectangle
+skinparam defaultFontSize 12
+left to right direction
+
+node "Host / pod" {
+  node "Linux kernel" {
+    component "eBPF probes" as probes
+  }
+  component "Service (JVM)\n+ OTel Java agent\ntraces only (metrics exporter off)" as svc #lightblue
+  component "Beyla / OBI\nmetrics only: HTTP RED, body sizes,\nprocess; pure eBPF, no injected agent" as obi #lightgreen
+}
+
+component "OTel Collector\ntraces pipeline: otlp receiver, batch, otlp exporter\nmetrics pipeline: prometheus receiver (or otlp),\nprometheusremotewrite or otlphttp exporter" as col #lightyellow
+component "vmagent\n(option: scrapes Beyla :9400)" as vma
+
+node "Backends" {
+  component "Trace backend\n(VictoriaTraces, Jaeger or Tempo;\nnot chosen in this task)" as tb
+  node "VictoriaMetrics cluster" as vm {
+    component "vminsert" as vi
+    database "vmstorage" as vs
+    component "vmselect" as vsel
+  }
+}
+
+probes ..> obi : socket and HTTP events
+svc -[#blue]-> col : OTLP traces
+obi -[#green]-> col : Prometheus :9400 scrape or OTLP push
+col -[#blue]-> tb : traces
+col -[#green]-> vi : metrics, remote write or OTLP
+obi ..> vma : option 2
+vma ..> vi : option 2, remote write
+vi --> vs
+vs --> vsel
+
+note bottom of col
+  Option 1: one Collector carries both signals (vmagent not needed).
+  Option 2: Collector for traces, vmagent for metrics (dotted).
+  vmagent cannot carry traces.
+  No exemplars link eBPF metrics to agent traces today (OBI: not started).
+end note
+@enduml
+```
+
+## 8. Extra option, not in scope: Beyla with its own Java agent
+
+By default Beyla loads its own Java agent into the JVM (log line `injecting OpenTelemetry eBPF instrumentation for Java process`; distribution `opentelemetry-ebpf-instrumentation`) and exports JVM runtime metrics from it. The setting is `OTEL_EBPF_JAVAAGENT_ENABLED` (yaml `javaagent.enabled`). This mode makes eBPF no longer agent-free and duplicates the OTel agent's JVM metrics when both run. It is **not measured and not described further**; all comparisons in this task use Beyla as an eBPF filter only.
 
 ## Sources
 

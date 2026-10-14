@@ -1,6 +1,8 @@
 # Task 09 — tests: what is measured and how
 
-*2026-10-14 (revised 09:55 after the Micrometer requirement in task.md, see [changelog](../../plan/09-metrics-capturing/changelog.md)). Environment: [setup.md](setup.md). Step 1 = Java, agent mode. Status: contracts done for 40%; cost matrix to be re-run on the clean app.*
+*2026-10-14. Environment: [setup.md](setup.md). Results: [results.md](results.md). Step 1 = Java, agent mode. **Status: all phases of §6 done on 2026-10-14 (11:00–19:15), 0 failed runs.** Changes of task.md: [changelog](../../plan/09-metrics-capturing/changelog.md).*
+
+> **Scope (task.md):** Beyla is an eBPF filter only, without its injected Java agent. The `obi` and `obi+otelm` runs of this plan were taken with the default Beyla, which injects its Java agent; their cost results are therefore not used. Pure-eBPF cost needs a rerun of `obi` and `obi+otelm` with `OTEL_EBPF_JAVAAGENT_ENABLED=false` (see §7).
 
 ## 1. Questions
 
@@ -39,7 +41,7 @@ Jar counts per build are reported next to the results (classpath size costs CPU 
 | Task | Test | Variants | Load | Est. time | State |
 |---|---|---|---|---|---|
 | **1** | **Contract table**: one row per metric, columns agent / Micrometer / eBPF, each with name, version, OTel contract version ([contracts.md](contracts.md) §0) | `otelm`, `mm`, `obi` (+ `mm+otelm`) | scrapes at 20 / 40 / 60%, plus errors (4xx / 5xx) | 1.5 h + install | agent and Micrometer columns measured; **eBPF column from documentation only** until Beyla / OBI is installed |
-| **2** | **Positioning of eBPF vs agent / vmagent** in the industry (Datadog, Dynatrace, Grafana Labs, OTel), metrics first, then logs + traces; takeaways in [ebpf-positioning.md](ebpf-positioning.md) §6 | desk research | – | done | done; the test of the hybrid is `obi+otelm` below |
+| **2** | **Positioning of eBPF vs agent / vmagent** in the industry (Datadog, Dynatrace, Grafana Labs, OTel), metrics first, then logs + traces; takeaways in [ebpf-positioning.md](ebpf-positioning.md) §5 | desk research | – | done | done; the test of the hybrid is `obi+otelm` below |
 | 3 | Volumetrics: series, bytes per scrape, samples per second, growth with load | scrapes of the matrix runs that have a target | 20 / 40 / 60% | from matrix | – |
 | 4 | Cost of all means of capturing: CPU, RAM, latency, split by part | §5 | 20 / 40 / 60%, 2 reps | ≈ 6.9 h | legacy series at 40% rep 1 done |
 | – | Storage off vs on (decides the store of the matrix) | `otelm` with `null` and `full` | 40%, 2 reps | 0.4 h | `mm+otelm-full` rep 1 done |
@@ -53,45 +55,74 @@ Jar counts per build are reported next to the results (classpath size costs CPU 
 | `base` | clean | – | – | – | – | 20 / 40 / 60 | reference |
 | `mm` | Micrometer | – | – | – | Micrometer | 20 / 40 / 60 | Micrometer mode |
 | `otelm` | clean | yes | – | – | agent | 20 / 40 / 60 | agent metrics mode |
-| `obi` | clean | – | – | Beyla / OBI | eBPF | 20 / 40 / 60 | eBPF mode |
-| `obi+otelm` | clean | yes | – | Beyla / OBI | both | 20 / 40 / 60 | **the hybrid the vendors recommend** (Task 2) |
-| `legacy` | legacy | – | – | – | – | 40 | cost of the embedded Micrometer (`legacy` − `base`) |
+| `obi` | clean | – | – | Beyla | eBPF | 20 / 40 / 60 | eBPF mode |
+| `obi+otelm` | clean | yes | – | Beyla | both | 20 / 40 / 60 | **the hybrid the vendors recommend** (Task 2) |
+| `legacy` | legacy | – | – | – | – | 40 | cost of the embedded Micrometer |
 | `tr` | clean | – | yes | – | – | 40 | traces alone (cross-check with task 01) |
 | `tr+otelm` | clean | yes | yes | – | agent | 40 | traces + metrics |
 | `mm+otelm` | Micrometer | yes | – | – | both | 40 | bridge, contract only |
+| `mm+otelm-full` | Micrometer | yes | – | – | both, store = VM | 40 | storage on vs off (pairs with `mm+otelm`) |
 
-5 variants × 3 levels × 2 reps = 30 runs, 4 variants × 40% × 2 reps = 8 runs, plus the storage check `otelm-full` 2 runs: **40 runs ≈ 6.9 h.**
+### Already measured (2026-10-14 08:52–10:35, 40%, legacy or Micrometer app) and kept
+
+| Run | Reps | Use |
+|---|---|---|
+| `legacy` (was `base`) | 2 | complete |
+| `mm` | 2 | complete |
+| `mm+otelm`, `mm+otelm-full` | 1 + 1 | storage pair, rep 2 needed |
+| `otelm`, `tr`, `tr+otelm` on the legacy app | 1 each | extra data only, re-run on the clean app |
+
+Beyla v3.36.0 is already on this host (`/opt/perf/beyla` in the `Ubuntu-24.04-ebpf` distro, task 06): it is copied, **no download and no networking change** are needed.
+
+## 6. Plan for the remaining 10 hours (proposal, nothing started)
+
+Budget: step 1 = 10 h of tests. Used: 1.7 h (08:52–10:35). Remaining: 8.3 h. Order = priority: contracts first, then cost by level.
+
+| # | Phase | Content | Runs | Time |
+|---|---|---|---|---|
+| 0 | **Preparation** (no measurement) | copy Beyla from the ebpf distro; build the **clean** app (offline Maven, no actuator, check the jar list); `run-one09.sh`: `APP=clean\|legacy\|mm`, `OBI=0\|1` (Beyla on vCPU 14, Prometheus endpoint, its CPU sampled); `run-matrix09.sh` variants; error mix for k6 | 0 | 0.8 h |
+| 1 | **Smoke** of the three new variants (`base`, `obi`, `obi+otelm`), 60 + 60 s | 3 short | 0.2 h |
+| 2 | **Contract extras**: errors (4xx / 5xx) traffic, scrape of `otelm`, `mm`, `obi`, 60 + 120 s | 3 short | 0.4 h |
+| 3 | **40% level**, 2 reps: `base`, `otelm`, `obi`, `obi+otelm`, `tr`, `tr+otelm` (6 × 2) + `mm+otelm` rep 2 + `mm+otelm-full` rep 2 | 14 | 2.4 h |
+| 4 | **60% level**, 2 reps: `base`, `mm`, `otelm`, `obi`, `obi+otelm` | 10 | 1.7 h |
+| 5 | **20% level**, 2 reps: same five | 10 | 1.7 h |
+| – | Analysis between phases (contracts.md refresh, costs) runs while the next phase measures; **not on the VM's cores** | – | – |
+| | **Total** | 34 + 6 short | **7.2 h** (+ 1.1 h buffer) |
+
+After phase 3, contracts and the 40% costs are complete. If time is short, phase 5 drops to one rep (saves 0.85 h), then to nothing. Optional if time is left: `legacy` and `tr` at 60% (4 runs, 0.7 h), a third rep at 40% for the five main variants (0.85 h).
+
+### Before any run (checks, not runs)
+
+| Check | Why |
+|---|---|
+| `.wslconfig` is NAT, no VPN change | measurements are in NAT mode |
+| stop the stale `watch progress-java.sh` (task 08, started 09:28) | it polls every 30 s during runs |
+| Docker Desktop stays stopped | as in the earlier campaigns |
+| app is cold-started per run | the scripts already do this |
 
 ### Corrections to the earlier proposals
 
 | Earlier | Now | Why |
 |---|---|---|
 | (08:52) `base` on the app with Micrometer inside; 7 variants | `base` = clean app, old app = `legacy`; 6 variants | task.md: remove Micrometer |
-| (09:55) matrix without eBPF | `obi` and `obi+otelm` added; `legacy`, `tr`, `tr+otelm`, `mm+otelm` only at 40% | Task 4 "all means"; keeps the total at ~7 h |
-| (09:55) storage check at 40% | unchanged | – |
+| (09:55) no eBPF in the matrix | `obi`, `obi+otelm` added; `legacy`, `tr`, `tr+otelm`, `mm+otelm` only at 40% | Task 4 "all means" |
+| (09:55) storage check on `otelm` | pair `mm+otelm` / `mm+otelm-full`, 2 reps (rep 1 exists) | saves 2 runs |
+| (10:35) install Beyla / OBI via mirrored networking | copy Beyla v3.36.0 from the ebpf distro | no `wsl --shutdown`, no internet |
 
-### State of the runs started at 08:52 (40%, rep 1, all on the legacy app)
-
-| Run | Use |
-|---|---|
-| `base` | = `legacy` (valid) |
-| `mm`, `mm+otelm`, `mm+otelm-full` | valid as they are (Micrometer app) |
-| `otelm`, `tr`, `tr+otelm` | legacy series, extra data: agent cost on top of the embedded Micrometer; to be re-run on the clean app |
-
-Not yet possible: `obi`, `obi+otelm` (Beyla / OBI not installed; downloading needs mirrored networking, which means `wsl --shutdown` and stops a running matrix).
-
-## 6. Later steps (not in this one)
+## 7. Later steps (not in this one)
 
 | Step | Content |
 |---|---|
 | Native mode (Java) | native image with OTel metrics through the SDK / starter, native Micrometer; same variants |
+| OBI v0.14 vs Beyla v3.36 | the newer OBI binary (needs a download) |
 | Go | library vs eBPF: cost and contracts |
-| eBPF vs vmagent | can eBPF replace vmagent, or show that vmagent is essential (new in task.md, 2026-10-14) |
+| eBPF cost rerun | `obi`, `obi+otelm` at 20 / 40 / 60% with `OTEL_EBPF_JAVAAGENT_ENABLED=false` (pure eBPF); check that no agent is loaded |
+| eBPF vs vmagent | can eBPF replace vmagent, or show that vmagent is essential (task.md) |
 
-## 7. Open points
+## 8. Open points (for approval)
 
 | Point | Proposal |
 |---|---|
 | Run length | 240 + 360 s instead of 900 + 900 s, to fit 10 h |
-| Reps | 2 per level (as before) |
-| Running matrix | stop it after the current run, build the clean app, re-run the clean variants (building during a run would disturb it) |
+| Reps | 2 per level |
+| Start | phase 0 needs approval (builds and copies in WSL, no measurement); every measurement phase needs its own approval |

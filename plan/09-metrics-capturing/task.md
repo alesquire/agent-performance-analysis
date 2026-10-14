@@ -11,7 +11,9 @@ We need to extend our Java test application with everything related to a metrics
 * If there are already some embedded metrics capturing in the sample application (Micrometer)- they should be removed from code base. But we can make a comparison of agent, native and Micrometer modes
 
 We'll start from the survey step-try to capture all the low-hanging fruits, then analyze the results and decide where to go next.
-Start with Java. Prepare a Sample app + VM stack. We need to understand how to switch off metrics storage in the same manner we did for traces collector. We collect traces and send them to /dev/null. The same here - metrics themselves are required only to capture the contract, 
+Start with Java. Prepare a Sample app + VM stack. We need to understand how to switch off metrics storage in the same manner we did for traces collector. We collect traces and send them to /dev/null. The same here - metrics themselves are required only to capture the contract.
+
+For all our measurements and comparisons we assume that Beyla doesn't inject its own Java agent. It acts only as an eBPF filter. 
 
 ### Tasks
 1. compare metric contracts. I expect at least the following table:

@@ -11,25 +11,27 @@
 | **Do the values agree?** | Yes: requests, threads, classes, CPU time, memory equal (±0.3%). **Agent HTTP time is 6.5% higher** (different measuring point); GC events differ by 5 (0.8%) (§C). |
 | **Is the latency distribution usable?** | **No in both**: the agent's semconv buckets put 99.99% of requests in the first bucket (≤ 5 ms); Micrometer exposes count / sum / max only (§D). |
 | **What does the bridge do?** | +72 names, 366 series, 92 KB. Renames (`ns` → `nanoseconds`, `_max` moved), **turns summaries into `+Inf`-only histograms**, and puts two label shapes into `jvm_memory_*` (a `sum()` doubles memory) (§E). |
-| **Identity** | The agent adds `target_info` (19 resource labels, 1.5 KB) and `otel_scope_*` labels = 40% of scrape bytes; Micrometer has none (§F). |
+| **What does eBPF (Beyla v3.36.0, filter only) report?** | 12 names, 236 series, 70 KB. HTTP histograms with semconv names (+ body sizes, `server.address` / `server.port`) and `process_*`. **No JVM metrics** (those need an agent), no DB-client metrics, no error label (§N, §P). |
+| **How do they label errors?** | Agent: `error_type=500` for 5xx, 404 not flagged. Micrometer: exception class + `outcome`. **Beyla: no error label, and an unmatched path becomes the route** (`/does-not-exist`): unbounded cardinality for scanning traffic (§P). |
+| **Identity** | The agent adds `target_info` (19 resource labels, 1.5 KB) and `otel_scope_*` labels = 40% of scrape bytes; Micrometer has none; **Beyla sets `job` / `instance` itself** (vmagent needs `honor_labels`) (§F, §N). |
 
 ## 0. Contract table (task item 1)
 
-One row per metric: 20 rows line up agent and Micrometer, the others exist in one source only. Types: g gauge, c counter, h histogram, s summary. **◇ = eBPF names are from the OBI exported-metrics documentation (◇ᴮ: Beyla documentation only), not measured: Beyla / OBI is not installed.** Agent and native are assumed equivalent (task.md).
+One row per metric: 20 rows line up agent and Micrometer (and eBPF where it has the metric), the others exist in one source only. Types: g gauge, c counter, h histogram, s summary. eBPF cells are measured (Beyla scrape); **◇ = documented by OBI but not seen in the scrape**. Agent and native are assumed equivalent (task.md).
 
-| | Agent | Micrometer | eBPF (Beyla / OBI) |
+| | Agent | Micrometer | eBPF (Beyla) |
 |---|---|---|---|
-| **Source** | OpenTelemetry Java agent (also the model for the native build: same contract assumed) | Micrometer with the Prometheus registry (Spring Boot Actuator) | OpenTelemetry eBPF Instrumentation (OBI); Beyla is Grafana's distribution of it |
-| **Version** | javaagent **2.31.1**, OTel SDK 1.65.0 | Micrometer **1.17.0**, Spring Boot 4.1.0 | **not installed**. Latest on GitHub 2026-10-14: OBI **v0.14.0** (v1.0.0-rc.1 pre-release), Beyla **v3.38.0** (embeds OBI). The measured version will be recorded from the install |
-| **OTel contract it follows** | semconv **1.41.0** (declared as schema URL by the HTTP scope `tomcat-10.0`); JVM and Hikari scopes declare none, names follow the stable JVM / DB-pool conventions | **none**: Micrometer naming (`jvm_*`, `http_server_requests_*`, `hikaricp_*`); not OTel | OBI publishes its **own telemetry schema** (0.14.0; kept by v1.0.0-rc.1): HTTP server / client and SQL client groups stable, gRPC release candidate, the rest development. Semconv version not stated; names follow semconv (`http.server.request.duration`, `jvm.memory.*`, `db.client.operation.duration`) |
-| **Evidence** | scrape (`raw/contracts/otelm`) | scrape (`raw/contracts/mm`) | ◇ OBI documentation (exported-metrics page), not measured; ◇ᴮ Beyla documentation only |
-| **Area / metric** | name (type) | name (type) | name ◇ |
-| HTTP server latency | `http_server_request_duration_seconds` (h) | `http_server_requests_seconds` (s) | `http_server_request_duration_seconds` ◇ |
+| **Source** | OpenTelemetry Java agent (also the model for the native build: same contract assumed) | Micrometer with the Prometheus registry (Spring Boot Actuator) | Grafana Beyla (eBPF); built from the OpenTelemetry eBPF Instrumentation (OBI) |
+| **Version** | javaagent **2.31.1**, OTel SDK 1.65.0 | Micrometer **1.17.0**, Spring Boot 4.1.0 | Beyla **v3.36.0** (revision f956ea2); its OBI version is not reported by the binary |
+| **OTel contract it follows** | semconv **1.41.0** (declared as schema URL by the HTTP scope `tomcat-10.0`); JVM and Hikari scopes declare none, names follow the stable JVM / DB-pool conventions | **none**: Micrometer naming (`jvm_*`, `http_server_requests_*`, `hikaricp_*`); not OTel | OBI publishes its **own telemetry schema** (0.14.0 for OBI v0.14); the scrape carries no schema URL and no scope labels. Names follow semconv (`http.server.request.duration`, `process.*`); some differ in the Prometheus unit suffix (`process_cpu_utilization_ratio`) |
+| **Evidence** | scrape (`raw/contracts/otelm`) | scrape (`raw/contracts/mm`) | scrape (`raw/contracts-pure/obi`: default Beyla scrape without the `jvm_*` series of its injected agent, out of scope), Prometheus endpoint :9400 |
+| **Area / metric** | name (type) | name (type) | name (type) |
+| HTTP server latency | `http_server_request_duration_seconds` (h) | `http_server_requests_seconds` (s) | `http_server_request_duration_seconds` (h) |
 | HTTP in flight | – | `http_server_requests_active_seconds` (s) | – |
-| JVM memory used | `jvm_memory_used_bytes` (g) | `jvm_memory_used_bytes` (g) | `jvm_memory_used_bytes` ◇ |
-| JVM memory committed | `jvm_memory_committed_bytes` (g) | `jvm_memory_committed_bytes` (g) | `jvm_memory_committed_bytes` ◇ |
-| JVM memory max | `jvm_memory_limit_bytes` (g) | `jvm_memory_max_bytes` (g) | `jvm_memory_limit_bytes` ◇ |
-| JVM memory after GC | `jvm_memory_used_after_last_gc_bytes` (g) | `jvm_memory_usage_after_gc` (g) | `jvm_memory_used_after_last_gc_bytes` ◇ |
+| JVM memory used | `jvm_memory_used_bytes` (g) | `jvm_memory_used_bytes` (g) | – |
+| JVM memory committed | `jvm_memory_committed_bytes` (g) | `jvm_memory_committed_bytes` (g) | – |
+| JVM memory max | `jvm_memory_limit_bytes` (g) | `jvm_memory_max_bytes` (g) | – |
+| JVM memory after GC | `jvm_memory_used_after_last_gc_bytes` (g) | `jvm_memory_usage_after_gc` (g) | – |
 | GC pauses | `jvm_gc_duration_seconds` (h) | `jvm_gc_pause_seconds` (s) | – |
 | GC pauses | – | `jvm_gc_concurrent_phase_time_seconds` (s) | – |
 | GC volumes | – | `jvm_gc_live_data_size_bytes` (g) | – |
@@ -45,8 +47,8 @@ One row per metric: 20 rows line up agent and Micrometer, the others exist in on
 | Classes | `jvm_class_count` (g) | `jvm_classes_loaded_classes` (g) | – |
 | Classes | `jvm_class_loaded_total` (c) | `jvm_classes_loaded_count_classes_total` (c) | – |
 | Classes | `jvm_class_unloaded_total` (c) | `jvm_classes_unloaded_classes_total` (c) | – |
-| CPU time | `jvm_cpu_time_seconds_total` (c) | `process_cpu_time_ns_total` (c) | `process_cpu_time_seconds_total` ◇ᴮ |
-| CPU utilisation | `jvm_cpu_recent_utilization` (g) | `process_cpu_usage` (g) | `process_cpu_utilization_ratio` ◇ᴮ |
+| CPU time | `jvm_cpu_time_seconds_total` (c) | `process_cpu_time_ns_total` (c) | – |
+| CPU utilisation | `jvm_cpu_recent_utilization` (g) | `process_cpu_usage` (g) | – |
 | CPU utilisation | – | `system_cpu_usage` (g) | – |
 | CPU count / load | `jvm_cpu_count` (g) | `system_cpu_count` (g) | – |
 | CPU count / load | – | `system_load_average_1m` (g) | – |
@@ -93,21 +95,25 @@ One row per metric: 20 rows line up agent and Micrometer, the others exist in on
 | Logging, app, disk | – | `disk_total_bytes` (g) | – |
 | Logging, app, disk | – | `logback_events_total` (c) | – |
 | Resource identity | `target_info` (g) | – | – |
-| JVM | – | – | jvm class / thread / CPU metrics since v0.13 (names not documented) ◇ |
-| HTTP server | – | – | `http_server_request_body_size_bytes` ◇ |
-| HTTP server | – | – | `http_server_response_body_size_bytes` ◇ |
+| HTTP server | – | – | `http_server_request_body_size_bytes` (h) |
+| HTTP server | – | – | `http_server_response_body_size_bytes` (h) |
 | HTTP client | – | – | `http_client_request_duration_seconds` ◇ |
 | HTTP client | – | – | `http_client_request_body_size_bytes` ◇ |
 | HTTP client | – | – | `http_client_response_body_size_bytes` ◇ |
 | RPC | – | – | `rpc_server_call_duration_seconds` ◇ |
 | RPC | – | – | `rpc_client_call_duration_seconds` ◇ |
-| Process | – | – | `process_memory_usage_bytes` ◇ᴮ |
-| Process | – | – | `process_memory_virtual_bytes` ◇ᴮ |
-| Process | – | – | `process_disk_io_bytes_total` ◇ᴮ |
-| Process | – | – | `process_network_io_bytes_total` ◇ᴮ |
+| Process | – | – | `process_cpu_time_seconds_total` (c) |
+| Process | – | – | `process_cpu_utilization_ratio` (g) |
+| Process | – | – | `process_disk_io_bytes_total` (c) |
+| Process | – | – | `process_memory_usage_bytes` (g) |
+| Process | – | – | `process_memory_virtual_bytes` (g) |
+| Process | – | – | `process_network_io_bytes_total` (c) |
 | Network | – | – | `obi_network_flow_bytes_total` ◇ |
 | Network | – | – | `obi_network_flow_packets_total` ◇ |
 | Network | – | – | `obi_stat_tcp_rtt_seconds` ◇ |
+| Beyla | – | – | `beyla_build_info` (g) |
+| Resource / exporter | – | – | `promhttp_metric_handler_errors_total` (c) |
+| Resource / exporter | – | – | `target_info` (g) |
 | other | – | `hikaricp_connections_acquire_seconds_max` (g) | – |
 | other | – | `hikaricp_connections_creation_seconds_max` (g) | – |
 | other | – | `hikaricp_connections_usage_seconds_max` (g) | – |
@@ -159,7 +165,7 @@ Not in the map: agent 0 (–), Micrometer 10 (`hikaricp_connections_acquire_seco
 | Memory max | as memory; `limit` only where defined | `jvm_memory_pool_name`: CodeHeap 'non-nmethods', CodeHeap 'non-profiled nmethods', CodeHeap 'profiled nmethods', Compressed Class Space …; `jvm_memory_type`: heap, non_heap | `area`: heap, nonheap; `id`: CodeHeap 'non-nmethods', CodeHeap 'non-profiled nmethods', CodeHeap 'profiled nmethods', Compressed Class Space … |
 | GC | `jvm.gc.name` (`G1 Young Generation`), `jvm.gc.action` (`end of minor GC`), `jvm.gc.cause` (opt-in) | `jvm_gc_action`: end of concurrent GC pause, end of minor GC; `jvm_gc_name`: G1 Concurrent GC, G1 Young Generation | `action`: end of minor GC; `cause`: CodeCache GC Threshold, G1 Evacuation Pause; `gc`: G1 Young Generation |
 | Threads | `jvm.thread.daemon` (bool), `jvm.thread.state` = `blocked` `new` `runnable` `terminated` `timed_waiting` `waiting` | `jvm_thread_daemon`: false, true; `jvm_thread_state`: runnable, timed_waiting, waiting | `state`: blocked, new, runnable, terminated … |
-| DB pool | `db.client.connection.pool.name`, `db.client.connection.state` = `idle` / `used` | `pool_name`: 3e7f68f0-3738-4104-b51d-3758939269b9; `state`: idle, used | `pool`: HikariPool-1 |
+| DB pool | `db.client.connection.pool.name`, `db.client.connection.state` = `idle` / `used` | `pool_name`: febdea27-58a1-4773-a2de-41c8a195fcfd; `state`: idle, used | `pool`: HikariPool-1 |
 
 Observations (from the scrapes):
 
@@ -197,7 +203,7 @@ Agent column = the agent's own metrics; Micrometer column = the Micrometer endpo
 | Micrometer HTTP, GC, pools, Spring Data | summary | count, sum (+ `_max` gauge); no quantiles, no buckets |
 | Bridge: the same 6 families | histogram | only `+Inf` (count and sum, no distribution) |
 
-At this load **99.991% of the agent's HTTP requests are in the first bucket (≤ 5 ms)**: the semconv default buckets give no latency distribution for a service this fast.
+At this load **99.992% of the agent's HTTP requests are in the first bucket (≤ 5 ms)**: the semconv default buckets give no latency distribution for a service this fast.
 
 ## E. What the Micrometer bridge does to the Micrometer metrics
 
@@ -227,9 +233,58 @@ Same quantity under two names in the bridge scrape: threads (jvm_threads_live_th
 
 | | Agent | Micrometer | Bridge |
 |---|---|---|---|
-| Resource attributes | `target_info` with 19 labels, 1514 bytes (incl. `service.name`, `service.instance.id`, `process.command_args`) | none: identity only from the scrape (`job`, `instance`) | as agent |
+| Resource attributes | `target_info` with 19 labels, 1515 bytes (incl. `service.name`, `service.instance.id`, `process.command_args`) | none: identity only from the scrape (`job`, `instance`) | as agent |
 | Scope labels (`otel_scope_*`) | 40% of the scrape bytes | none | 40% |
 | Bytes per series line | 276 | 143 | 256 |
+
+## N. eBPF (Beyla) against the agent
+
+Beyla scrape: 12 metric names, 236 series, 70 KB (agent: 21 names, 195 series, 53 KB). Features of the measured scrape: `application`, `application_process`.
+
+Scope: Beyla acts as an eBPF filter only, it does not load a Java agent into the service. The scrapes were taken with default Beyla, so every `jvm_*` series (they come from the agent Beyla injects) was removed before the comparison; HTTP and process series are not affected by this. The injecting mode is not measured or described here ([ebpf-positioning.md](ebpf-positioning.md)).
+
+JVM metrics: **none from eBPF**; the OTel agent is the only JVM source.
+
+### HTTP and process
+
+| | Agent | Beyla |
+|---|---|---|
+| HTTP labels | http_request_method, http_response_status_code, http_route, network_protocol_version, url_scheme | http_request_method, http_response_status_code, http_route, server_address, server_port, url_scheme |
+| HTTP series | 85 | 90 |
+| Body sizes | no | `http_server_request_body_size_bytes`, `http_server_response_body_size_bytes` |
+| Process metrics | no `process_*` | `process_cpu_time_seconds_total`, `process_cpu_utilization_ratio`, `process_memory_*`, `process_disk_io_*`, `process_network_io_*` (labels: pid, command, owner) |
+| DB client metrics | pool metrics (`db_client_connections_*`) | **none** (no `db_client_operation_duration_seconds` seen in the scrape) |
+
+### Do the values agree? (same run, agent and Beyla scraped together)
+
+| Quantity | Agent | Beyla | Beyla vs agent |
+|---|---|---|---|
+| HTTP requests (count) | 1,878,235 | 1,878,079 | -0.008% |
+| HTTP mean latency (ms) | 0.355 | 0.360 | +1.3% |
+
+HTTP latency is measured at different points: the agent inside Tomcat, Beyla on the wire (client-visible time).
+
+### Identity
+
+Beyla sets `job` (= service name) and `instance` (`host:pid`) **itself** on every series. A scraper that does not honour labels (vmagent default) renames them to `exported_job` / `exported_instance`; the scrape config needs `honor_labels: true` for this source.
+
+## P. Error traffic (404 / 500): how each source labels it
+
+Run `contract-errors`: 40% load with 20% error requests (`/oups` 500, unknown owner 500, unknown path 404), 60 + 120 s.
+
+| Source | Status | Route label (value) | Error labels | Count |
+|---|---|---|---|---|
+| Agent | 404 | `/**` | – | 36,828 |
+| Agent | 500 | `/oups` | error_type=500 | 55,042 |
+| Agent | 500 | `/owners/{ownerId}` | error_type=500 | 23,039 |
+| Micrometer | 404 | `/**` | error=none, exception=none, outcome=CLIENT_ERROR | 36,743 |
+| Micrometer | 500 | `/oups` | error=RuntimeException, exception=RuntimeException, outcome=SERVER_ERROR | 55,095 |
+| Micrometer | 500 | `/owners/{ownerId}` | error=IllegalArgumentException, exception=IllegalArgumentException, outcome=SERVER_ERROR | 23,090 |
+| eBPF (Beyla) | 404 | `/does-not-exist` | – | 36,633 |
+| eBPF (Beyla) | 500 | `/oups` | – | 55,269 |
+| eBPF (Beyla) | 500 | `/owners/{ownerId}` | – | 22,994 |
+
+Distinct route values: Agent 7, Micrometer 8, eBPF (Beyla) 7.
 
 ## G. Overview of the three scrapes
 
