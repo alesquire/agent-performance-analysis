@@ -15,21 +15,21 @@
 
 ## 0. Contract table (task item 1)
 
-One row per metric: 20 rows line up agent and Micrometer, the others exist in one source only. Types: g gauge, c counter, h histogram, s summary. **◇ = eBPF names are from the Beyla / OBI documentation (OTel names converted to Prometheus), not measured: Beyla / OBI is not installed yet.** Agent and native are assumed equivalent (task.md).
+One row per metric: 20 rows line up agent and Micrometer, the others exist in one source only. Types: g gauge, c counter, h histogram, s summary. **◇ = eBPF names are from the OBI exported-metrics documentation (◇ᴮ: Beyla documentation only), not measured: Beyla / OBI is not installed.** Agent and native are assumed equivalent (task.md).
 
 | | Agent | Micrometer | eBPF (Beyla / OBI) |
 |---|---|---|---|
-| **Source** | OpenTelemetry Java agent (also the model for the native build: same contract assumed) | Micrometer with the Prometheus registry (Spring Boot Actuator) | Beyla / OpenTelemetry eBPF Instrumentation (OBI) |
-| **Version** | javaagent **2.31.1**, OTel SDK 1.65.0 | Micrometer **1.17.0**, Spring Boot 4.1.0 | **not installed yet** (Beyla / OBI; version to record) |
-| **OTel contract it follows** | semconv **1.41.0** (declared as schema URL by the HTTP scope `tomcat-10.0`); JVM and Hikari scopes declare none, names follow the stable JVM / DB-pool conventions | **none**: Micrometer naming (`jvm_*`, `http_server_requests_*`, `hikaricp_*`); not OTel | OBI: "latest stable OTel spec"; Beyla since v1.3.1 uses the stable HTTP names |
-| **Evidence** | scrape (`raw/contracts/otelm`) | scrape (`raw/contracts/mm`) | ◇ documentation only, not measured |
+| **Source** | OpenTelemetry Java agent (also the model for the native build: same contract assumed) | Micrometer with the Prometheus registry (Spring Boot Actuator) | OpenTelemetry eBPF Instrumentation (OBI); Beyla is Grafana's distribution of it |
+| **Version** | javaagent **2.31.1**, OTel SDK 1.65.0 | Micrometer **1.17.0**, Spring Boot 4.1.0 | **not installed**. Latest on GitHub 2026-10-14: OBI **v0.14.0** (v1.0.0-rc.1 pre-release), Beyla **v3.38.0** (embeds OBI). The measured version will be recorded from the install |
+| **OTel contract it follows** | semconv **1.41.0** (declared as schema URL by the HTTP scope `tomcat-10.0`); JVM and Hikari scopes declare none, names follow the stable JVM / DB-pool conventions | **none**: Micrometer naming (`jvm_*`, `http_server_requests_*`, `hikaricp_*`); not OTel | OBI publishes its **own telemetry schema** (0.14.0; kept by v1.0.0-rc.1): HTTP server / client and SQL client groups stable, gRPC release candidate, the rest development. Semconv version not stated; names follow semconv (`http.server.request.duration`, `jvm.memory.*`, `db.client.operation.duration`) |
+| **Evidence** | scrape (`raw/contracts/otelm`) | scrape (`raw/contracts/mm`) | ◇ OBI documentation (exported-metrics page), not measured; ◇ᴮ Beyla documentation only |
 | **Area / metric** | name (type) | name (type) | name ◇ |
 | HTTP server latency | `http_server_request_duration_seconds` (h) | `http_server_requests_seconds` (s) | `http_server_request_duration_seconds` ◇ |
 | HTTP in flight | – | `http_server_requests_active_seconds` (s) | – |
-| JVM memory used | `jvm_memory_used_bytes` (g) | `jvm_memory_used_bytes` (g) | – |
-| JVM memory committed | `jvm_memory_committed_bytes` (g) | `jvm_memory_committed_bytes` (g) | – |
-| JVM memory max | `jvm_memory_limit_bytes` (g) | `jvm_memory_max_bytes` (g) | – |
-| JVM memory after GC | `jvm_memory_used_after_last_gc_bytes` (g) | `jvm_memory_usage_after_gc` (g) | – |
+| JVM memory used | `jvm_memory_used_bytes` (g) | `jvm_memory_used_bytes` (g) | `jvm_memory_used_bytes` ◇ |
+| JVM memory committed | `jvm_memory_committed_bytes` (g) | `jvm_memory_committed_bytes` (g) | `jvm_memory_committed_bytes` ◇ |
+| JVM memory max | `jvm_memory_limit_bytes` (g) | `jvm_memory_max_bytes` (g) | `jvm_memory_limit_bytes` ◇ |
+| JVM memory after GC | `jvm_memory_used_after_last_gc_bytes` (g) | `jvm_memory_usage_after_gc` (g) | `jvm_memory_used_after_last_gc_bytes` ◇ |
 | GC pauses | `jvm_gc_duration_seconds` (h) | `jvm_gc_pause_seconds` (s) | – |
 | GC pauses | – | `jvm_gc_concurrent_phase_time_seconds` (s) | – |
 | GC volumes | – | `jvm_gc_live_data_size_bytes` (g) | – |
@@ -45,8 +45,8 @@ One row per metric: 20 rows line up agent and Micrometer, the others exist in on
 | Classes | `jvm_class_count` (g) | `jvm_classes_loaded_classes` (g) | – |
 | Classes | `jvm_class_loaded_total` (c) | `jvm_classes_loaded_count_classes_total` (c) | – |
 | Classes | `jvm_class_unloaded_total` (c) | `jvm_classes_unloaded_classes_total` (c) | – |
-| CPU time | `jvm_cpu_time_seconds_total` (c) | `process_cpu_time_ns_total` (c) | `process_cpu_time_seconds_total` ◇ |
-| CPU utilisation | `jvm_cpu_recent_utilization` (g) | `process_cpu_usage` (g) | `process_cpu_utilization_ratio` ◇ |
+| CPU time | `jvm_cpu_time_seconds_total` (c) | `process_cpu_time_ns_total` (c) | `process_cpu_time_seconds_total` ◇ᴮ |
+| CPU utilisation | `jvm_cpu_recent_utilization` (g) | `process_cpu_usage` (g) | `process_cpu_utilization_ratio` ◇ᴮ |
 | CPU utilisation | – | `system_cpu_usage` (g) | – |
 | CPU count / load | `jvm_cpu_count` (g) | `system_cpu_count` (g) | – |
 | CPU count / load | – | `system_load_average_1m` (g) | – |
@@ -72,6 +72,7 @@ One row per metric: 20 rows line up agent and Micrometer, the others exist in on
 | DB connection pool | – | `jdbc_connections_max` (g) | – |
 | DB connection pool | – | `jdbc_connections_min` (g) | – |
 | DB operations | – | – | `db_client_operation_duration_seconds` ◇ |
+| DB operations | – | – | `db_server_operation_duration_seconds` ◇ |
 | Spring Data | – | `spring_data_repository_invocations_seconds` (s) | – |
 | Tomcat, executors | – | `executor_active_threads` (g) | – |
 | Tomcat, executors | – | `executor_completed_tasks_total` (c) | – |
@@ -92,17 +93,21 @@ One row per metric: 20 rows line up agent and Micrometer, the others exist in on
 | Logging, app, disk | – | `disk_total_bytes` (g) | – |
 | Logging, app, disk | – | `logback_events_total` (c) | – |
 | Resource identity | `target_info` (g) | – | – |
+| JVM | – | – | jvm class / thread / CPU metrics since v0.13 (names not documented) ◇ |
 | HTTP server | – | – | `http_server_request_body_size_bytes` ◇ |
 | HTTP server | – | – | `http_server_response_body_size_bytes` ◇ |
 | HTTP client | – | – | `http_client_request_duration_seconds` ◇ |
 | HTTP client | – | – | `http_client_request_body_size_bytes` ◇ |
-| RPC | – | – | `rpc_server_duration_seconds` ◇ |
-| RPC | – | – | `rpc_client_duration_seconds` ◇ |
-| Process | – | – | `process_memory_usage_bytes` ◇ |
-| Process | – | – | `process_memory_virtual_bytes` ◇ |
-| Process | – | – | `process_disk_io_bytes_total` ◇ |
-| Process | – | – | `process_network_io_bytes_total` ◇ |
-| Network | – | – | `beyla_network_flow_bytes_total` ◇ |
+| HTTP client | – | – | `http_client_response_body_size_bytes` ◇ |
+| RPC | – | – | `rpc_server_call_duration_seconds` ◇ |
+| RPC | – | – | `rpc_client_call_duration_seconds` ◇ |
+| Process | – | – | `process_memory_usage_bytes` ◇ᴮ |
+| Process | – | – | `process_memory_virtual_bytes` ◇ᴮ |
+| Process | – | – | `process_disk_io_bytes_total` ◇ᴮ |
+| Process | – | – | `process_network_io_bytes_total` ◇ᴮ |
+| Network | – | – | `obi_network_flow_bytes_total` ◇ |
+| Network | – | – | `obi_network_flow_packets_total` ◇ |
+| Network | – | – | `obi_stat_tcp_rtt_seconds` ◇ |
 | other | – | `hikaricp_connections_acquire_seconds_max` (g) | – |
 | other | – | `hikaricp_connections_creation_seconds_max` (g) | – |
 | other | – | `hikaricp_connections_usage_seconds_max` (g) | – |

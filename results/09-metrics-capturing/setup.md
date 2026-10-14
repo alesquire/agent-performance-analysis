@@ -134,25 +134,23 @@ vma --> nul : remote write\nSTORE=null
 note bottom of beyla
   sees: http.server / client duration, rpc, db.client.operation.duration,
   process.*, network bytes - any language, no code
-  does NOT see: JVM heap / GC / threads, internal spans, custom metrics
+  JVM: memory, class, thread, CPU only (OBI 0.13+); no GC durations; no internal spans, custom metrics
   captures only: it does not scrape or ship, a scraper (vmagent) is still needed
   unless the backend takes OTLP directly
 end note
 @enduml
 ```
 
-Source: [`images/beyla-role.puml`](images/beyla-role.puml). PlantUML cannot be rendered offline on this host, so there is no PNG yet.
-
 | | In-process (agent, Micrometer) | eBPF (Beyla / OBI) |
 |---|---|---|
 | Sits | inside the JVM | in the kernel, outside the process |
 | Sees | JVM, framework, pool, custom meters | requests, DB calls, bytes on the wire; process and network metrics |
-| Misses | queue time before the app sees the request | JVM internals, internal spans, business metrics |
+| Misses | queue time before the app sees the request | most JVM runtime metrics (OBI has memory, class, thread, CPU only), internal spans, business metrics |
 | Contract | agent: semconv, narrow; Micrometer: own | semconv names (`http.server.request.duration`, `db.client.operation.duration`, `process.*`) |
 | Output | pull endpoint (here :9464, :8080) | Prometheus endpoint or OTLP push |
 | Role in the stack | source | **source only**: vmagent still scrapes it, unless the backend accepts OTLP |
 
-**Takeaway: Beyla replaces nothing in the JVM and nothing in the pipeline; it is a third, code-free source that fills the agent's gaps (DB operations, process) and lacks all `jvm.*`.** Planned use: a third source in the contract comparison and one more cost variant (`obi`); see [tests.md](tests.md).
+**Takeaway: Beyla replaces nothing in the JVM and nothing in the pipeline; it is a third, code-free source that fills the agent's gaps (DB operations, process) and overlaps it on JVM memory; GC and buffer metrics stay with the agent.** Planned use: a third source in the contract comparison and one more cost variant (`obi`); see [tests.md](tests.md).
 
 ## 6. Known gaps before measuring
 
