@@ -15,6 +15,11 @@ Start with Java. Prepare a Sample app + VM stack. We need to understand how to s
 
 For all our measurements and comparisons we assume that Beyla doesn't inject its own Java agent. It acts only as an eBPF filter. 
 
+Talking about eBPF as an technological approach we should deeply research its side effects and roles, how it is used in the industry. For example:
+* For some security checks (DataDog)
+* For low-level network monitoring, not seen from process level
+* some other functions 
+
 ### Tasks
 1. compare metric contracts. I expect at least the following table:
   * every row is a metric name
