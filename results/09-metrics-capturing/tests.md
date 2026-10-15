@@ -125,3 +125,45 @@ After phase 3, contracts and the 40% costs are complete. If time is short, phase
 | Run length | 240 + 360 s instead of 900 + 900 s, to fit 10 h |
 | Reps | 2 per level |
 | Start | phase 0 needs approval (builds and copies in WSL, no measurement); every measurement phase needs its own approval |
+
+## 9. Plan for the next 12 hours: traces + metrics (proposal, nothing started)
+
+**Questions.** (1) What does eBPF tracing cost on the Java service, next to the agent's tracing? (2) What does adding metrics to traces cost, for the agent and for eBPF? (3) What does the hybrid (agent traces + eBPF metrics, one owner per signal) cost? (4) One OTel Collector for traces and metrics vs the Collector for traces plus VMAgent for metrics: HW of the sources, of the eBPF process and of the collectors, split and merged end to end.
+
+**Setups** (clean Java app; traces always go to the Collector over OTLP; the Collector exports traces to the `nop` sink as in tasks 01–08 and metrics to the remote-write stub):
+
+| # | Variant | Traces from | Metrics from | Path |
+|---|---|---|---|---|
+| 0 | `base` | – | – | – |
+| 1 | `a-t` | agent | – | Collector |
+| 2 | `e-t` | eBPF | – | Collector |
+| 3 | `a-tm-c` | agent | agent | **one Collector** (OTLP push, both signals) |
+| 4 | `a-tm-v` | agent | agent | Collector for traces, **VMAgent** scrapes metrics |
+| 5 | `e-tm-c` | eBPF | eBPF | one Collector |
+| 6 | `e-tm-v` | eBPF | eBPF | Collector for traces, VMAgent for metrics |
+| 7 | `h-c` | agent | eBPF | one Collector |
+| 8 | `h-v` | agent | eBPF | Collector for traces, VMAgent for metrics |
+
+Variants 1 and 2 split the cost of the tracing from the cost of adding metrics (3 − 1, 5 − 2); 3 vs 4, 5 vs 6, 7 vs 8 answer question 4. The existing eBPF-metrics and agent-metrics numbers (section 2 of results.md) are the metrics-only reference.
+
+**Measured per run** (as in the 2026-10-15 campaign): app CPU per request (user / kernel), CPU and memory of Beyla, of the Collector and of VMAgent (cgroups), app RSS, latency p50 / p90 / p99, remote-write bytes; new: **spans accepted per request** (Collector's `otelcol_receiver_accepted_spans`) to see whether eBPF produces comparable traces for Java. End-to-end = app + Beyla + Collector + VMAgent, split and merged.
+
+**Matrix and time** (about 10.3 min per run, 240 + 360 s):
+
+| Phase | Content | Runs | Hours (cumulative) |
+|---|---|---|---|
+| 0 | Prepare: Beyla traces config, Collector config with traces and metrics pipelines, `TRACES=agent\|ebpf\|none` and path switches in the run script, analysis for the new variants; smoke of the 9 variants (60 + 60 s) | 9 short | 1.2 |
+| 1 | 40% level, repetitions 1–2 | 18 | 4.3 |
+| 2 | 40% level, repetition 3 | 9 | 5.9 |
+| 3 | 60% level, repetitions 1–2 | 18 | 9.0 |
+| 4 | 20% level, repetition 1 (dropped first if the time runs short) | 9 | 10.5 |
+| 5 | Analysis, charts, results.md section (written alongside the runs; last 1.5 h) | – | 12.0 |
+| Stretch | Sources push OTLP straight into VictoriaMetrics, no collector, no VMAgent (agent and eBPF metrics, 40% × 2): can any collector be left out? | 4 | +0.7 (only if ahead) |
+
+**Assumptions and risks**
+- Traces and metrics of one source use the same protocol per path: path "Collector" = OTLP push for both signals; path "VMAgent" = Prometheus scrape for metrics, OTLP push for traces. The source-side cost of OTLP vs Prometheus (seen for the agent and Beyla in section 2) is part of the path comparison, as before.
+- Beyla's traces for Java are described as weak (thread pools, virtual threads). The cost is measured whatever the quality; span counts per request are recorded to flag a service that is traced differently.
+- Beyla's BPF map memory grows with tracing; reported as kernel memory next to its own memory.
+- Time: the plan has no slack beyond phase 4 and the stretch; the order of phases is the order of priority.
+
+**Needs approval:** phase 0 (changes in the scripts, builds in WSL; no measurement) and each measurement phase separately, as agreed before.

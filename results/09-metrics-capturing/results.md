@@ -84,6 +84,34 @@ Request latency seen by the load generator (k6), same analysis period; extra ove
 2. **Tail:** at 40% the agent adds more to p99 (+0.05–0.07 ms) than eBPF (+0.015–0.02 ms, within the spread of the base); both add +0.08–0.09 ms. Under load the p99 grows for every setup (60%: agent +0.27–0.35, eBPF +0.08–0.19, both +0.53–0.68 ms), but the spread is large there (sd up to 0.3 ms).
 3. **Averages and p90** follow the p50: average +0.02–0.03 ms (single source), +0.06 (both) at 40%.
 
+### eBPF for metrics (this task) vs eBPF for traces (task 06)
+
+Two different services and signals, so this is a comparison of orders of magnitude, not a controlled one. Task 06: a Go service, Beyla creating traces ([06 results](../06-golang-ebpf/results.md), middle load level, 11,700 req/s). Task 09: the Java PetClinic, Beyla creating metrics (40% level, 3,440 req/s).
+
+| | Task 06: eBPF **traces**, Go | Task 09: eBPF **metrics**, Java |
+|---|---|---|
+| CPU per request in the service | +54 µs | +23 to +26 µs (kernel time only) |
+| CPU per request in Beyla's process | +15 µs | +6.8 µs |
+| **Total over the clean service** | **+69 µs (+33%)** | **+30 µs (+8%)** |
+| The agent on the same service | +21 µs (+10%) | +27 µs (+7%) |
+| eBPF vs agent, total CPU | 3.3× | 1.1× |
+| Median latency, eBPF / agent | +0.048 / +0.024 ms (+9% / +4%) | +0.030 / +0.025 ms (+7% / +6%) |
+| p95 / p99, eBPF / agent | p95 +0.27 / +0.22 ms | p99 +0.014 / +0.054 ms (40%), +0.19 / +0.27 ms (60%) |
+| Beyla memory (cgroup) | 324 MB (about 245 MB BPF maps in the kernel) | 228 MB (about 50 MB its own, the rest kernel) |
+| Maximum throughput | −30% (closed loop) | not measured |
+
+![eBPF traces vs metrics](images/ebpf-traces-vs-metrics.png)
+
+*Figure 5. Extra CPU per request (service and Beyla process) and extra median latency: eBPF traces on the Go service of task 06 (11,700 req/s) and eBPF metrics on the Java service of this task (40% level), each with the agent of the same service. Script `scripts/charts_compare09.py`.*
+
+**Reading:**
+1. **eBPF adds latency in both cases**: +0.03 ms at the median for metrics, +0.05 ms for traces. It is a fixed amount of probe work in the service's own threads, so latency follows the CPU per request.
+2. **eBPF costs less in the Java metrics case (+30 µs) than in the Go traces case (+69 µs), and the gap to the agent is smaller (1.1× vs 3.3×).** Part of that is the agent itself: the Java agent is heavier (27 µs) than the Go agent (21 µs).
+3. **The export is not what costs.** In task 06 the `transparent` variant (capture without export) costs +30.9% against +32.7% for the full eBPF traces (middle load level). The probes dominate. Metrics and traces both need the same capture, so a large difference between the two signals is not expected from the export side; whether trace creation (span tree, context handling) adds probes beyond metrics was not measured.
+4. **Kernel memory is about the same** (245 MB there, about 180 MB here): the BPF maps are allocated whatever the signal.
+5. **The tail differs because of utilisation.** Task 06's eBPF used +33% CPU and saturated the service at the highest rate (−30% throughput; its own analysis: at equal utilisation the tails match the agent's). Here eBPF costs +8%, so at 40% there is no tail penalty; at 60% the p99 grows for every setup.
+6. **Not separated by these two tasks:** signal (traces vs metrics) and language / runtime (Go vs Java) change together. A run of Beyla with traces on and off on this Java service would separate them.
+
 ### VMAgent vs OTel Collector, measured
 
 | | VMAgent | OTel Collector |
@@ -111,18 +139,18 @@ CPU = app cgroup CPU per request in one 5-minute period per level, extra over th
 
 ![extra CPU per request](images/cost-extra-cpu.png)
 
-*Figure 5. Extra app CPU per request over the clean app, three load levels. Bars are means over the repetitions; dots are the single repetitions.*
+*Figure 6. Extra app CPU per request over the clean app, three load levels. Bars are means over the repetitions; dots are the single repetitions.*
 
 ![CPU during the measure window, 40%](images/timeline-cpu-40pct.png)
 
-*Figure 6. App CPU during the measure window at 40% (10 s means), one repetition per variant. The runs are flat; the grey band is the analysis period used for every number. Same charts for [20%](images/timeline-cpu-20pct.png) and [60%](images/timeline-cpu-60pct.png).*
+*Figure 7. App CPU during the measure window at 40% (10 s means), one repetition per variant. The runs are flat; the grey band is the analysis period used for every number. Same charts for [20%](images/timeline-cpu-20pct.png) and [60%](images/timeline-cpu-60pct.png).*
 
 **Takeaways**
 1. **Micrometer and agent metrics cost the same**: `mm` − `otelm` is +0.8, +0.6, +1.5 pp, below the spread (sd 1–2 pp).
 2. **Metrics on top of traces cost nothing extra** (`tr+otelm` +10.2 vs `tr` +11.5): the agent's fixed hook cost dominates; the signal choice matters little. Traces add about +4 pp over metrics (export threads, [parts](#cost-by-part-40-one-run-per-variant-with-per-thread-cpu)).
 3. **The cost does not grow with load in percent** (20 / 40 / 60% give the same range): it is per request.
 4. **Latency**: p50 +0.03 to +0.07 ms for every variant (0.45 ms base), p99 +0.1 to +1.3 ms at 60%.
-5. **Memory** (Figure 9): agent +49 to +77 MB RSS, Micrometer +1 to +24 MB, traces +61 to +79 MB.
+5. **Memory** (Figure 10): agent +49 to +77 MB RSS, Micrometer +1 to +24 MB, traces +61 to +79 MB.
 6. **Context switches are not affected** (2.5 voluntary per request in every variant).
 
 ### Where the CPU goes: user vs kernel time (40%, mean of the repetitions)
@@ -137,7 +165,7 @@ CPU = app cgroup CPU per request in one 5-minute period per level, extra over th
 
 ![user vs kernel time](images/cost-user-system.png)
 
-*Figure 7. Extra CPU per request at 40%, split into user and kernel time (mean of the repetitions).*
+*Figure 8. Extra CPU per request at 40%, split into user and kernel time (mean of the repetitions).*
 
 **Agent, Micrometer and traces cost user time only** (+19 to +42 µs per request); the kernel part does not change. eBPF costs kernel time instead (section 2).
 
@@ -156,23 +184,23 @@ CPU µs per request by thread group, difference to `base` in brackets ([raw/cost
 
 ![cost by thread group](images/cost-by-thread-group.png)
 
-*Figure 8. Extra CPU per request by thread group at 40% (one run per variant with per-thread CPU).*
+*Figure 9. Extra CPU per request by thread group at 40% (one run per variant with per-thread CPU).*
 
 **Takeaway: all the metrics cost sits in the Tomcat request threads (the hooks that record every request).** Scraping, the Prometheus endpoint, aggregation and remote write cost less than 1 µs per request. Only traces have a visible export cost (12 µs in exporter threads). The embedded Micrometer in the legacy app pays the same hook as the exposed one.
 
 ![memory](images/memory-rss.png)
 
-*Figure 9. Extra RSS over the clean app (three bars per variant: 20%, 40%, 60%).*
+*Figure 10. Extra RSS over the clean app (three bars per variant: 20%, 40%, 60%).*
 
 ![latency](images/latency.png)
 
-*Figure 10. Latency p50 and p99 at 40% and 60%.*
+*Figure 11. Latency p50 and p99 at 40% and 60%.*
 
 ### Storage off vs on
 
 ![storage](images/storage-off-on.png)
 
-*Figure 11. Storage off (stub) vs on (VictoriaMetrics store), 40%.*
+*Figure 12. Storage off (stub) vs on (VictoriaMetrics store), 40%.*
 
 | | `mm+otelm` (stub) | `mm+otelm-full` (VictoriaMetrics) |
 |---|---|---|
@@ -195,7 +223,7 @@ Series (sample lines) in one scrape after the load; remote write (compressed) fr
 
 ![volumetrics](images/volumetrics.png)
 
-*Figure 12. Series and scrape size of one scrape per source, with and without error traffic (404 / 500).*
+*Figure 13. Series and scrape size of one scrape per source, with and without error traffic (404 / 500).*
 
 - Same numbers at 20, 40 and 60%: **volume follows the label values (routes, status codes), not the request rate.**
 - 44% of the agent's series are the HTTP histogram (85 of 195: routes × 15 buckets).
