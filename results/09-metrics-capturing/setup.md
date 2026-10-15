@@ -56,7 +56,7 @@ smp ..> app : cgroup CPU / memory
 |---|---|
 | `APP=clean\|legacy\|mm` | app build: **clean** = actuator and Micrometer removed (`/opt/perf/app09c`, 85 jars), **legacy** = the app of tasks 01–08 (`/opt/perf/app`, 93 jars), **mm** = legacy + `micrometer-registry-prometheus` (`/opt/perf/app09`, 100 jars). Default: `mm` if `MM=1`, else `legacy` |
 | `MM=1` | scrape `/actuator/prometheus` (needs `APP=mm`) |
-| `OBI=1` | Grafana Beyla v3.36.0 (eBPF filter only, metrics: `application`, `application_process`) attached to the app on vCPU 14; Prometheus endpoint `:9400`, scraped like the others. **The recorded `obi` runs used the default Beyla, which also injects a Java agent (out of scope); their cost data is not used in results.md. Pure eBPF needs `OTEL_EBPF_JAVAAGENT_ENABLED=false` and a rerun.** |
+| `OBI=1` | Grafana Beyla v3.36.0 (eBPF filter only, metrics: `application`, `application_process`) attached to the app on vCPU 14; Prometheus endpoint `:9400`, scraped like the others. Switches of the 2026-10-15 campaign: `COLL=vmagent|otelcol|otelcol-scrape`, Beyla without a Java agent (`OTEL_EBPF_JAVAAGENT_ENABLED=false`), `scripts/run-one09b.sh`; results in [results.md §2](results.md). |
 | `K6SCRIPT` | load script; `petclinic-errors.js` adds 20% error requests (`/oups` 500, unknown owner 500, unknown path 404) |
 | `DIAG=1` | per-thread-name CPU of the app (`threads09.csv`), for the cost split |
 | `OTEL=1` | load the agent with the Prometheus metrics exporter, scrape `:9464` |
@@ -161,7 +161,7 @@ end note
 | Item | State |
 |---|---|
 | Clean app | built offline; only `micrometer-commons` and `micrometer-observation` remain (Spring Framework needs them) |
-| Beyla | v3.36.0 copied from the task 06 distro (`/opt/perf/beyla`), no network change. Scope: eBPF filter only, no injected Java agent (task.md); the default Beyla injects one, see [ebpf-positioning.md §8](ebpf-positioning.md) |
+| Beyla | v3.36.0 copied from the task 06 distro (`/opt/perf/beyla`), no network change. eBPF filter only, no Java agent (task.md); the optional agent mode is noted in [ebpf-positioning.md §8](ebpf-positioning.md) |
 | Smoke | `base`, `obi`, `obi+otelm`: 0 failed requests |
 | Campaign | `scripts/campaign09.sh`: contract extras (errors), 40 / 60 / 20% levels, `legacy` and `tr` at 60%, third repetition at 40%; 240 + 360 s per run; no failed run; raw data in [`raw/`](raw), campaign log [`raw/campaign.log`](raw/campaign.log) |
 | Cost split | `scripts/parts09.sh`: 8 variants at 40% with per-thread CPU (120 + 240 s) |

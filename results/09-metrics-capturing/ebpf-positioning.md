@@ -6,7 +6,7 @@ Can eBPF (Grafana Beyla, OpenTelemetry eBPF Instrumentation = OBI) capture metri
 
 **eBPF is positioned as a zero-code baseline for RED metrics and service graphs on every workload, not as a replacement for an in-process agent or SDK.** For metrics it is what eBPF does best: it sees the wire (requests, errors, latency), not business meaning.
 
-In this task eBPF means Beyla / OBI as an eBPF filter only: it does not load anything into the service, so it has no JVM metrics. Next to the OTel Java agent the two overlap on a single metric, the HTTP request-duration histogram (measured scrapes, Beyla without the series of its injected agent, see section 7):
+In this task eBPF means Beyla / OBI as an eBPF filter only: it does not load anything into the service, so it has no JVM metrics. Next to the OTel Java agent the two overlap on a single metric, the HTTP request-duration histogram (measured scrapes, see section 7):
 
 ![Euler diagrams agent vs OBI](images/overlap-euler.png)
 
@@ -35,7 +35,7 @@ Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK exp
 | JVM runtime metrics | **no** (an eBPF filter does not see the JVM runtime) | yes (memory, GC, threads, classes, CPU) |
 | Internal spans, exceptions, custom / business metrics | **no** | yes |
 | Distributed tracing for Java | weak: reactive frameworks, virtual threads, thread pools | yes |
-| Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). **Not measured here yet** | agent +4 to +7 pp (`results.md`) |
+| Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). Measured here: eBPF +8% CPU (kernel time) and +230 MB memory ([results.md §2](results.md)) | agent +4 to +7 pp (`results.md`) |
 
 ## 3. Contract questions it raises
 
@@ -52,8 +52,8 @@ Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK exp
 | Item | Consequence |
 |---|---|
 | Java survey | Agent and Beyla are compared in section 7; Micrometer is covered in `contracts.md` and `results.md` |
-| Hybrid | The industry's hybrid (eBPF baseline plus agent for JVM, traces and custom metrics) saves cost only if each signal has one owner. With pure eBPF the only overlap is the HTTP histogram (section 7) |
-| Cost | agent measured; pure eBPF pending a run with the injected agent switched off |
+| Hybrid | The industry's hybrid (eBPF baseline plus agent for JVM, traces and custom metrics) saves cost only if each signal has one owner. With eBPF alone the only overlap is the HTTP histogram (section 7) |
+| Cost | measured for agent, eBPF and both: [results.md §2](results.md) |
 | eBPF vs vmagent | Beyla / OBI expose a Prometheus endpoint or push OTLP; they **capture, they do not scrape or ship**. With the pull model a scraper is still needed. With OTLP push, VictoriaMetrics can take OTLP directly (general knowledge, to verify), so vmagent is not essential there. Not measured yet |
 | Go | the comparison library vs eBPF is where eBPF also gives traces; unchanged |
 
@@ -319,7 +319,7 @@ end note
 
 Starting point: a clean microservice that produces no metrics or traces. We add either the OTel Java agent, or eBPF (Beyla / OBI), or both, each with a collector path to VictoriaMetrics. Beyla is an **eBPF filter only: it does not load a Java agent into the service**. Sources: agent 2.31.1 (20 metric names), Beyla 3.36.0 (9 names). Only captured measurements are counted: info and self-metrics (`target_info`, `beyla_build_info`, Beyla's own endpoint errors) are left out, and one metric name means all its series (a histogram's buckets, sum and count are one metric).
 
-Figure 1 (Answer first) shows the overlap. The Beyla scrape is the default Beyla scrape with its `jvm_*` series removed (`scripts/pure_ebpf09.py`); scripts `scripts/overlap09.py`, `scripts/overlap_chart09.py`, data `raw/cost/overlap.json`.
+Figure 1 (Answer first) shows the overlap. Agent and eBPF scrapes of one 40% run each; scripts `scripts/overlap09.py`, `scripts/overlap_chart09.py`, data `raw/cost/overlap.json`.
 
 | Region | Names | Series | What it is |
 |---|---|---|---|
@@ -335,11 +335,11 @@ Takeaways:
 
 ### What each setup costs
 
-| Setup | Metric names | Series per scrape | Extra CPU per request (40% load) |
+| Setup | Metric names | Series per scrape | End-to-end extra CPU per request (40% load, [results.md §2](results.md)) |
 |---|---|---|---|
-| A. Agent only | 20 | 194 | +7.0 pp |
-| B. eBPF only (Beyla, no injected agent) | 9 | 232 | not measured yet |
-| C. Both | 28 | 426 (about 339 if the HTTP histogram is taken from one side only) | not measured yet |
+| A. Agent only | 20 | 194 | +7.0% (VMAgent), +7.6% (Collector) |
+| B. eBPF only (Beyla) | 9 | 232 | +7.9% (VMAgent), +9.4% (Collector) |
+| C. Both | 28 | 426 (about 339 if the HTTP histogram is taken from one side only) | +16.6% (VMAgent), +16.8% (Collector): the sum |
 
 ### How the metrics reach VictoriaMetrics
 
@@ -359,13 +359,13 @@ rectangle "A. OTel Java agent only" as A {
   component "vmagent or\nOTel Collector" as a_col
 }
 
-rectangle "B. eBPF only (pure, no injected agent)" as B {
+rectangle "B. eBPF only" as B {
   component "Service (JVM)\nunchanged" as b_app
   component "Beyla / OBI + eBPF probes\nHTTP RED, body sizes, process" as b_obi #lightgreen
   component "vmagent or\nOTel Collector" as b_col
 }
 
-rectangle "C. Agent + pure eBPF" as C {
+rectangle "C. Agent + eBPF" as C {
   component "Service (JVM)\n+ OTel Java agent\nJVM, DB pool, HTTP RED" as c_app #lightblue
   component "Beyla / OBI + eBPF probes\nHTTP RED, body sizes, process" as c_obi #lightgreen
   component "vmagent or\nOTel Collector\n(two sources)" as c_col
@@ -436,7 +436,7 @@ node "Host / pod" {
     component "eBPF probes" as probes
   }
   component "Service (JVM)\n+ OTel Java agent\ntraces only (metrics exporter off)" as svc #lightblue
-  component "Beyla / OBI\nmetrics only: HTTP RED, body sizes,\nprocess; pure eBPF, no injected agent" as obi #lightgreen
+  component "Beyla / OBI\nmetrics only: HTTP RED, body sizes,\nprocess; eBPF filter only" as obi #lightgreen
 }
 
 component "OTel Collector\ntraces pipeline: otlp receiver, batch, otlp exporter\nmetrics pipeline: prometheus receiver (or otlp),\nprometheusremotewrite or otlphttp exporter" as col #lightyellow

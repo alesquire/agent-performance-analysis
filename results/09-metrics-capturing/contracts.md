@@ -24,7 +24,7 @@ One row per metric: 20 rows line up agent and Micrometer (and eBPF where it has 
 | **Source** | OpenTelemetry Java agent (also the model for the native build: same contract assumed) | Micrometer with the Prometheus registry (Spring Boot Actuator) | Grafana Beyla (eBPF); built from the OpenTelemetry eBPF Instrumentation (OBI) |
 | **Version** | javaagent **2.31.1**, OTel SDK 1.65.0 | Micrometer **1.17.0**, Spring Boot 4.1.0 | Beyla **v3.36.0** (revision f956ea2); its OBI version is not reported by the binary |
 | **OTel contract it follows** | semconv **1.41.0** (declared as schema URL by the HTTP scope `tomcat-10.0`); JVM and Hikari scopes declare none, names follow the stable JVM / DB-pool conventions | **none**: Micrometer naming (`jvm_*`, `http_server_requests_*`, `hikaricp_*`); not OTel | OBI publishes its **own telemetry schema** (0.14.0 for OBI v0.14); the scrape carries no schema URL and no scope labels. Names follow semconv (`http.server.request.duration`, `process.*`); some differ in the Prometheus unit suffix (`process_cpu_utilization_ratio`) |
-| **Evidence** | scrape (`raw/contracts/otelm`) | scrape (`raw/contracts/mm`) | scrape (`raw/contracts-pure/obi`: default Beyla scrape without the `jvm_*` series of its injected agent, out of scope), Prometheus endpoint :9400 |
+| **Evidence** | scrape (`raw/contracts/otelm`) | scrape (`raw/contracts/mm`) | scrape (`raw/runs-pure/rate40pct-3440rps-eb-vm-r1`), Prometheus endpoint :9400 |
 | **Area / metric** | name (type) | name (type) | name (type) |
 | HTTP server latency | `http_server_request_duration_seconds` (h) | `http_server_requests_seconds` (s) | `http_server_request_duration_seconds` (h) |
 | HTTP in flight | – | `http_server_requests_active_seconds` (s) | – |
@@ -241,9 +241,7 @@ Same quantity under two names in the bridge scrape: threads (jvm_threads_live_th
 
 Beyla scrape: 12 metric names, 236 series, 70 KB (agent: 21 names, 195 series, 53 KB). Features of the measured scrape: `application`, `application_process`.
 
-Scope: Beyla acts as an eBPF filter only, it does not load a Java agent into the service. The scrapes were taken with default Beyla, so every `jvm_*` series (they come from the agent Beyla injects) was removed before the comparison; HTTP and process series are not affected by this. The injecting mode is not measured or described here ([ebpf-positioning.md](ebpf-positioning.md)).
-
-JVM metrics: **none from eBPF**; the OTel agent is the only JVM source.
+Beyla runs as an eBPF filter only: it loads nothing into the service, so it has no JVM metrics; the OTel agent is the only JVM source.
 
 ### HTTP and process
 
@@ -255,12 +253,12 @@ JVM metrics: **none from eBPF**; the OTel agent is the only JVM source.
 | Process metrics | no `process_*` | `process_cpu_time_seconds_total`, `process_cpu_utilization_ratio`, `process_memory_*`, `process_disk_io_*`, `process_network_io_*` (labels: pid, command, owner) |
 | DB client metrics | pool metrics (`db_client_connections_*`) | **none** (no `db_client_operation_duration_seconds` seen in the scrape) |
 
-### Do the values agree? (same run, agent and Beyla scraped together)
+### Do the values agree? (one run with agent and Beyla, scraped together)
 
 | Quantity | Agent | Beyla | Beyla vs agent |
 |---|---|---|---|
-| HTTP requests (count) | 1,878,235 | 1,878,079 | -0.008% |
-| HTTP mean latency (ms) | 0.355 | 0.360 | +1.3% |
+| HTTP requests (count) | 1,878,236 | 1,878,083 | -0.008% |
+| HTTP mean latency (ms) | 0.346 | 0.349 | +0.8% |
 
 HTTP latency is measured at different points: the agent inside Tomcat, Beyla on the wire (client-visible time).
 

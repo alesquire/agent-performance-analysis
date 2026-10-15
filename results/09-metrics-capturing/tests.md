@@ -2,7 +2,7 @@
 
 *2026-10-14. Environment: [setup.md](setup.md). Results: [results.md](results.md). Step 1 = Java, agent mode. **Status: all phases of §6 done on 2026-10-14 (11:00–19:15), 0 failed runs.** Changes of task.md: [changelog](../../plan/09-metrics-capturing/changelog.md).*
 
-> **Scope (task.md):** Beyla is an eBPF filter only, without its injected Java agent. The `obi` and `obi+otelm` runs of this plan were taken with the default Beyla, which injects its Java agent; their cost results are therefore not used. Pure-eBPF cost needs a rerun of `obi` and `obi+otelm` with `OTEL_EBPF_JAVAAGENT_ENABLED=false` (see §7).
+> **Scope (task.md):** Beyla is an eBPF filter only, without a Java agent. The eBPF cost was measured in the 2026-10-15 campaign (39 runs: base, agent / eBPF / both × VMAgent / OTel Collector, plus collector scrape; 40% and 60% × 2 reps, 20% × 1): [results.md §2](results.md).
 
 ## 1. Questions
 
@@ -116,7 +116,6 @@ After phase 3, contracts and the 40% costs are complete. If time is short, phase
 | Native mode (Java) | native image with OTel metrics through the SDK / starter, native Micrometer; same variants |
 | OBI v0.14 vs Beyla v3.36 | the newer OBI binary (needs a download) |
 | Go | library vs eBPF: cost and contracts |
-| eBPF cost rerun | `obi`, `obi+otelm` at 20 / 40 / 60% with `OTEL_EBPF_JAVAAGENT_ENABLED=false` (pure eBPF); check that no agent is loaded |
 | eBPF vs vmagent | can eBPF replace vmagent, or show that vmagent is essential (task.md) |
 
 ## 8. Open points (for approval)
