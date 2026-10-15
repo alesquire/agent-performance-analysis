@@ -166,4 +166,52 @@ end note
 | Campaign | `scripts/campaign09.sh`: contract extras (errors), 40 / 60 / 20% levels, `legacy` and `tr` at 60%, third repetition at 40%; 240 + 360 s per run; no failed run; raw data in [`raw/`](raw), campaign log [`raw/campaign.log`](raw/campaign.log) |
 | Cost split | `scripts/parts09.sh`: 8 variants at 40% with per-thread CPU (120 + 240 s) |
 | Storage on / off | `mm+otelm` vs `mm+otelm-full`, 2 repetitions: [results.md §2](results.md) |
-| Not covered | native image mode, Go, OTLP push straight into VictoriaMetrics, newer OBI (v0.14) |
+| Not covered | native image mode, OTLP push straight into VictoriaMetrics, newer OBI (v0.14) |
+
+## 7. Go campaign: traces + metrics (2026-10-15)
+
+Environment: WSL distro `Ubuntu-24.04-ebpf` (the Go benchmark of tasks 04 / 06: `pc-baseline` and the `otelc` build `pc-agent` of the product-catalog service, PostgreSQL 18, k6 gRPC load, Beyla v3.36.0, `otelcol` 0.162.0 contrib); VMAgent v1.154.0 copied from the Java distro. Harness: `scripts/go/` (`run-one09go.sh`, `run-matrix09go.sh`, `campaign-go09.sh`) on top of task 06's `bench.env`, with `stack-sampler09.py` for the CPU and memory of Beyla, the Collector and VMAgent. Pinning as in task 06: service vCPUs 0–3, PostgreSQL 4–5, Collector 6, k6 7–13, Beyla 14, VMAgent / stub / samplers 15.
+
+```plantuml
+@startuml
+title Go campaign: sources and the two paths to the store
+skinparam componentStyle rectangle
+skinparam defaultFontSize 12
+left to right direction
+
+node "Linux host (WSL2), vCPUs pinned" {
+  component "Go service (product-catalog)\ngRPC + PostgreSQL" as svc
+  component "agent (otelc, in the service)\ntraces + metrics" as agent #lightblue
+  component "Beyla (eBPF, own process)\nprobes in the kernel\ntraces + metrics" as ebpf #lightgreen
+}
+component "OTel Collector\ntraces: OTLP in, nop sink\n(path A: metrics OTLP in, remote write out)" as col #lightyellow
+component "VMAgent\n(path B: scrapes metrics,\nremote write out)" as vma
+database "remote-write stub\n(stands for VictoriaMetrics)" as st
+
+svc *-- agent
+ebpf ..> svc : observes
+agent -> col : traces (OTLP)\nA: + metrics (OTLP)
+ebpf -> col : traces (OTLP)\nA: + metrics (OTLP)
+agent ..> vma : B: Prometheus :9464
+ebpf ..> vma : B: Prometheus :9400
+col --> st : A: metrics, remote write
+vma --> st : B: remote write
+
+note bottom of ebpf
+  agent: traces + metrics (a-*)
+  eBPF: traces + metrics (e-*)
+  hybrid (h-*): agent traces, eBPF metrics only
+  A (-c): one Collector for both signals
+  B (-v): Collector for traces, VMAgent for metrics
+end note
+@enduml
+```
+
+| Item | Value |
+|---|---|
+| Variants | `base`, `a-t`, `e-t` (traces only), `a-c`, `a-v`, `e-c`, `e-v`, `h-c`, `h-v` (traces + metrics; `c` = one Collector, `v` = Collector + VMAgent) |
+| Load | 20 / 30 / 40% of 39,000 req/s (7,800 / 11,700 / 15,600), 120 s warmup + 240 s measure, 60 s latency windows, fresh PostgreSQL / Collector / service per run |
+| Agent environment | traces OTLP/HTTP to the Collector; metrics: `OTEL_METRICS_EXPORTER=otlp` every 30 s (path c) or `prometheus` on :9464 (path v); hybrid: metrics `none` |
+| Beyla | config generated per run in `run-one09go.sh`: traces (gRPC + SQL, `parentbased_always_on`, SQL text attribute as in task 06 stage C) for the `e` variants, metrics (`application`, `application_process`) over OTLP every 30 s (path c) or Prometheus :9400 (path v), internal metrics on :9099 |
+| Smoke | 9 variants, 60 + 60 s, 0 failed requests; 2.00 spans per request for agent and Beyla alike |
+| Analysis | `scripts/analyze_go09.py` (same analysis-period rule as for Java, 240 s), `build_go_section09.py` (tables of results.md §7), `charts_go09.py`, `overlap_go09.py` |

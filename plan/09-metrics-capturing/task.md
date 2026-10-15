@@ -26,3 +26,22 @@ For all our measurements and comparisons we assume that Beyla doesn't inject its
 2. We need to get a clear picture of the architecture positioning of eBPF vs. VMagent/agent. according to `results/09-metrics-capturing/ebpf-positioning.md` it looks like industry recommends using both at the same time: agent + eBPF. I need more proofs. Compare DataDog, Dynatrace, GrafanaLabs and OTEL to capture how they recommend agent and eBPF to coexist in metrics domain (first) and other domains at a time (logs+ metrics + traces). Place the takeaways to this document. 
 3. we need to capture metrics volumetrics-size (throughput)
 4. We need to compare all means of metrics capturing in terms of HW as we did for tracing
+
+Finally, in terms of performance and captured data, we need to compare the following scenarios:
+
+| #    | Java | Go  | Merics captured by | Metrics collected by | Traces captured By | Traces captured by |
+|------|------|-----|--------------------|----------------------|--------------------|--------------------|
+| 1    | yes  | yes | none               | none                 | none               | none               |
+| 2    | yes  | yes | none               | none                 | agent              | otel-collector     |
+| 3    | no   | yes | none               | none                 | eBPF               | otel-collector     |
+| 4    | yes  | yes | agent              | vmagent              | none               | none               |
+| 5    | yes  | yes | agent              | otel-collector       | none               | none               |
+| 6    | yes  | yes | eBPF               | otel-collector       | none               | none               |
+| 7    | yes  | yes | eBPF               | vmagent              | none               | none               |
+| 8    | yes  | yes | agent              | otel-collector       | agent              | otel-collector     |
+| 9    | yes  | yes | agent              | vmagent              | agent              | otel-collector     |
+| 10   | yes  | yes | eBPF               | vmagent              | agent              | otel-collector     |
+| 11   | no   | yes | agent              | vmagent              | eBPF               | otel-collector     |
+| 12   | no   | yes | agent              | otel-collector       | eBPF               | otel-collector     |
+| 13   | no   | yes | eBPF               | vmagent              | eBPF               | otel-collector     |
+| 14   | no   | yes | eBPF               | otel-collector       | eBPF               | otel-collector     |

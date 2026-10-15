@@ -126,44 +126,39 @@ After phase 3, contracts and the 40% costs are complete. If time is short, phase
 | Reps | 2 per level |
 | Start | phase 0 needs approval (builds and copies in WSL, no measurement); every measurement phase needs its own approval |
 
-## 9. Plan for the next 12 hours: traces + metrics (proposal, nothing started)
+## 9. Plan for the next 12 hours: traces + metrics on the Go service (approved 2026-10-15, run; results in [results.md §7](results.md))
 
-**Questions.** (1) What does eBPF tracing cost on the Java service, next to the agent's tracing? (2) What does adding metrics to traces cost, for the agent and for eBPF? (3) What does the hybrid (agent traces + eBPF metrics, one owner per signal) cost? (4) One OTel Collector for traces and metrics vs the Collector for traces plus VMAgent for metrics: HW of the sources, of the eBPF process and of the collectors, split and merged end to end.
+**Why Go.** eBPF traces are not useful for Java (reactive frameworks, thread pools, virtual threads; [ebpf-positioning.md §5](ebpf-positioning.md)), so the traces + metrics comparison runs on the Go service of tasks 04 / 06 (product-catalog: gRPC server, PostgreSQL), with that harness: Beyla v3.36.0 as the eBPF source (it traces gRPC and SQL calls without code changes), the compile-time agent `otelc` v1.1.0 (OTel Go SDK compiled in) as the agent source. Task 06 measured eBPF *traces* there; this plan adds metrics and the collector paths.
 
-**Setups** (clean Java app; traces always go to the Collector over OTLP; the Collector exports traces to the `nop` sink as in tasks 01–08 and metrics to the remote-write stub):
+**Questions.** (1) What does eBPF cost for traces + metrics next to the agent, on a service where both work? (2) What does adding metrics to traces cost, for the agent and for eBPF? (3) What does the hybrid (agent traces + eBPF metrics) cost? (4) One OTel Collector for traces and metrics vs the Collector for traces plus VMAgent for metrics: HW of the sources, of the eBPF process (with its kernel BPF memory) and of the collectors, split and merged end to end. (5) Go contracts: which metrics do the agent and eBPF export for this service (gRPC, SQL, process, Go runtime), and what do they share (Euler diagram as for Java), from the smoke and run scrapes.
 
-| # | Variant | Traces from | Metrics from | Path |
-|---|---|---|---|---|
-| 0 | `base` | – | – | – |
-| 1 | `a-t` | agent | – | Collector |
-| 2 | `e-t` | eBPF | – | Collector |
-| 3 | `a-tm-c` | agent | agent | **one Collector** (OTLP push, both signals) |
-| 4 | `a-tm-v` | agent | agent | Collector for traces, **VMAgent** scrapes metrics |
-| 5 | `e-tm-c` | eBPF | eBPF | one Collector |
-| 6 | `e-tm-v` | eBPF | eBPF | Collector for traces, VMAgent for metrics |
-| 7 | `h-c` | agent | eBPF | one Collector |
-| 8 | `h-v` | agent | eBPF | Collector for traces, VMAgent for metrics |
+**The two paths to compare, for each source** (the core of the plan; traces always go over OTLP to the Collector, which exports them to the `nop` sink as in tasks 04 / 06, metrics go to the remote-write stub):
 
-Variants 1 and 2 split the cost of the tracing from the cost of adding metrics (3 − 1, 5 − 2); 3 vs 4, 5 vs 6, 7 vs 8 answer question 4. The existing eBPF-metrics and agent-metrics numbers (section 2 of results.md) are the metrics-only reference.
+| Source of traces + metrics | **A. Both by the Collector** (one Collector, OTLP push for both signals) | **B. Traces by the Collector, metrics by VMAgent** (metrics scraped as Prometheus) |
+|---|---|---|
+| Agent (`otelc`, traces + metrics) | `a-c` | `a-v` |
+| eBPF (Beyla, traces + metrics) | `e-c` | `e-v` |
+| Hybrid (agent traces + eBPF metrics) | `h-c` | `h-v` |
 
-**Measured per run** (as in the 2026-10-15 campaign): app CPU per request (user / kernel), CPU and memory of Beyla, of the Collector and of VMAgent (cgroups), app RSS, latency p50 / p90 / p99, remote-write bytes; new: **spans accepted per request** (Collector's `otelcol_receiver_accepted_spans`) to see whether eBPF produces comparable traces for Java. End-to-end = app + Beyla + Collector + VMAgent, split and merged.
+Reference runs: `base` (clean service), `a-t` (agent, traces only), `e-t` (eBPF, traces only). They give the cost of adding metrics to traces (`a-c` − `a-t`, `e-c` − `e-t`) and repeat task 06's traces in the same session. 9 variants in total.
 
-**Matrix and time** (about 10.3 min per run, 240 + 360 s):
+**Measured per run** (as in the 2026-10-15 campaign): service CPU per request (user / kernel), CPU and memory of Beyla (own and BPF maps), of the Collector and of VMAgent (cgroups), service RSS, latency p50 / p90 / p99, remote-write bytes, spans accepted per request. End to end = service + Beyla + Collector + VMAgent, split and merged.
+
+**Matrix and time.** Go runs can be short (task 06: 2 + 4 min reproduced the 15 + 15 min result within 0.3%), so about 7.5 min per run including start and stop (to be checked in the smoke; 9 variants × 18 runs per phase pair). Levels are task 06's eBPF levels, 20 / 30 / 40% of 39,000 req/s (7,800 / 11,700 / 15,600 req/s); above that eBPF saturates the service.
 
 | Phase | Content | Runs | Hours (cumulative) |
 |---|---|---|---|
-| 0 | Prepare: Beyla traces config, Collector config with traces and metrics pipelines, `TRACES=agent\|ebpf\|none` and path switches in the run script, analysis for the new variants; smoke of the 9 variants (60 + 60 s) | 9 short | 1.2 |
-| 1 | 40% level, repetitions 1–2 | 18 | 4.3 |
-| 2 | 40% level, repetition 3 | 9 | 5.9 |
-| 3 | 60% level, repetitions 1–2 | 18 | 9.0 |
-| 4 | 20% level, repetition 1 (dropped first if the time runs short) | 9 | 10.5 |
-| 5 | Analysis, charts, results.md section (written alongside the runs; last 1.5 h) | – | 12.0 |
-| Stretch | Sources push OTLP straight into VictoriaMetrics, no collector, no VMAgent (agent and eBPF metrics, 40% × 2): can any collector be left out? | 4 | +0.7 (only if ahead) |
+| 0 | Prepare: port the task 06 run script (vmagent, Collector with a metrics pipeline, stub, stack sampler), Beyla config for traces + metrics, agent environment (`OTEL_METRICS_EXPORTER` push or Prometheus), check that the `otelc` build exports gRPC and runtime metrics; smoke of the 9 variants (1 + 1 min) | 9 short | 1.5 |
+| 1 | 30% level, repetitions 1–2 | 18 | 3.8 |
+| 2 | 40% level, repetitions 1–2 | 18 | 6.0 |
+| 3 | 20% level, repetitions 1–2 | 18 | 8.3 |
+| 4 | 30% and 40% levels, repetition 3 | 18 | 10.5 |
+| 5 | Analysis, charts, Go contracts and Euler diagram, results.md section (written alongside the runs; last 1.2 h) | – | 12.0 |
 
 **Assumptions and risks**
-- Traces and metrics of one source use the same protocol per path: path "Collector" = OTLP push for both signals; path "VMAgent" = Prometheus scrape for metrics, OTLP push for traces. The source-side cost of OTLP vs Prometheus (seen for the agent and Beyla in section 2) is part of the path comparison, as before.
-- Beyla's traces for Java are described as weak (thread pools, virtual threads). The cost is measured whatever the quality; span counts per request are recorded to flag a service that is traced differently.
-- Beyla's BPF map memory grows with tracing; reported as kernel memory next to its own memory.
-- Time: the plan has no slack beyond phase 4 and the stretch; the order of phases is the order of priority.
+- Path "Collector" = OTLP push for both signals; path "VMAgent" = Prometheus scrape for metrics, OTLP push for traces. The source-side cost of OTLP vs Prometheus (seen for the Java agent and Beyla) is part of the path comparison.
+- **Gate in phase 0:** if the `otelc` agent cannot export metrics, the agent source falls back to the native SDK build of task 04 (agent ≈ native there) and the report says so.
+- Task 06 found that Beyla's BPF maps take about 245 MB of kernel memory, that the service saturates above about 23,400 req/s with Beyla, and that Beyla's configuration saves at most 2–7%; levels and Beyla settings follow task 06.
+- The plan has no slack beyond phase 4; the order of the phases is the order of priority.
 
 **Needs approval:** phase 0 (changes in the scripts, builds in WSL; no measurement) and each measurement phase separately, as agreed before.

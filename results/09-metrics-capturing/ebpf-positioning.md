@@ -333,6 +333,14 @@ Takeaways:
 - **The split of work is then clean:** the agent owns JVM and DB pool, eBPF owns process counters and body sizes, and the one overlap is the HTTP histogram. Both time the same request, at different points (servlet vs socket), so labels and buckets differ slightly. One of them can be switched off.
 - **Over half of OBI's series are the two body-size histograms**, low value for most services. They are a candidate to drop.
 
+### The same for the Go service
+
+For the Go service of tasks 04 / 06 (gRPC + SQL) both sources export metrics too. Of the 19 logical metrics only the RPC server latency histogram is the same (under two names: the agent's `rpc_server_duration_milliseconds`, eBPF's `rpc_server_call_duration_seconds`); the agent adds the Go runtime (`go_*`) and RPC size metrics, eBPF adds the SQL call duration (`db_client_operation_duration`) and the process metrics. Traces: both produce 2.00 spans per request (gRPC server + SQL), so on Go eBPF traces are usable. Measured cost: [results.md §7](results.md).
+
+![Euler diagram, Go](images/overlap-euler-go.png)
+
+*Logical metrics of the agent and of eBPF for the Go service (circle area proportional to the number of metric names).*
+
 ### What each setup costs
 
 | Setup | Metric names | Series per scrape | End-to-end extra CPU per request (40% load, [results.md §2](results.md)) |

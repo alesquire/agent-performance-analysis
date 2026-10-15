@@ -1,6 +1,6 @@
 # Task 09 — results: metrics capturing in Java (agent, Micrometer, eBPF)
 
-*Step 1 of the survey: Java, agent mode, clean application. eBPF = Beyla v3.36.0 as an eBPF filter only (no Java agent), agent = OTel Java agent 2.31.1. Setup: [setup.md](setup.md). Tests: [tests.md](tests.md). Contract details: [contracts.md](contracts.md). eBPF positioning in the industry: [ebpf-positioning.md](ebpf-positioning.md).*
+*Step 1 of the survey: clean applications; sections 2–6 Java (metrics only), section 7 Go (traces + metrics). eBPF = Beyla v3.36.0 as an eBPF filter only (no Java agent), Java agent = OTel Java agent 2.31.1, Go agent = `otelc` v1.1.0. Setup: [setup.md](setup.md). Tests: [tests.md](tests.md). Contract details: [contracts.md](contracts.md). eBPF positioning in the industry: [ebpf-positioning.md](ebpf-positioning.md).*
 
 ## 1. Answers
 
@@ -10,10 +10,11 @@
 | **Task 2. eBPF vs agent in the industry** | "Agent + eBPF together" is the explicit recommendation of **Grafana and OpenTelemetry**; Datadog keeps them as separate products; Dynatrace uses eBPF only for discovery and network. Logs are never captured by eBPF. [ebpf-positioning.md §5–6](ebpf-positioning.md). Overlap agent / eBPF: only the HTTP histogram, 1 of 28 names but 26% of the series ([§7](ebpf-positioning.md)). |
 | **Task 3. Volumetrics** | **Independent of load**, driven by routes and labels: agent 195 series, Micrometer 144, Beyla 236 per scrape; remote write 140–160 B/s per source with vmagent, about twice that with the Collector. Error traffic adds series (agent +26%). Section 4. |
 | **Task 4. Cost, end to end (CPU per request over the clean app, 40% load)** | **Agent +7–8%, eBPF +8–9%, both +17% (the sum), with VMAgent or with the OTel Collector alike.** The agent costs user time in the request threads; eBPF costs kernel time in the same threads plus its own process. The collector process costs 0.2–0.5 µs per request (vmagent 0.2). Memory: agent +53–85 MB, eBPF +230 MB (50 MB its own, the rest kernel memory), vmagent 9–13 MB, Collector 19–24 MB. Latency (k6): median +0.025–0.03 ms per source (+6%), +0.06 ms for both; p99 at 40% agent +0.05–0.07, eBPF +0.015–0.02, both +0.08–0.09 ms. Section 2. |
-| **Cost of Micrometer and traces** | Micrometer +6–8%, the same as the agent; traces +9–11%. Section 3. |
+| **Task 4. Cost, Go service, traces + metrics (section 7)** | **eBPF costs about three times the agent for traces** (+35% vs +12% of the clean service at 30% load, end to end): +54 µs net in the service threads (kernel time) plus 15 µs in Beyla. Metrics on top of traces cost 2–6 µs for either source. The hybrid (agent traces, eBPF metrics) costs the sum (+45%). **One Collector for both signals vs Collector + VMAgent: within 0–3 µs per request**; the one Collector sends 2.6× the remote-write bytes. Memory: Beyla 305 MB (mostly kernel), agent +10 MB. |
+| **Cost of Micrometer and traces (Java)** | Micrometer +6–8%, the same as the agent; traces +9–11%. Section 3. |
 | **Side result** | The Micrometer that is **already embedded** in the app (nothing exposed) costs +4 to +5%: the baselines of tasks 01–08 carry it. |
 
-## 2. Hardware cost of the capture paths: agent / eBPF / both × VMAgent / OTel Collector (Task 4)
+## 2. Java: hardware cost of the capture paths, agent / eBPF / both × VMAgent / OTel Collector (Task 4)
 
 Paths to the store: **VMAgent** (sources expose Prometheus endpoints, vmagent scrapes every 30 s) or **OTel Collector** 0.162.0 contrib (sources push OTLP every 30 s, `prometheusremotewrite` exporter). Both end in the same remote-write stub. Clean application as the base; CPU is measured per request, extra over the mean of the base runs of the same level.
 
@@ -246,12 +247,158 @@ Details and tables are in [contracts.md](contracts.md).
 
 | Question | Evidence here |
 |---|---|
-| Can eBPF replace the agent for metrics? | Not for the contract: no JVM metrics, no DB-pool, no error label, route cardinality. It gives HTTP and process metrics without a restart. Cost: about the same CPU (+8% vs +7%) but as kernel time, and +230 MB of memory (section 2). |
+| Can eBPF replace the agent for metrics? | Not for the contract: no JVM metrics, no DB-pool, no error label, route cardinality. It gives HTTP and process metrics without a restart. Cost: about the same CPU (+8% vs +7%) but as kernel time, and +230 MB of memory (section 2). On the Go service eBPF costs about three times the agent (section 7). |
 | Does eBPF + agent make sense? | Overlap is small (only the HTTP histogram), so the two are complementary: agent for JVM and DB pool, eBPF for HTTP and process. Cost of the combination: +17% CPU and +0.06 ms median latency, the sum; the vendor recommendation (Grafana, OTel) is about breadth for uninstrumented services. |
-| Is vmagent needed? | No: the OTel Collector does the same job for metrics at 0.2–0.5 µs per request and about 10 MB more memory, and it is needed anyway for traces. vmagent is lighter and keeps disk buffering, series limits and aggregation. Not tested: OTLP push straight into VictoriaMetrics. |
+| Is vmagent needed? | No: the OTel Collector does the same job for metrics at 0.2–0.5 µs per request and about 10 MB more memory, and it is needed anyway for traces. vmagent is lighter and keeps disk buffering, series limits and aggregation. On the Go service with traces + metrics (section 7) one Collector for both signals costs 0–3 µs per request more than Collector + VMAgent, so the Collector alone is enough. Not tested: OTLP push straight into VictoriaMetrics. |
 | Cheapest source of the semconv HTTP + JVM contract | OTel agent (+6–8%), the same as Micrometer with a non-semconv contract. |
 
-## 7. Caveats
+<!-- GO-BEGIN -->
+## 7. Traces + metrics on the Go service: agent / eBPF / hybrid × one Collector / Collector + VMAgent (Task 4, second part)
+
+eBPF traces are not useful for Java (reactive frameworks, thread pools, [ebpf-positioning.md §5](ebpf-positioning.md)), so the traces + metrics comparison runs on the Go service of tasks 04 / 06 (product-catalog: gRPC server, PostgreSQL), with that harness: the compile-time agent `otelc` v1.1.0 (OTel Go SDK compiled in), Beyla v3.36.0 as the eBPF source, load 20 / 30 / 40% of 39,000 req/s (the levels of task 06's eBPF runs), runs of 120 s warmup + 240 s measure, 20% × 3 repetitions, 30% × 4 repetitions, 40% × 4 repetitions. Traces always go over OTLP to the Collector, which exports them to a `nop` sink as in tasks 04 / 06; metrics go to the remote-write stub. CPU is per request, extra over the mean of the clean-service runs of the same level; end to end = service + Beyla + Collector + VMAgent.
+
+| Variant | Traces from | Metrics from | Path |
+|---|---|---|---|
+| `a-t` / `e-t` | agent / eBPF | – | Collector |
+| `a-c` / `e-c` / `h-c` | agent / eBPF / agent | agent / eBPF / eBPF | **A. one Collector** for both signals (OTLP push) |
+| `a-v` / `e-v` / `h-v` | agent / eBPF / agent | agent / eBPF / eBPF | **B. Collector for traces, VMAgent for metrics** (Prometheus scrape) |
+
+`h` is the hybrid, one owner per signal (agent traces, eBPF metrics).
+
+**Answers**
+
+1. **eBPF costs about three times the agent for traces:** +35% vs +12% at 30% load (73 vs 25 µs per request, end to end). The agent's cost is in-process work (21 µs); eBPF's is in the service's own threads, **+54 µs net (+65 µs of kernel time, the probes on every socket event, and −11 µs of user time)**, plus the Beyla process (15 µs). The same ratio holds at 20% and 40% (+30% / +39% vs +11% / +13%).
+2. **Metrics on top of traces are cheap, and the signal is not what costs.** The agent adds 1.6 to 2.9 µs; eBPF adds 3.1 to 6.0 µs (Beyla's export). The eBPF probes cost the same whatever is exported.
+3. **The hybrid is the most expensive setup (+45% at 30%), not a saving:** agent traces (21 µs) + the eBPF probes that eBPF needs even for metrics only (54 µs in the service) + Beyla (12–14 µs) + Collector. Letting eBPF do only the metrics saves nothing on the eBPF side.
+4. **One Collector vs Collector + VMAgent is a small difference** (Figure 14, "Collector path" table): no CPU difference for the agent (within 0.5 µs); for eBPF and the hybrid the one-Collector path costs 1.5 to 3 µs more per request, in Beyla's process (OTLP push instead of a Prometheus endpoint). The Collector process itself costs 3–4 µs per request (the spans), VMAgent's own share is below 1 µs and adds about 5 MB of memory; **the one Collector sends 2.6× the remote-write bytes of VMAgent** (agent: 344 vs 134 B/s).
+5. **Memory:** Beyla's cgroup holds about 305 MB (57 MB its own, the rest kernel memory of the BPF maps; 324 MB for the whole eBPF setup with the Collector), the agent adds 10 to 12 MB in the service, Collector + VMAgent 10–30 MB (Figure 15).
+6. **Latency:** at the median the agent adds +0.02 ms, eBPF +0.05, the hybrid +0.12 (30% load). The tail follows the service's CPU use: the clean service uses 2.4 of its 4 cores at 30% (2.6 at 40%), the agent 2.7 (2.9), eBPF 3.1 (3.4), the hybrid 3.3 (**3.7**), and the hybrid's p99 grows to +4 ms at 40% (Figure 16).
+7. **Contracts:** of the 19 logical metrics the two export for this service only the **RPC server latency histogram** is the same (under two names and two semconv versions); the agent adds the Go runtime and RPC size metrics, eBPF adds the SQL call duration and the process metrics (Figure 17).
+8. **Against the Java result (section 2):** eBPF's work in the service threads costs 47 to 64 µs net per request in this Go service (+59 to +65 µs of kernel time) against 27 µs in the Java service, and the agent costs about the same in both (21 vs 27 µs): eBPF is relatively three times as expensive here as there.
+
+### Headline: 30% load (11,700 req/s), mean of 4 repetitions
+
+| Setup | CPU µs per request (E2E) | % of the clean service | CPU cores | Memory, MB (service + Beyla + collectors) | Remote write, B/s | p50 extra, ms | p99 extra, ms |
+|---|---|---|---|---|---|---|---|
+| Agent, traces | 25.1 | 12.1% | 0.29 | 20 | – | +0.017 | +0.326 |
+| eBPF, traces | 73.0 | 35.1% | 0.85 | 324 | – | +0.048 | +0.602 |
+| Agent, traces + metrics, one Collector | 27.3 | 13.2% | 0.32 | 22 | 343 | +0.019 | +0.364 |
+| Agent, traces + metrics, Collector (traces) + VMAgent (metrics) | 27.6 | 13.3% | 0.32 | 28 | 134 | +0.023 | +0.594 |
+| eBPF, traces + metrics, one Collector | 77.6 | 37.4% | 0.91 | 325 | 214 | +0.047 | +0.612 |
+| eBPF, traces + metrics, Collector + VMAgent | 76.1 | 36.6% | 0.89 | 332 | 98 | +0.049 | +0.631 |
+| Hybrid (agent traces, eBPF metrics), one Collector | 95.7 | 46.1% | 1.12 | 324 | 262 | +0.119 | +1.817 |
+| Hybrid, Collector + VMAgent | 93.5 | 45.0% | 1.09 | 328 | 115 | +0.115 | +1.784 |
+
+### Split by part, 30% load (CPU µs per request)
+
+| Setup | In the service (user / kernel) | eBPF process | Collector + VMAgent | **E2E** |
+|---|---|---|---|---|
+| Agent, traces | 21.3 (+29 / -7) | 0.0 | 3.8 | **25.1 ± 0.3** |
+| eBPF, traces | 54.4 (-11 / +65) | 15.5 | 3.1 | **73.0 ± 1.0** |
+| Agent, traces + metrics, one Collector | 23.5 (+32 / -8) | 0.0 | 3.8 | **27.3 ± 0.4** |
+| Agent, traces + metrics, Collector (traces) + VMAgent (metrics) | 23.8 (+32 / -8) | 0.0 | 3.8 | **27.6 ± 1.0** |
+| eBPF, traces + metrics, one Collector | 53.7 (-10 / +64) | 20.6 | 3.2 | **77.6 ± 0.6** |
+| eBPF, traces + metrics, Collector + VMAgent | 54.6 (-11 / +65) | 18.4 | 3.1 | **76.1 ± 0.8** |
+| Hybrid (agent traces, eBPF metrics), one Collector | 77.5 (+12 / +65) | 14.3 | 3.9 | **95.7 ± 1.1** |
+| Hybrid, Collector + VMAgent | 77.6 (+13 / +65) | 12.0 | 3.8 | **93.5 ± 0.4** |
+
+### E2E extra CPU, % of the clean service, by load
+
+| Setup | 20% (7,800 req/s, n=3) | 30% (11,700 req/s, n=4) | 40% (15,600 req/s, n=4) |
+|---|---|---|---|
+| Agent, traces | 10.6 ± 0.1 | 12.1 ± 0.1 | 12.6 ± 0.1 |
+| eBPF, traces | 30.0 ± 0.2 | 35.1 ± 0.5 | 38.8 ± 0.3 |
+| Agent, traces + metrics, one Collector | 11.6 ± 0.0 | 13.2 ± 0.2 | 13.6 ± 0.1 |
+| Agent, traces + metrics, Collector (traces) + VMAgent (metrics) | 11.7 ± 0.1 | 13.3 ± 0.5 | 13.6 ± 0.1 |
+| eBPF, traces + metrics, one Collector | 32.1 ± 0.1 | 37.4 ± 0.3 | 42.3 ± 0.2 |
+| eBPF, traces + metrics, Collector + VMAgent | 31.3 ± 0.3 | 36.6 ± 0.4 | 40.6 ± 0.2 |
+| Hybrid (agent traces, eBPF metrics), one Collector | 41.2 ± 0.3 | 46.1 ± 0.5 | 50.8 ± 0.7 |
+| Hybrid, Collector + VMAgent | 40.2 ± 0.2 | 45.0 ± 0.2 | 49.8 ± 0.4 |
+
+### What adding metrics to traces costs, and what the path changes (E2E µs per request, difference)
+
+| Difference | 20% | 30% | 40% |
+|---|---|---|---|
+| Agent: metrics on top of traces (`a-c` − `a-t`) | +2.9 | +2.2 | +1.6 |
+| eBPF: metrics on top of traces, one Collector (`e-c` − `e-t`) | +5.8 | +4.6 | +6.0 |
+| eBPF: metrics on top of traces, VMAgent (`e-v` − `e-t`) | +3.6 | +3.1 | +3.1 |
+| Agent: one Collector vs Collector + VMAgent (`a-c` − `a-v`) | -0.2 | -0.3 | -0.0 |
+| eBPF: one Collector vs Collector + VMAgent (`e-c` − `e-v`) | +2.2 | +1.5 | +2.9 |
+| Hybrid: one Collector vs Collector + VMAgent (`h-c` − `h-v`) | +2.8 | +2.3 | +1.7 |
+| eBPF vs agent, traces + metrics, one Collector (`e-c` − `a-c`) | +56.4 | +50.3 | +48.4 |
+| Hybrid vs agent, one Collector (`h-c` − `a-c`) | +81.7 | +68.4 | +62.7 |
+
+### Service CPU use (cores of the 4 available to the service)
+
+| Setup | 20% (7,800 req/s) | 30% (11,700 req/s) | 40% (15,600 req/s) |
+|---|---|---|---|
+| Clean service | 2.15 | 2.43 | 2.63 |
+| Agent, traces | 2.35 | 2.68 | 2.90 |
+| eBPF, traces | 2.66 | 3.07 | 3.35 |
+| Agent, traces + metrics, one Collector | 2.38 | 2.70 | 2.92 |
+| Agent, traces + metrics, Collector (traces) + VMAgent (metrics) | 2.38 | 2.71 | 2.93 |
+| eBPF, traces + metrics, one Collector | 2.66 | 3.06 | 3.37 |
+| eBPF, traces + metrics, Collector + VMAgent | 2.66 | 3.07 | 3.35 |
+| Hybrid (agent traces, eBPF metrics), one Collector | 2.90 | 3.34 | 3.67 |
+| Hybrid, Collector + VMAgent | 2.90 | 3.34 | 3.68 |
+
+### Latency, extra over the clean service (ms)
+
+| Setup | p50 20% | p99 20% | p50 30% | p99 30% | p50 40% | p99 40% |
+|---|---|---|---|---|---|---|
+| Agent, traces | +0.015 | +0.100 | +0.017 | +0.326 | +0.028 | +0.702 |
+| eBPF, traces | +0.051 | +0.221 | +0.048 | +0.602 | +0.075 | +1.292 |
+| Agent, traces + metrics, one Collector | +0.017 | +0.096 | +0.019 | +0.364 | +0.031 | +0.749 |
+| Agent, traces + metrics, Collector (traces) + VMAgent (metrics) | +0.018 | +0.108 | +0.023 | +0.594 | +0.033 | +0.786 |
+| eBPF, traces + metrics, one Collector | +0.052 | +0.226 | +0.047 | +0.612 | +0.076 | +1.235 |
+| eBPF, traces + metrics, Collector + VMAgent | +0.052 | +0.221 | +0.049 | +0.631 | +0.072 | +1.221 |
+| Hybrid (agent traces, eBPF metrics), one Collector | +0.089 | +0.658 | +0.119 | +1.817 | +0.409 | +4.118 |
+| Hybrid, Collector + VMAgent | +0.088 | +0.627 | +0.115 | +1.784 | +0.386 | +3.813 |
+
+### Collector path: one Collector for both signals (c) vs Collector for traces + VMAgent for metrics (v), 30% load
+
+| Source | E2E CPU c / v, µs | Collector(s) CPU c / v, µs | eBPF process c / v, µs | Collector(s) memory c / v, MB | Remote write c / v, B/s |
+|---|---|---|---|---|---|
+| Agent | 27.3 / 27.6 | 3.8 / 3.8 | 0.0 / 0.0 | 11 / 16 | 343 / 134 |
+| eBPF | 77.6 / 76.1 | 3.2 / 3.1 | 20.6 / 18.4 | 19 / 26 | 214 / 98 |
+| Hybrid | 95.7 / 93.5 | 3.9 / 3.8 | 14.3 / 12.0 | 11 / 16 | 262 / 115 |
+
+### Contracts: what the agent and eBPF export for this service
+
+| Region | Logical metrics (19 in the union) | Series | What it is |
+|---|---|---|---|
+| **Agent only** | 11 (58%) | 224 | Go runtime metrics (`go_*`: goroutines, heap, allocations, GC goal, GOGC, processors) and the RPC size / per-RPC histograms (`rpc_server_request_size`, `response_size`, `requests_per_rpc`, `responses_per_rpc`) |
+| **Both** | 1 (5%) | agent 54 / eBPF 54 | the RPC server latency histogram, under two names: agent `rpc_server_duration_milliseconds` (older semconv, ms), eBPF `rpc_server_call_duration_seconds` (newer semconv, s) |
+| **eBPF only** | 7 (37%) | 30 | `db_client_operation_duration` (the SQL calls), `process_*` (CPU, memory, disk, network) |
+
+![Euler diagram, Go](images/overlap-euler-go.png)
+
+*Figure 17. Logical metrics of the agent and of eBPF for the Go service (circle area proportional to the number of metric names; info and self-metrics left out).*
+
+
+![Go: CPU split](images/go-cpu-split.png)
+
+*Figure 14. Go service: extra CPU per request over the clean service, split into the service, the eBPF process and the Collector + VMAgent; T = traces only, T+M = traces + metrics, (c) one Collector for both signals, (v) Collector for traces + VMAgent for metrics; whisker = sd over the repetitions.*
+
+![Go: memory](images/go-memory.png)
+
+*Figure 15. Go service: extra memory at 30% load: service RSS, Beyla (own and kernel memory), Collector + VMAgent.*
+
+![Go: latency](images/go-latency.png)
+
+*Figure 16. Go service: p50 and p99 latency at 20 / 30 / 40% load for every setup (mean of the repetitions, whisker = sd).*
+
+### Caveats of the Go measurements
+
+- One service, one host (WSL2); 120 + 240 s runs (task 06: this length reproduced its 15 + 15 min result within 0.3%). The repetitions agree within about 1 µs of CPU per request for most setups; the p99 is noisier (a single run can move the mean by 0.3 ms at 30%).
+- Both collectors' work for the traces (3–4 µs per request) is in every traced setup; the traces go to a `nop` sink, so the cost of a real trace backend is not included. The metrics go to the remote-write stub.
+- Per-request cost falls as the load grows (for example the agent: 26 → 21 → 17 µs in the service at 20 / 30 / 40%), as in task 06.
+- Beyla runs with its task 06 settings (stage C: SQL text attribute for the traces); its BPF map memory is not configurable.
+- In the hybrid Beyla also reports the agent's own OTLP export (outgoing HTTP calls) as `http_client_*` metrics: 44 extra series (88 → 132 in the Prometheus scrape).
+- The analysis period (RSS-flat rule) needed the relaxed tolerance of 45 MB at all levels.
+<!-- GO-END -->
+
+## 8. Caveats
 
 - One application (Spring PetClinic, read-only mix), one host (WSL2); 240 s warmup + 360 s measure (900 + 900 s would not fit the time). Section 2: 40% and 60% two repetitions, 20% one; section 3: 2 repetitions per level, 3 at 40% for the main variants.
 - **Spread:** in section 2 at 40% the repetitions agree within 1–6 µs for most setups; at 60% single setups have sd up to 19 µs (agent + VMAgent 17.5 ± 10.6, eBPF + VMAgent 18.7 ± 14.4) and the p99 sd reaches 0.3 ms. Differences below about 5 µs (agent vs eBPF, VMAgent vs Collector in the app) are not resolved; the stable observations are the groups (agent ≈ eBPF ≈ 25–35, both ≈ 58–64 µs), the user / kernel split, the median latency and the process / memory figures. Section 3: differences below ~3 pp (agent vs Micrometer, `tr` vs `tr+otelm`, stub vs full store) are not resolved.
