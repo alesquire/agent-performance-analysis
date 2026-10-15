@@ -27,7 +27,7 @@ For all our measurements and comparisons we assume that Beyla doesn't inject its
 3. we need to capture metrics volumetrics-size (throughput)
 4. We need to compare all means of metrics capturing in terms of HW as we did for tracing
 
-Finally, in terms of performance and captured data, we need to compare the following scenarios:
+Finally, in terms of performance and captured data, we need to compare the following scenarios (note that if there is only eBPF in scenario-no agent should be injected :
 
 | #    | Java | Go  | Merics captured by | Metrics collected by | Traces captured By | Traces captured by |
 |------|------|-----|--------------------|----------------------|--------------------|--------------------|
