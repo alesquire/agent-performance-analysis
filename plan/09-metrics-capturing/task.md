@@ -29,19 +29,20 @@ For all our measurements and comparisons we assume that Beyla doesn't inject its
 
 Finally, in terms of performance and captured data, we need to compare the following scenarios (note that if there is only eBPF in scenario-no agent should be injected :
 
-| #    | Java | Go  | Merics captured by | Metrics collected by | Traces captured By | Traces captured by |
-|------|------|-----|--------------------|----------------------|--------------------|--------------------|
-| 1    | yes  | yes | none               | none                 | none               | none               |
-| 2    | yes  | yes | none               | none                 | agent              | otel-collector     |
-| 3    | no   | yes | none               | none                 | eBPF               | otel-collector     |
-| 4    | yes  | yes | agent              | vmagent              | none               | none               |
-| 5    | yes  | yes | agent              | otel-collector       | none               | none               |
-| 6    | yes  | yes | eBPF               | otel-collector       | none               | none               |
-| 7    | yes  | yes | eBPF               | vmagent              | none               | none               |
-| 8    | yes  | yes | agent              | otel-collector       | agent              | otel-collector     |
-| 9    | yes  | yes | agent              | vmagent              | agent              | otel-collector     |
-| 10   | yes  | yes | eBPF               | vmagent              | agent              | otel-collector     |
-| 11   | no   | yes | agent              | vmagent              | eBPF               | otel-collector     |
-| 12   | no   | yes | agent              | otel-collector       | eBPF               | otel-collector     |
-| 13   | no   | yes | eBPF               | vmagent              | eBPF               | otel-collector     |
-| 14   | no   | yes | eBPF               | otel-collector       | eBPF               | otel-collector     |
+| #  | Java | Go  | Merics captured by | Metrics collected by | Traces captured By | Traces captured by |
+|----|------|-----|--------------------|----------------------|--------------------|--------------------|
+| 1  | yes  | yes | none               | none                 | none               | none               |
+| 2  | yes  | yes | none               | none                 | agent              | otel-collector     |
+| 3  | no   | yes | none               | none                 | eBPF               | otel-collector     |
+| 4  | yes  | yes | agent              | vmagent              | none               | none               |
+| 5  | yes  | yes | agent              | otel-collector       | none               | none               |
+| 6  | yes  | yes | eBPF               | otel-collector       | none               | none               |
+| 7  | yes  | yes | eBPF               | vmagent              | none               | none               |
+| 8  | yes  | yes | agent              | otel-collector       | agent              | otel-collector     |
+| 9  | yes  | yes | agent              | vmagent              | agent              | otel-collector     |
+| 10 | yes  | yes | eBPF               | otel-collector       | agent              | otel-collector     |
+| 11 | yes  | yes | eBPF               | vmagent              | agent              | otel-collector     |
+| 12 | no   | yes | agent              | vmagent              | eBPF               | otel-collector     |
+| 13 | no   | yes | agent              | otel-collector       | eBPF               | otel-collector     |
+| 14 | no   | yes | eBPF               | vmagent              | eBPF               | otel-collector     |
+| 15 | no   | yes | eBPF               | otel-collector       | eBPF               | otel-collector     |
