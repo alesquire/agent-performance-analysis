@@ -13,6 +13,7 @@
 | 3 | How much telemetry is produced (spans, attributes, series, data points, bytes per second)? | **T2 Volumetrics** | results-*.md §2 |
 | 4 | What does each capture path cost the service and the stack (CPU, RAM, latency), split by area? | **T3 Cost matrix**, Java and Go | results.md §2, §3 |
 | 5 | Does the store (null stub vs VictoriaMetrics) change the cost? | **T4 Storage off vs on** | results.md §2.6 |
+| 6 | How do VMAgent and the OTel Collector compare for metrics: scale, interval, push, outage, relabeling, churn, targets, contention with traces? | **T5 Collector tests** (C1–C11, 86 runs, 2026-10-16) | [collectors.md](collectors.md) |
 
 ## 2. Essential performance tests
 

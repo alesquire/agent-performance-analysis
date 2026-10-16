@@ -111,7 +111,29 @@ Logical metric = name without `_bucket` / `_sum` / `_count` / `_total`; info and
 
 *Figure 3. End-to-end extra CPU per request: one group per scenario, one bar per repetition (shades of blue), black line = mean.*
 
-### 2.4 Volumetrics: what the sources produce
+### 2.4 Where the CPU goes: threads of the service (Java 40%, one run per scenario with per-thread CPU)
+
+CPU µs per request by thread group in one run per scenario (`raw/parts-q1`), difference to the clean service (scenario 1) in brackets. Request threads = Tomcat worker threads, where the application code, the agent's hooks and the eBPF probes' kernel time are charged; agent threads = threads that exist only with an agent (OkHttp export, batch span processor).
+
+| Scenario | Request threads | Tomcat poller | GC + JIT + JVM | Agent / exporter threads | Total | vs clean |
+|---|---|---|---|---|---|---|
+| 1 clean | 342 | 32 | 1 | 0 | 376 | – |
+| 2 agent traces | 373 (**+30**) | 32 | 3 | **13** | 421 | +12.1% |
+| 6 eBPF metrics (Collector) | 367 (**+25**) | 33 | 1 | 0 | 401 | +6.7% |
+| 8 agent metrics + traces (Collector) | 376 (**+34**) | 32 | 3 | **14** | 425 | +13.1% |
+| 10 eBPF metrics + agent traces | 406 (**+63**) | 32 | 2 | **15** | 455 | +21.2% |
+
+![Q1](images/results-java-threads.png)
+
+*Figure 4. Extra CPU per request by thread group, one run per scenario.*
+
+- **The application's own work does not change:** the clean service spends 342 µs per request in the request threads, and the increase in every scenario is in the same threads (agent hooks, eBPF kernel time) plus, for traces, the exporter threads. The assumption of the area charts (the clean service's CPU is constant) holds.
+- **Agent traces:** +30 µs in the request threads (the hooks) and +13 µs in exporter threads (`okhttp-dispatch` 5, `OkHttp` 5, `BatchSpanProcessor` 3).
+- **eBPF has no threads of its own in the service:** scenario 6 adds +25 µs, all in the Tomcat request threads (kernel time of the probes); Beyla's own process is outside the service (results above).
+- **Metrics on top of agent traces:** +4 µs in the request threads (scenario 8 vs 2); the exporter threads do not grow (14 vs 13).
+- **eBPF on top of agent traces (scenario 10):** +63 µs in the request threads = about +30 (agent) + 33 (eBPF probes): additive.
+
+### 2.5 Volumetrics: what the sources produce
 
 | Source | spans / request | attributes / span | resource attrs | distinct span names | traces wire, B / request | **traces flow, MB/s** | metrics per 30 s | data points | point attributes | metrics wire, B per 30 s | **metrics flow, B/s** |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -141,7 +163,7 @@ vm --> st : remote write
 @enduml
 ```
 
-### 2.5 Series per scrape
+### 2.6 Series per scrape
 
 Series (sample lines) in one scrape after the load, and remote write via VMAgent from the 40% runs ([raw/cost/volumetrics.md](raw/cost/volumetrics.md)).
 
@@ -155,7 +177,7 @@ Series (sample lines) in one scrape after the load, and remote write via VMAgent
 
 ![volumetrics](images/volumetrics.png)
 
-*Figure 4. Series and scrape size of one scrape per source, with and without error traffic (404 / 500).*
+*Figure 5. Series and scrape size of one scrape per source, with and without error traffic (404 / 500).*
 
 - **Volume follows the label values (routes, status codes), not the request rate**: the same numbers at 20, 40 and 60%.
 - 44% of the agent's series are the HTTP histogram (85 of 195: routes × 15 buckets).
@@ -163,7 +185,7 @@ Series (sample lines) in one scrape after the load, and remote write via VMAgent
 - With the agent present, Beyla also reports the agent's own Prometheus endpoint (`:9464`, scraped by VMAgent) as an HTTP server: +44 series (Go: 88 → 132).
 - The pipeline is negligible: VMAgent 0.09 s of CPU per 100 s, the VictoriaMetrics cluster 0.35 s, the null stub 0.02 s.
 
-### 2.6 In-process sources: Micrometer, agent, traces (campaign 2026-10-14)
+### 2.7 In-process sources: Micrometer, agent, traces (campaign 2026-10-14)
 
 CPU = app cgroup CPU per request in one 5-minute period per level, extra over the clean app of the same repetition, mean ± sd ([raw/cost/stats.md](raw/cost/stats.md)). Clean app: 403 µs per request at 20%, 381–388 at 40%, 405 at 60%. These two-repetition numbers are older than the consistent session of section 2 (S4 +8.4%, S2 +14.1% at 40%) and are kept for what that session does not contain: Micrometer, the embedded Micrometer, the load dependence and the split by thread.
 
@@ -178,7 +200,7 @@ CPU = app cgroup CPU per request in one 5-minute period per level, extra over th
 
 ![extra CPU per request](images/cost-extra-cpu.png)
 
-*Figure 5. Extra app CPU per request over the clean app, three load levels (bars = means, dots = single repetitions).*
+*Figure 6. Extra app CPU per request over the clean app, three load levels (bars = means, dots = single repetitions).*
 
 1. **Micrometer and agent metrics cost the same**: `mm` − `otelm` is +0.6 to +1.5 pp, below the spread.
 2. **The cost is per request**: the same percentage at 20, 40 and 60%.
@@ -194,7 +216,7 @@ CPU = app cgroup CPU per request in one 5-minute period per level, extra over th
 
 ![user vs kernel time](images/cost-user-system.png)
 
-*Figure 6. Extra CPU per request at 40%, user and kernel time (mean of the repetitions).*
+*Figure 7. Extra CPU per request at 40%, user and kernel time (mean of the repetitions).*
 
 #### Cost by thread group (40%, one run per variant with per-thread CPU)
 
@@ -209,7 +231,7 @@ CPU = app cgroup CPU per request in one 5-minute period per level, extra over th
 
 ![cost by thread group](images/cost-by-thread-group.png)
 
-*Figure 7. Extra CPU per request by thread group at 40%.*
+*Figure 8. Extra CPU per request by thread group at 40%.*
 
 **All the metrics cost sits in the Tomcat request threads (the hooks that record every request).** Scraping, the endpoint, aggregation and remote write cost less than 1 µs per request; only traces have an export cost (12 µs in exporter threads). The embedded Micrometer pays the same hook as the exposed one. (Per-thread runs for the 40% session of section 2 are queued, [tests.md §5](tests.md).)
 
@@ -222,11 +244,11 @@ CPU = app cgroup CPU per request in one 5-minute period per level, extra over th
 
 ![storage](images/storage-off-on.png)
 
-*Figure 8. Storage off (stub) vs on (VictoriaMetrics store), 40%.*
+*Figure 9. Storage off (stub) vs on (VictoriaMetrics store), 40%.*
 
 The full store is 2–3 pp higher in both repetitions, equal to the spread; VictoriaMetrics runs on other vCPUs. **The stub is a fair stand-in for storage; if anything it understates by about 2 pp.**
 
-### 2.7 Agent and eBPF together (campaign 2026-10-15, 40%, mean of 2 repetitions)
+### 2.8 Agent and eBPF together (campaign 2026-10-15, 40%, mean of 2 repetitions)
 
 This combination (agent metrics and eBPF metrics at the same time) is not a scenario of task.md; it answers the vendors' "agent plus eBPF" recommendation.
 
@@ -241,7 +263,7 @@ This combination (agent metrics and eBPF metrics at the same time) is not a scen
 
 **Both cost the sum (+17%)**: they do not share work, although they overlap on one histogram. The agent costs user time in the request threads, eBPF costs kernel time in the same threads plus its own process. Mean over 20 / 40 / 60%: agent 25–29, eBPF 31–32, both 58–60 µs per request. Latency at 40%: p50 +0.058 / +0.060 ms for both (agent or eBPF alone +0.025–0.032), p99 +0.083 / +0.091 ms. Beyla's process costs less next to the agent (4.2–5.4 µs vs 9.4–10.6 µs with OTLP push); not explained.
 
-### 2.8 Caveats
+### 2.9 Caveats
 
 - One application, one host (WSL2); 240 s warmup + 360 s measure; extra CPU is measured against the clean service of the same session; the collector is a `nop` sink for the traces and the metrics go to a remote-write stub, so the cost of a real trace backend or of VictoriaMetrics is not included.
 - Memory: the service's RSS (the clean service's RSS includes the pre-touched heap in Java), collector memory is the cgroup of the collector process(es) minus the idle collector of the clean-service runs, Beyla's memory is its cgroup (own memory plus the kernel memory of its BPF maps).
@@ -292,7 +314,7 @@ Clean service: 169 µs of CPU per request (91 user + 78 kernel), RSS 29 MB, late
 
 ![Go areas](images/results-go-areas.png)
 
-*Figure 9. Scenario numbers of task.md on the x axis. Top row: CPU per request by area (the clean service's CPU in grey, the agent in blue, eBPF in green: solid = probes in the service's threads (S3, S6, S7, S14, S15 have no agent), hatched = Beyla's process, the collector and VMAgent in orange), extra memory by area (solid green = Beyla's own memory, hatched green = kernel memory of its BPF maps), baseline latency with what is added on top (p50 and p99). Bottom row: the two data flows and how to read them. Where agent and eBPF are both in a scenario, the blue service segment includes the kernel time of the eBPF probes (see the user / kernel split in the table).*
+*Figure 10. Scenario numbers of task.md on the x axis. Top row: CPU per request by area (the clean service's CPU in grey, the agent in blue, eBPF in green: solid = probes in the service's threads (S3, S6, S7, S14, S15 have no agent), hatched = Beyla's process, the collector and VMAgent in orange), extra memory by area (solid green = Beyla's own memory, hatched green = kernel memory of its BPF maps), baseline latency with what is added on top (p50 and p99). Bottom row: the two data flows and how to read them. Where agent and eBPF are both in a scenario, the blue service segment includes the kernel time of the eBPF probes (see the user / kernel split in the table).*
 
 **Data flow 1 vs data flow 2.** Flow 1 is the traces: what the traces source sends to the Collector over OTLP; traces are one record per span, so they are the bulk of the telemetry, and the Collector drops them (nop sink). Flow 2 is the metrics, in bytes per second and much smaller: the solid bar is what the metrics source sends (OTLP push to the Collector, or the Prometheus scrape by VMAgent), the hatched bar is what the Collector or VMAgent forwards to the store by remote write. The baseline produces no telemetry.
 
@@ -310,7 +332,7 @@ Same method as in section 2.2 (logical metrics of the scrapes of scenarios 4 and
 
 ![Euler diagram, Go](images/overlap-euler-go.png)
 
-*Figure 10. Logical metrics of the agent (blue) and of eBPF (green) for the Go service: 11 + 1 + 7 = 19.*
+*Figure 11. Logical metrics of the agent (blue) and of eBPF (green) for the Go service: 11 + 1 + 7 = 19.*
 
 | Region | Metrics | Series | What it is |
 |---|---|---|---|
@@ -362,7 +384,7 @@ The same pattern as for the metrics: eBPF follows the newer semconv names (`rpc.
 
 ![Noise](images/results-go-noise.png)
 
-*Figure 11. End-to-end extra CPU per request: one group per scenario, one bar per repetition (shades of blue), black line = mean.*
+*Figure 12. End-to-end extra CPU per request: one group per scenario, one bar per repetition (shades of blue), black line = mean.*
 
 ### 3.4 Volumetrics: what the sources produce
 
@@ -419,7 +441,7 @@ vm --> st : remote write
 |---|---|
 | Can eBPF replace the agent for metrics? | Not for the contract: no JVM metrics, no DB pool, no error label, route cardinality (section 2.2). It gives HTTP and process metrics without a restart. Cost: Java +10% vs +8.5% for the agent but as kernel time, +230 MB of memory; Go +36% vs +6%. |
 | Does eBPF + agent make sense? | The overlap is one metric, so they are complementary (agent for JVM / runtime and DB pool, eBPF for HTTP / SQL and process). The price is the sum of both (+17% on Java, section 2.7; +51% on Go for eBPF metrics with agent traces, section 3). |
-| Is VMAgent needed? | No: the OTel Collector does the same job for metrics within 0–7 µs per request (Java) and 0.1–2 µs (Go), about 10 MB more memory, and is needed anyway for traces; the one Collector sends about 2.5× the remote-write bytes. VMAgent keeps disk buffering, series limits and aggregation. Not tested: OTLP push straight into VictoriaMetrics. |
+| Is VMAgent needed? | For our applications no: with 200 to 280 series the Collector and VMAgent both use about 0.001 cores and the one Collector for traces and metrics is simpler. At scale yes: with 200,000 series VMAgent uses 4 to 8× less CPU and 7× less memory, loses nothing in a 5-minute store outage with its defaults (the Collector does unless its exporter timeout and retry are raised), and sends 5× fewer bytes. See [collectors.md](collectors.md). |
 | Cheapest source of the semconv HTTP + JVM contract | The OTel agent (+8.5%), the same as Micrometer with a non-semconv contract. |
 
 ## 6. General caveats
