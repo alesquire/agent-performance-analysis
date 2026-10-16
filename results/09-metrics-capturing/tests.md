@@ -1,6 +1,6 @@
 # Task 09 — tests: what was measured and how
 
-*Status 2026-10-16: all tests below are done. Environment: [setup.md](setup.md). Results: [results-java.md](results-java.md), [results-go.md](results-go.md), [results.md](results.md), [contracts.md](contracts.md). Scenario numbers are those of [task.md](../../plan/09-metrics-capturing/task.md). Changes of task.md: [changelog](../../plan/09-metrics-capturing/changelog.md).*
+*Status 2026-10-16: all tests below are done. Environment: [setup.md](setup.md). Results: [results.md](results.md) (§2 Java, §3 Go), [contracts.md](contracts.md). Scenario numbers are those of [task.md](../../plan/09-metrics-capturing/task.md). Changes of task.md: [changelog](../../plan/09-metrics-capturing/changelog.md).*
 
 > **Scope (task.md):** Beyla is an eBPF filter only, never with its own Java agent (`OTEL_EBPF_JAVAAGENT_ENABLED=false`); in the eBPF-only scenarios (3, 6, 7, 14, 15) there is no agent at all.
 
@@ -11,8 +11,8 @@
 | 1 | What do the sources expose, and how does it map to semconv 1.44? | **T1 Contract**: scrape every source (agent, Micrometer, Beyla), with 4xx / 5xx traffic | [contracts.md](contracts.md) |
 | 2 | Where does eBPF sit next to the agent in the industry? | desk research | [ebpf-positioning.md](ebpf-positioning.md) |
 | 3 | How much telemetry is produced (spans, attributes, series, data points, bytes per second)? | **T2 Volumetrics** | results-*.md §2 |
-| 4 | What does each capture path cost the service and the stack (CPU, RAM, latency), split by area? | **T3 Cost matrix**, Java and Go | results-java.md, results-go.md |
-| 5 | Does the store (null stub vs VictoriaMetrics) change the cost? | **T4 Storage off vs on** | results.md §3 |
+| 4 | What does each capture path cost the service and the stack (CPU, RAM, latency), split by area? | **T3 Cost matrix**, Java and Go | results.md §2, §3 |
+| 5 | Does the store (null stub vs VictoriaMetrics) change the cost? | **T4 Storage off vs on** | results.md §2.6 |
 
 ## 2. Essential performance tests
 
@@ -71,9 +71,9 @@ Scrapes of the agent, Micrometer and Beyla (pure eBPF, no agent) at 20 / 40 / 60
 
 | Campaign | Content | Use |
 |---|---|---|
-| Java 2026-10-14 | `base`, `mm`, `otelm`, `tr`, `tr+otelm`, `legacy`; 20 / 40 / 60%, 1–2 reps; per-thread CPU for 1, 2, 4, 9 | cost by thread group, Micrometer cost, [results.md §3](results.md) |
-| Java 2026-10-15 "pure" | agent / eBPF / both × VMAgent / Collector, scrape variant; 40 / 60% × 2 reps, 20% × 1 (39 runs) | the "both" setup (+16.6%), load dependence, [results.md §2](results.md) |
-| Go 2026-10-15 | variants `base`, `a-t`, `e-t`, `a-c`, `a-v`, `e-c`, `e-v`, `h-c`, `h-v`; 20 / 30 / 40% × 3–4 reps | scenarios 2, 3, 8–11, 14, 15; load dependence, [results.md §7](results.md) |
+| Java 2026-10-14 | `base`, `mm`, `otelm`, `tr`, `tr+otelm`, `legacy`; 20 / 40 / 60%, 1–2 reps; per-thread CPU for 1, 2, 4, 9 | cost by thread group, Micrometer cost, [results.md §2.6](results.md) |
+| Java 2026-10-15 "pure" | agent / eBPF / both × VMAgent / Collector, scrape variant; 40 / 60% × 2 reps, 20% × 1 (39 runs) | the "both" setup (+16.6%), load dependence, [results.md §2.7](results.md) |
+| Go 2026-10-15 | variants `base`, `a-t`, `e-t`, `a-c`, `a-v`, `e-c`, `e-v`, `h-c`, `h-v`; 20 / 30 / 40% × 3–4 reps | scenarios 2, 3, 8–11, 14, 15; load dependence, [results.md §3](results.md) |
 
 ## 5. Not measured
 

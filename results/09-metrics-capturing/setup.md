@@ -165,7 +165,7 @@ end note
 | Smoke | `base`, `obi`, `obi+otelm`: 0 failed requests |
 | Campaign | `scripts/campaign09.sh`: contract extras (errors), 40 / 60 / 20% levels, `legacy` and `tr` at 60%, third repetition at 40%; 240 + 360 s per run; no failed run; raw data in [`raw/`](raw), campaign log [`raw/campaign.log`](raw/campaign.log) |
 | Cost split | `scripts/parts09.sh`: 8 variants at 40% with per-thread CPU (120 + 240 s) |
-| Storage on / off | `mm+otelm` vs `mm+otelm-full`, 2 repetitions: [results.md §2](results.md) |
+| Storage on / off | `mm+otelm` vs `mm+otelm-full`, 2 repetitions: [results.md §2.6](results.md) |
 | Not covered | native image mode, OTLP push straight into VictoriaMetrics, newer OBI (v0.14) |
 
 ## 7. Go campaign: traces + metrics (2026-10-15)
@@ -214,4 +214,4 @@ end note
 | Agent environment | traces OTLP/HTTP to the Collector; metrics: `OTEL_METRICS_EXPORTER=otlp` every 30 s (path c) or `prometheus` on :9464 (path v); hybrid: metrics `none` |
 | Beyla | config generated per run in `run-one09go.sh`: traces (gRPC + SQL, `parentbased_always_on`, SQL text attribute as in task 06 stage C) for the `e` variants, metrics (`application`, `application_process`) over OTLP every 30 s (path c) or Prometheus :9400 (path v), internal metrics on :9099 |
 | Smoke | 9 variants, 60 + 60 s, 0 failed requests; 2.00 spans per request for agent and Beyla alike |
-| Analysis | `scripts/analyze_go09.py` (same analysis-period rule as for Java, 240 s), `build_go_section09.py` (tables of results.md §7), `charts_go09.py`, `overlap_go09.py` |
+| Analysis | `scripts/analyze_go09.py` (same analysis-period rule as for Java, 240 s), `build_doc09.py` (results.md §2, §3), `overlap_go09.py`, `overlap_attrs09.py` |
