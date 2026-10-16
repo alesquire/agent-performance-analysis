@@ -1,6 +1,6 @@
 # eBPF for metrics: how the industry positions it, and what it costs next to the agent
 
-Can eBPF (Grafana Beyla, OpenTelemetry eBPF Instrumentation = OBI) capture metrics for a Java service, and where does it sit next to the OTel Java agent and Micrometer? Sections 1-6 are desk research (sources at the end), section 7 uses the measurements of this task (versions: OTel Java agent 2.31.1, Beyla 3.36.0, Micrometer 1.17.0; costs in `results.md`, contract details in `contracts.md`).
+Can eBPF (Grafana Beyla, OpenTelemetry eBPF Instrumentation = OBI) capture metrics for a Java service, and where does it sit next to the OTel Java agent and Micrometer? Sections 1-6 are desk research (sources at the end), section 7 uses the measurements of this task (versions: OTel Java agent 2.31.1, Beyla 3.36.0, Micrometer 1.17.0; costs in `results.md` §2, §3, contract details in `contracts.md`).
 
 ## Answer first
 
@@ -35,7 +35,7 @@ Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK exp
 | JVM runtime metrics | **no** (an eBPF filter does not see the JVM runtime) | yes (memory, GC, threads, classes, CPU) |
 | Internal spans, exceptions, custom / business metrics | **no** | yes |
 | Distributed tracing for Java | weak: reactive frameworks, virtual threads, thread pools | yes |
-| Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). Measured here: eBPF +8% CPU (kernel time) and +230 MB memory ([results.md §2](results.md)) | agent +4 to +7 pp (`results.md`) |
+| Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). Measured here: eBPF +9 to +10% CPU (kernel time) and +230 MB memory ([results.md §2](results.md)) | agent +8.5% (`results.md` §2) |
 
 ## 3. Contract questions it raises
 
@@ -51,9 +51,9 @@ Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK exp
 
 | Item | Consequence |
 |---|---|
-| Java survey | Agent and Beyla are compared in section 7; Micrometer is covered in `contracts.md` and `results.md` |
+| Java survey | Agent and Beyla are compared in section 7; Micrometer is covered in `contracts.md` and `results.md` §3 |
 | Hybrid | The industry's hybrid (eBPF baseline plus agent for JVM, traces and custom metrics) saves cost only if each signal has one owner. With eBPF alone the only overlap is the HTTP histogram (section 7) |
-| Cost | measured for agent, eBPF and both: [results.md §2](results.md) |
+| Cost | measured for agent and eBPF: [results.md §2](results.md); both together: [results.md §2.7](results.md) |
 | eBPF vs vmagent | Beyla / OBI expose a Prometheus endpoint or push OTLP; they **capture, they do not scrape or ship**. With the pull model a scraper is still needed. With OTLP push, VictoriaMetrics can take OTLP directly (general knowledge, to verify), so vmagent is not essential there. Not measured yet |
 | Go | the comparison library vs eBPF is where eBPF also gives traces; unchanged |
 
@@ -333,12 +333,20 @@ Takeaways:
 - **The split of work is then clean:** the agent owns JVM and DB pool, eBPF owns process counters and body sizes, and the one overlap is the HTTP histogram. Both time the same request, at different points (servlet vs socket), so labels and buckets differ slightly. One of them can be switched off.
 - **Over half of OBI's series are the two body-size histograms**, low value for most services. They are a candidate to drop.
 
+### The same for the Go service
+
+For the Go service of tasks 04 / 06 (gRPC + SQL) both sources export metrics too. Of the 19 logical metrics only the RPC server latency histogram is the same (under two names: the agent's `rpc_server_duration_milliseconds`, eBPF's `rpc_server_call_duration_seconds`); the agent adds the Go runtime (`go_*`) and RPC size metrics, eBPF adds the SQL call duration (`db_client_operation_duration`) and the process metrics. Traces: both produce 2.00 spans per request (gRPC server + SQL), so on Go eBPF traces are usable. Measured cost: [results.md §3](results.md).
+
+![Euler diagram, Go](images/overlap-euler-go.png)
+
+*Logical metrics of the agent and of eBPF for the Go service (circle area proportional to the number of metric names).*
+
 ### What each setup costs
 
-| Setup | Metric names | Series per scrape | End-to-end extra CPU per request (40% load, [results.md §2](results.md)) |
+| Setup | Metric names | Series per scrape | End-to-end extra CPU per request (40% load, [results.md §2](results.md); C: [results.md §2.7](results.md)) |
 |---|---|---|---|
-| A. Agent only | 20 | 194 | +7.0% (VMAgent), +7.6% (Collector) |
-| B. eBPF only (Beyla) | 9 | 232 | +7.9% (VMAgent), +9.4% (Collector) |
+| A. Agent only | 20 | 194 | +8.4% (VMAgent), +8.5% (Collector) |
+| B. eBPF only (Beyla) | 9 | 232 | +9.4% (VMAgent), +10.2% (Collector) |
 | C. Both | 28 | 426 (about 339 if the HTTP histogram is taken from one side only) | +16.6% (VMAgent), +16.8% (Collector): the sum |
 
 ### How the metrics reach VictoriaMetrics
