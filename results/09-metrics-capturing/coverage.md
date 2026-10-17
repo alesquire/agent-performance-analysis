@@ -1,6 +1,6 @@
 # Task 09 — coverage of the 15 scenarios (Java and Go)
 
-*Numbering of [task.md](../../plan/09-metrics-capturing/task.md). Status 2026-10-16 08:00: **every applicable scenario is measured at 40% load.***
+*Numbering of [task.md](../../plan/09-metrics-capturing/task.md). Status 2026-10-17: **every applicable scenario is measured at 40% load, all with metrics collected by scraping.***
 
 | # | Metrics by → collected by | Traces by → collected by | Java | Go |
 |---|---|---|---|---|
@@ -26,15 +26,19 @@ M = measured, – = not applicable (task.md).
 
 | Data | Where |
 |---|---|
-| Java: one session, 10 scenarios interleaved, 3 repetitions, 240 + 360 s | `raw/runs-java-all`, analysis `raw/cost-java-all` |
-| Go scenarios 2, 3, 8–11, 14, 15: campaign 2026-10-15, 40% level, 4 repetitions | `raw/runs-go`, `raw/cost-go` |
-| Go scenarios 4–7, 12, 13: gap session 2026-10-16, 3 repetitions, with clean service and scenario 8 as anchor | `raw/runs-go-gaps`, `raw/cost-go-gaps` |
+| Java: one session of 2026-10-17, 15 variants interleaved (10 scenarios, **all in scrape mode**, plus the push variants and the 5 s variants of item 5), 3 repetitions, 240 + 360 s | `raw/runs-java-scrape`, analysis `raw/cost-java-scrape` |
+| Go scenarios 5, 6, 8, 9, 10, 13, 15: pull session of 2026-10-17 (Collector scraping), 3 repetitions | `raw/runs-go-scrape`, `raw/cost-go-scrape` |
+| Go scenarios 4, 7, 12 (VMAgent): gap session of 2026-10-16, 3 repetitions | `raw/runs-go-gaps`, `raw/cost-go-gaps` |
+| Go scenarios 2, 3, 11, 14: campaign of 2026-10-15, 40% level, 4 repetitions | `raw/runs-go`, `raw/cost-go` |
 | Volumetrics (spans, attributes, data points, wire bytes) Java agent and Beyla, Go agent and Beyla | `raw/volumetrics-java`, `raw/volumetrics-go` |
+| Network traffic of push and pull (counting proxies, 100 req/s): 9 runs; idle first attempt kept | `raw/runs-java-net2`, `raw/net-java.json`; `raw/net-java-idle.json` |
+| Diagnostic D1: remote-write payloads of VMAgent and the Collector for the same scrape text | `raw/diag-d1` |
 
 ## Remaining limits
 
 | Limit | Effect |
 |---|---|
-| Go is two sessions; scenario 8 agrees in both (22.9 vs 22.5 µs) | cross-session differences below about 1 µs are not resolved |
-| Per-thread CPU runs not repeated for the new scenarios | split into service / Beyla / collector comes from cgroups, not threads |
-| Go wire bytes measured at 1,000 req/s and scaled to 15,600 req/s | per-request bytes are assumed constant |
+| Go is three sessions; the clean Go service moves by about 1 µs between them | cross-session differences below about 1 µs are not resolved |
+| Per-thread CPU runs only for Java scenarios 1, 2, 6, 8, 10 (the 2026-10-16 session) | split into service / Beyla / collector for the other scenarios comes from cgroups, not threads |
+| The OTLP payload was not measured gzip-compressed | the push traffic is the uncompressed protobuf the exporters send by default |
+| Go push versus pull was not measured | item 5 is a Java test |

@@ -4,12 +4,17 @@
 
 ## 1. Answers
 
+> **Disclaimer: the two collection paths are not the same API.** Through **VMAgent** (Java scenarios 4, 7, 9, 11; Go 4, 7, 9, 11, 12, 14) the source exposes a Prometheus endpoint and VMAgent **pulls** it every 30 s (text, gzip). Through the **Collector** (Java 5, 6, 8, 10; Go 5, 6, 8, 10, 13, 15) nothing is scraped: the agent inside the service process (or Beyla, in its own process) **pushes** OTLP/HTTP protobuf every 30 s, the same way it pushes traces. So VMAgent against Collector compares two paths, not two tools on the same input: the source builds a different payload (scrape text vs OTLP), the wire encoding differs (gzip vs uncompressed) and so does the protocol to the store. A like-for-like pair (the Collector scraping the same endpoint) was measured only for Java, in the 2026-10-15 campaign ([collectors.md §6](collectors.md)).
+
 | Question | Answer |
 |---|---|
 | **Contracts** | **The agent follows semconv, Micrometer does not, Beyla follows semconv for HTTP and process.** Agent: 21 names, 195 series, 53 KB. Micrometer: 76 names, 144 series, 20 KB, own naming. Beyla: 9 logical metrics (12 names with info), 232 series, 70 KB, no JVM metrics. Section 2.2, [contracts.md](contracts.md). |
 | **What agent and eBPF share** | **Almost nothing.** Java: of 28 logical metrics, 19 only in the agent (JVM, DB pool), 8 only in eBPF (HTTP body sizes, `process_*`), **1 in both** (the HTTP latency histogram). Go: 11 agent only (Go runtime, RPC sizes), 7 eBPF only (SQL, `process_*`), 1 in both (RPC latency). They are complementary. Sections 2.2 and 3.2. |
 | **Cost, Java (40%, 3 repetitions)** | Agent metrics +8.4% (VMAgent) / +8.5% (Collector); eBPF metrics +9.4% / +10.2%; agent traces +14.1%; metrics on top of agent traces +1.4 µs; eBPF metrics on top of agent traces +37 µs. The path (VMAgent or Collector) makes no difference, the source does. section 2. |
 | **Cost, Go (40%)** | Agent traces +21 µs (12.6%), eBPF traces +65 µs (38.8%); agent metrics +10 µs, eBPF metrics +58 to +60 µs; VMAgent vs Collector within 2 µs. section 3. |
+| **Why does the volume to the store differ between VMAgent and the Collector?** | With the same scrape configuration both send the same samples in the same number of requests; the Collector's requests are 5.4× larger on synthetic data: 3.3× is the protocol (snappy vs zstd), 1.6× is label content not yet identified. In the applications 1.65 to 2.7×, and the Collector fed by OTLP push also carries target and scope information. [collectors.md §6](collectors.md). |
+| **Agent and eBPF in one service: CPU split** | Estimated from the single-source scenarios (agent part from the agent-only scenario with the same signal, eBPF probes part from the eBPF-only scenario): Java scenarios 10 and 11 ≈ +43 (agent) + ≈ +29 (eBPF probes), residual −1 and −5 µs; Go scenarios 10 and 11 ≈ +17 + ≈ +46, residual +3 and +4; Go scenarios 12 and 13 (agent metrics + eBPF traces) ≈ +10 + ≈ +46, residual +10 µs (a little more than the sum). The per-thread run is consistent (Java scenario 10: +63 µs in the request threads against +30 and +25 alone). Sections 2.1, 2.3, 3.1. |
+| **eBPF beyond metrics, side effects** | Six roles (networking, network monitoring below the process, runtime security, service metrics, profiling, tracing) and the side effects (kernel time in the application's threads, kernel memory, privileges, kernel dependency, event loss, interference with other eBPF tools): [ebpf-positioning.md §9](ebpf-positioning.md). |
 | **Micrometer** | Costs the same as the agent for metrics (+6–8%); the **embedded** Micrometer that nothing exposes costs +4 to +5%. Section 2.6. |
 | **Agent and eBPF together (Java)** | Cost = the sum (+16.6%), latency +0.06 ms at the median. Section 2.7. |
 | **Volumetrics** | **Independent of load**, driven by routes and labels: agent 195 series, Micrometer 144, Beyla 236 per scrape; error traffic adds series (agent +26%). Section 2.5. Spans, attributes and bytes per second: sections 2.4 and 3.4. |
@@ -32,6 +37,8 @@
 | 10 | eBPF | otel-collector | agent | otel-collector | n=3 |
 | 11 | eBPF | vmagent | agent | otel-collector | n=3 |
 
+> **Disclaimer: the two collection paths are not the same API.** Through **VMAgent** (scenarios 4, 7, 9, 11) the source exposes a Prometheus endpoint and VMAgent **pulls** it every 30 s (text, gzip). Through the **Collector** (scenarios 5, 6, 8, 10) nothing is scraped: the agent inside the service process (or Beyla, in its own process) **pushes** OTLP/HTTP protobuf every 30 s, the same way it pushes traces. So VMAgent against Collector compares two paths, not two tools on the same input: the source builds a different payload (scrape text vs OTLP), the wire encoding differs (gzip vs uncompressed) and so does the protocol to the store. A like-for-like pair (the Collector scraping the same endpoint) was measured only for Java, in the 2026-10-15 campaign ([collectors.md §6](collectors.md)).
+
 ### 2.1 Answer first: the scenarios side by side, split by area
 
 Clean service: 383 µs of CPU per request (301 user + 82 kernel), RSS 1381 MB, latency p50 / p90 / p99 0.447 / 0.601 / 0.798 ms.
@@ -45,12 +52,12 @@ Clean service: 383 µs of CPU per request (301 user + 82 kernel), RSS 1381 MB, l
 | 7 | eBPF metrics (VMAgent) | – | +29.0 (+2 / +27) | +6.7 | +0.2 | **+36.0** (9.4%) | -1 / Beyla 228 (50) / coll. +11 | +0.034 / +0.045 | 0 | 95 B/s | 142 B/s |
 | 8 | agent metrics + traces (Collector) | +43.9 (+42 / +2) | – | – | +11.5 | **+55.4** (14.5%) | +133 / coll. +18 | +0.030 / +0.155 | 8.4 MB/s | 459 B/s | 295 B/s |
 | 9 | agent metrics (VMAgent) + agent traces | +41.0 (+40 / +1) | – | – | +11.3 | **+52.3** (13.7%) | +144 / coll. +27 | +0.028 / +0.148 | 8.4 MB/s | 116 B/s | 167 B/s |
-| 10 | eBPF metrics + agent traces (Collector) | +70.5 (+42 / +29) | (included, not separable) | +9.8 | +11.9 | **+92.2** (24.1%) | +63 / Beyla 233 (55) / coll. +18 | +0.063 / +0.208 | 8.4 MB/s | 471 B/s | 467 B/s |
-| 11 | eBPF metrics (VMAgent) + agent traces | +66.3 (+38 / +28) | (included, not separable) | +6.8 | +11.7 | **+84.8** (22.1%) | +66 / Beyla 228 (50) / coll. +28 | +0.059 / +0.186 | 8.4 MB/s | 110 B/s | 164 B/s |
+| 10 | eBPF metrics + agent traces (Collector) | ≈+43 (S2) | ≈+29 (S6); service +70.5, residual -1.1 | +9.8 | +11.9 | **+92.2** (24.1%) | +63 / Beyla 233 (55) / coll. +18 | +0.063 / +0.208 | 8.4 MB/s | 471 B/s | 467 B/s |
+| 11 | eBPF metrics (VMAgent) + agent traces | ≈+43 (S2) | ≈+29 (S7); service +66.3, residual -5.4 | +6.8 | +11.7 | **+84.8** (22.1%) | +66 / Beyla 228 (50) / coll. +28 | +0.059 / +0.186 | 8.4 MB/s | 110 B/s | 164 B/s |
 
 ![Java areas](images/results-java-areas.png)
 
-*Figure 1. Scenario numbers of task.md on the x axis. Top row: CPU per request by area (the clean service's CPU in grey, the agent in blue, eBPF in green: solid = probes in the service's threads (S3, S6, S7, S14, S15 have no agent), hatched = Beyla's process, the collector and VMAgent in orange), extra memory by area (solid green = Beyla's own memory, hatched green = kernel memory of its BPF maps), baseline latency with what is added on top (p50 and p99). Bottom row: the two data flows and how to read them. Where agent and eBPF are both in a scenario, the blue service segment includes the kernel time of the eBPF probes (see the user / kernel split in the table).*
+*Figure 1. Scenario numbers of task.md on the x axis. Top row: CPU per request by area (the clean service's CPU in grey, the agent in blue, eBPF in green: solid = probes in the service's threads (S3, S6, S7, S14, S15 have no agent), hatched = Beyla's process, the collector and VMAgent in orange), extra memory by area (solid green = Beyla's own memory, hatched green = kernel memory of its BPF maps), baseline latency with what is added on top (p50 and p99). Bottom row: the two data flows and how to read them. Where agent and eBPF are in the same service, the service segment is split into the agent part (blue, from the agent-only scenario with the same signal) and the eBPF probes part (green, from the eBPF-only scenario), scaled to the measured total; the table gives the residual. Collector and VMAgent CPU below 3 µs is drawn at a minimum height (cross hatch) with the true value beside it.*
 
 **Data flow 1 vs data flow 2.** Flow 1 is the traces: what the traces source sends to the Collector over OTLP; traces are one record per span, so they are the bulk of the telemetry, and the Collector drops them (nop sink). Flow 2 is the metrics, in bytes per second and much smaller: the solid bar is what the metrics source sends (OTLP push to the Collector, or the Prometheus scrape by VMAgent), the hatched bar is what the Collector or VMAgent forwards to the store by remote write. The baseline produces no telemetry.
 
@@ -131,7 +138,7 @@ CPU µs per request by thread group in one run per scenario (`raw/parts-q1`), di
 - **Agent traces:** +30 µs in the request threads (the hooks) and +13 µs in exporter threads (`okhttp-dispatch` 5, `OkHttp` 5, `BatchSpanProcessor` 3).
 - **eBPF has no threads of its own in the service:** scenario 6 adds +25 µs, all in the Tomcat request threads (kernel time of the probes); Beyla's own process is outside the service (results above).
 - **Metrics on top of agent traces:** +4 µs in the request threads (scenario 8 vs 2); the exporter threads do not grow (14 vs 13).
-- **eBPF on top of agent traces (scenario 10):** +63 µs in the request threads = about +30 (agent) + 33 (eBPF probes): additive.
+- **eBPF on top of agent traces (scenario 10):** +63 µs in the request threads against +30 (agent traces alone) and +25 (eBPF metrics alone): close to additive (+55), the +8 is within the spread of one run (the 40% session of 3 repetitions gives a residual of −1 µs).
 
 ### 2.5 Volumetrics: what the sources produce
 
@@ -291,6 +298,8 @@ This combination (agent metrics and eBPF metrics at the same time) is not a scen
 | 14 | eBPF | vmagent | eBPF | otel-collector | n=4 |
 | 15 | eBPF | otel-collector | eBPF | otel-collector | n=4 |
 
+> **Disclaimer: the two collection paths are not the same API.** Through **VMAgent** (scenarios 4, 7, 9, 11, 12, 14) the source exposes a Prometheus endpoint and VMAgent **pulls** it every 30 s (text, gzip). Through the **Collector** (scenarios 5, 6, 8, 10, 13, 15) nothing is scraped: the agent inside the service process (or Beyla, in its own process) **pushes** OTLP/HTTP protobuf every 30 s, the same way it pushes traces. So VMAgent against Collector compares two paths, not two tools on the same input: the source builds a different payload (scrape text vs OTLP), the wire encoding differs (gzip vs uncompressed) and so does the protocol to the store. A like-for-like pair (the Collector scraping the same endpoint) was not measured for Go (for Java: [collectors.md §6](collectors.md)).
+
 ### 3.1 Answer first: the scenarios side by side, split by area
 
 Clean service: 169 µs of CPU per request (91 user + 78 kernel), RSS 29 MB, latency p50 / p90 / p99 0.538 / 0.805 / 1.427 ms.
@@ -305,16 +314,16 @@ Clean service: 169 µs of CPU per request (91 user + 78 kernel), RSS 29 MB, late
 | 7 | eBPF metrics (VMAgent) | – | +45.8 (-14 / +60) | +11.8 | +0.0 | **+57.7** (34.2%) | +1 / Beyla 300 (54) / coll. +5 | +0.072 / +1.192 | 0 | 63 B/s | 94 B/s |
 | 8 | agent metrics + traces (Collector) | +19.0 (+27 / -8) | – | – | +4.0 | **+22.9** (13.6%) | +12 / coll. +12 | +0.031 / +0.749 | 11.5 MB/s | 317 B/s | 339 B/s |
 | 9 | agent metrics (VMAgent) + agent traces | +19.0 (+27 / -8) | – | – | +3.9 | **+23.0** (13.6%) | +12 / coll. +19 | +0.033 / +0.786 | 11.5 MB/s | 95 B/s | 134 B/s |
-| 10 | eBPF metrics + agent traces (Collector) | +66.8 (+6 / +61) | (included, not separable) | +14.8 | +4.0 | **+85.6** (50.8%) | +12 / Beyla 303 (56) / coll. +13 | +0.409 / +4.118 | 11.5 MB/s | 277 B/s | 263 B/s |
-| 11 | eBPF metrics (VMAgent) + agent traces | +67.6 (+6 / +62) | (included, not separable) | +12.3 | +4.0 | **+83.9** (49.8%) | +12 / Beyla 300 (54) / coll. +18 | +0.386 / +3.813 | 11.5 MB/s | 80 B/s | 116 B/s |
-| 12 | agent metrics (VMAgent) + eBPF traces | +67.4 (-3 / +71) | (included, not separable) | +17.0 | +3.2 | **+87.6** (52.0%) | +10 / Beyla 307 (60) / coll. +30 | +0.417 / +4.513 | 12.8 MB/s | 96 B/s | 139 B/s |
-| 13 | agent metrics (Collector) + eBPF traces | +66.7 (-4 / +70) | (included, not separable) | +16.8 | +3.2 | **+86.8** (51.4%) | +10 / Beyla 307 (60) / coll. +24 | +0.397 / +4.370 | 12.8 MB/s | 317 B/s | 268 B/s |
+| 10 | eBPF metrics + agent traces (Collector) | ≈+17 (S2) | ≈+46 (S6); service +66.8, residual +3.0 | +14.8 | +4.0 | **+85.6** (50.8%) | +12 / Beyla 303 (56) / coll. +13 | +0.409 / +4.118 | 11.5 MB/s | 277 B/s | 263 B/s |
+| 11 | eBPF metrics (VMAgent) + agent traces | ≈+17 (S2) | ≈+46 (S7); service +67.6, residual +4.3 | +12.3 | +4.0 | **+83.9** (49.8%) | +12 / Beyla 300 (54) / coll. +18 | +0.386 / +3.813 | 11.5 MB/s | 80 B/s | 116 B/s |
+| 12 | agent metrics (VMAgent) + eBPF traces | ≈+10 (S4) | ≈+46 (S3); service +67.4, residual +10.8 | +17.0 | +3.2 | **+87.6** (52.0%) | +10 / Beyla 307 (60) / coll. +30 | +0.417 / +4.513 | 12.8 MB/s | 96 B/s | 139 B/s |
+| 13 | agent metrics (Collector) + eBPF traces | ≈+10 (S5) | ≈+46 (S3); service +66.7, residual +10.2 | +16.8 | +3.2 | **+86.8** (51.4%) | +10 / Beyla 307 (60) / coll. +24 | +0.397 / +4.370 | 12.8 MB/s | 317 B/s | 268 B/s |
 | 14 | eBPF metrics (VMAgent) + eBPF traces | – | +46.4 (-13 / +59) | +18.9 | +3.2 | **+68.4** (40.6%) | +1 / Beyla 306 (59) / coll. +29 | +0.072 / +1.221 | 12.8 MB/s | 62 B/s | 98 B/s |
 | 15 | eBPF metrics + traces (Collector) | – | +47.3 (-13 / +60) | +20.9 | +3.2 | **+71.4** (42.3%) | +1 / Beyla 307 (60) / coll. +24 | +0.076 / +1.235 | 12.8 MB/s | 277 B/s | 214 B/s |
 
 ![Go areas](images/results-go-areas.png)
 
-*Figure 10. Scenario numbers of task.md on the x axis. Top row: CPU per request by area (the clean service's CPU in grey, the agent in blue, eBPF in green: solid = probes in the service's threads (S3, S6, S7, S14, S15 have no agent), hatched = Beyla's process, the collector and VMAgent in orange), extra memory by area (solid green = Beyla's own memory, hatched green = kernel memory of its BPF maps), baseline latency with what is added on top (p50 and p99). Bottom row: the two data flows and how to read them. Where agent and eBPF are both in a scenario, the blue service segment includes the kernel time of the eBPF probes (see the user / kernel split in the table).*
+*Figure 10. Scenario numbers of task.md on the x axis. Top row: CPU per request by area (the clean service's CPU in grey, the agent in blue, eBPF in green: solid = probes in the service's threads (S3, S6, S7, S14, S15 have no agent), hatched = Beyla's process, the collector and VMAgent in orange), extra memory by area (solid green = Beyla's own memory, hatched green = kernel memory of its BPF maps), baseline latency with what is added on top (p50 and p99). Bottom row: the two data flows and how to read them. Where agent and eBPF are in the same service, the service segment is split into the agent part (blue, from the agent-only scenario with the same signal) and the eBPF probes part (green, from the eBPF-only scenario), scaled to the measured total; the table gives the residual. Collector and VMAgent CPU below 3 µs is drawn at a minimum height (cross hatch) with the true value beside it.*
 
 **Data flow 1 vs data flow 2.** Flow 1 is the traces: what the traces source sends to the Collector over OTLP; traces are one record per span, so they are the bulk of the telemetry, and the Collector drops them (nop sink). Flow 2 is the metrics, in bytes per second and much smaller: the solid bar is what the metrics source sends (OTLP push to the Collector, or the Prometheus scrape by VMAgent), the hatched bar is what the Collector or VMAgent forwards to the store by remote write. The baseline produces no telemetry.
 

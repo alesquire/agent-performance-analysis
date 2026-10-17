@@ -12,6 +12,8 @@ In this task eBPF means Beyla / OBI as an eBPF filter only: it does not load any
 
 *Figure 1. What the OTel Java agent, Beyla (eBPF only) and both capture, by logical metric (circle area proportional to the number of metric names; details in section 7).*
 
+Beyond metrics (security, network monitoring below the process, profiling) and the side effects of the technology: section 9.
+
 Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK explicitly, Datadog partly, Dynatrace does not. Section 7 shows the overlap with Euler diagrams and the metric paths to VictoriaMetrics.
 
 ## 1. The common approaches
@@ -35,7 +37,7 @@ Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK exp
 | JVM runtime metrics | **no** (an eBPF filter does not see the JVM runtime) | yes (memory, GC, threads, classes, CPU) |
 | Internal spans, exceptions, custom / business metrics | **no** | yes |
 | Distributed tracing for Java | weak: reactive frameworks, virtual threads, thread pools | yes |
-| Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). Measured here: eBPF +9 to +10% CPU (kernel time) and +230 MB memory ([results.md §2](results.md)) | agent +8.5% (`results.md` §2) |
+| Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). Measured here: eBPF +10% CPU (kernel time) and +230 MB memory ([results.md §2](results.md)) | agent +8.5% (`results.md` §2) |
 
 ## 3. Contract questions it raises
 
@@ -53,7 +55,7 @@ Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK exp
 |---|---|
 | Java survey | Agent and Beyla are compared in section 7; Micrometer is covered in `contracts.md` and `results.md` §3 |
 | Hybrid | The industry's hybrid (eBPF baseline plus agent for JVM, traces and custom metrics) saves cost only if each signal has one owner. With eBPF alone the only overlap is the HTTP histogram (section 7) |
-| Cost | measured for agent and eBPF: [results.md §2](results.md); both together: [results.md §2.7](results.md) |
+| Cost | measured for agent and eBPF: [results.md §2](results.md); both together: [results.md §2.9](results.md) |
 | eBPF vs vmagent | Beyla / OBI expose a Prometheus endpoint or push OTLP; they **capture, they do not scrape or ship**. With the pull model a scraper is still needed. With OTLP push, VictoriaMetrics can take OTLP directly (general knowledge, to verify), so vmagent is not essential there. Not measured yet |
 | Go | the comparison library vs eBPF is where eBPF also gives traces; unchanged |
 
@@ -343,10 +345,10 @@ For the Go service of tasks 04 / 06 (gRPC + SQL) both sources export metrics too
 
 ### What each setup costs
 
-| Setup | Metric names | Series per scrape | End-to-end extra CPU per request (40% load, [results.md §2](results.md); C: [results.md §2.7](results.md)) |
+| Setup | Metric names | Series per scrape | End-to-end extra CPU per request (40% load, [results.md §2](results.md); C: [results.md §2.9](results.md)) |
 |---|---|---|---|
-| A. Agent only | 20 | 194 | +8.4% (VMAgent), +8.5% (Collector) |
-| B. eBPF only (Beyla) | 9 | 232 | +9.4% (VMAgent), +10.2% (Collector) |
+| A. Agent only | 20 | 194 | +8.4% (VMAgent), +8.9% (Collector, scrape) |
+| B. eBPF only (Beyla) | 9 | 232 | +10.1% (VMAgent), +10.0% (Collector, scrape) |
 | C. Both | 28 | 426 (about 339 if the HTTP histogram is taken from one side only) | +16.6% (VMAgent), +16.8% (Collector): the sum |
 
 ### How the metrics reach VictoriaMetrics
@@ -482,6 +484,52 @@ end note
 
 By default Beyla loads its own Java agent into the JVM (log line `injecting OpenTelemetry eBPF instrumentation for Java process`; distribution `opentelemetry-ebpf-instrumentation`) and exports JVM runtime metrics from it. The setting is `OTEL_EBPF_JAVAAGENT_ENABLED` (yaml `javaagent.enabled`). This mode makes eBPF no longer agent-free and duplicates the OTel agent's JVM metrics when both run. It is **not measured and not described further**; all comparisons in this task use Beyla as an eBPF filter only.
 
+## 9. eBPF as a technology: roles in the industry and side effects
+
+*Added 2026-10-16 (questions of task.md). Vendor and article claims are marked as such; the measured values are ours ([results.md](results.md)).*
+
+### Answer first
+
+| Question | Answer |
+|---|---|
+| What is eBPF used for besides application metrics? | **Six roles:** packet processing and load balancing, network monitoring below the process level, runtime security (detection and enforcement), service metrics for uninstrumented services, continuous profiling, ad-hoc tracing. Metrics for a service are only one of them, and not the most mature one. |
+| What does it cost? | **Kernel time in the application's own threads** (+25 to +29 µs per request on Java, +46 to +60 on Go, measured), **kernel memory** for its maps (about 230 MB on Java, 300 MB on Go, of which 50 to 60 MB is Beyla's own), a privileged process, and a dependency on kernel version and verifier. |
+| What do the vendors say about the overhead? | "No overhead" in the Beyla documentation; our measurement says +9 to +10% CPU on Java and +36% on Go for metrics alone. Datadog reports the opposite experience: hooks on hot paths slowed connection acceptance and needed redesign. |
+| Does it change the architecture decision? | It confirms it: eBPF for breadth, kernel and network visibility and security, agent for depth. Using eBPF as the only metrics source costs CPU in the service and gives HTTP and process metrics only. |
+
+### Roles
+
+| Role | How it is used | Examples | Notes for this task |
+|---|---|---|---|
+| **Networking** | packet processing in the driver (XDP), load balancing, replacing kube-proxy and iptables | Cilium (CNI, kube-proxy replacement); Meta Katran and Cloudflare DDoS mitigation are the usual examples of XDP | not an observability signal; shows that the same kernel hooks serve data paths, not only monitoring |
+| **Network monitoring below the process level** | flows between endpoints, DNS, failed TCP connections (resets, refusals, timeouts), drop reasons, from kernel hooks, independent of any process | Datadog Cloud Network Monitoring (kernel 4.4+ or backports; failed connections on by default since Agent 7.59; DNS not supported on CentOS/RHEL 7); Cilium Hubble (flows with latency and drop reason, L7 HTTP / gRPC, DNS); Dynatrace network tracing | the one thing an agent in the process cannot give: traffic between pods, hosts and zones, and connections that never reach the application |
+| **Runtime security** | process execution, file and network access, syscalls; detection, and enforcement through LSM hooks or killing the process | **Datadog Workload Protection (CWS)**: eBPF programs plus a privileged `system-probe`, kernel 4.15+, drops up to 95% of captured events in the kernel before user space (Datadog's figure), eBPF-free mode for kernels without support; Tetragon (detection and enforcement, `SIGKILL` on policy violation); Falco (detection) | the use where eBPF has no replacement by an agent; it shares the kernel hooks and the privileges with the observability use |
+| **Service metrics without code** | HTTP / gRPC / SQL request metrics, optionally spans, from kernel and uprobe events | **Datadog Universal Service Monitoring** (`universal.http.server` / `client` for uninstrumented services, needs unified service tags); Grafana Beyla / OBI (our case) | breadth and zero restart; no JVM, DB-pool or runtime metrics (section 7) |
+| **Continuous profiling** | timer-driven perf event, stack walk in the kernel, symbolization in user space, whole system, no restart | OpenTelemetry eBPF profiler (donated by Elastic, now a Collector receiver, Profiles signal in alpha; "about 1% CPU" is the project's claim) | the profiling signal is the one where eBPF is the primary source, not a complement |
+| **Ad-hoc tracing and debugging** | one-off probes to find a problem in a running system | bpftrace, bcc | not a monitoring signal |
+
+Dynatrace uses eBPF only for process and service discovery and for network tracing, and keeps injection for application data (section 6).
+
+### Side effects and limits
+
+| Area | What is known | Evidence |
+|---|---|---|
+| **CPU in the hot path** | probes run in the kernel on the thread that does the I/O, so the cost lands in the application's threads as kernel time; uprobes cost more than kernel hooks; a hook on every syscall slowed connection accepts on Datadog's edge nodes | ours: +25 to +29 µs (Java, kernel time, per-thread run), +46 to +60 µs (Go), plus Beyla's own process 7 to 21 µs; Datadog blog |
+| **Documented vs measured overhead** | Beyla documentation: "adds no memory, CPU, I/O or locking overhead to the application" (the project's claim) | ours: Java +9 to +10% CPU, p99 +0.05 ms; Go +36% CPU, p99 +1.2 ms, at 40% load |
+| **Memory** | maps and buffers are kernel memory charged to the process; Datadog avoids maps that are not preallocated because their memory depends on the workload; maps and ring buffers are finite | ours: Beyla cgroup 228 to 233 MB (Java) and 300 to 307 MB (Go), of which 50 to 60 MB its own |
+| **Data loss** | perf buffers drop and reorder events; `kretprobe` `maxactive` drops silently under load; LRU maps evict entries before they are full; a program rejected by the verifier means missing telemetry (Datadog's agent refuses to start without a minimum set) | Datadog blog |
+| **Kernel and portability** | helpers and program types change between releases; compiler inlining renames or removes hook points; CO-RE needs BTF; fallback chains (CO-RE, runtime offsets, hard-coded offsets) | Beyla: kernel 5.8+ with BTF, 5.17+ for HTTP header propagation, Go 1.17+; Datadog: 4.15+ for Workload Protection, 4.4+ for network monitoring, degraded on RHEL 7 |
+| **Privileges and attack surface** | loading needs root or `CAP_BPF` / `CAP_PERFMON` (Beyla lists `CAP_DAC_READ_SEARCH`, `CAP_SYS_PTRACE`, `CAP_PERFMON`, `CAP_BPF`, `CAP_CHECKPOINT_RESTORE`, `CAP_NET_RAW`); verifier bugs are a recurring CVE class (CVE-2023-2163, CVE-2024-41003); eBPF can be used to build rootkits (Datadog's `ebpfkit`); mitigations are auditing `bpf` calls, flagging risky helpers (`bpf_override_return`, `bpf_probe_write_user`), kernel lockdown | Datadog blog; Beyla documentation |
+| **Interference between tools** | two eBPF tools on the same hook point can break each other: in 2022 Datadog's agent took a TC handle that Cilium used and its cleanup removed Cilium's filters, cutting pod connectivity | Datadog blog |
+| **Visibility gaps** | async and reactive Java is "not recommended" for traces (stand-alone spans); .NET entry services may not trace; no error label for HTTP and an unmatched path becomes the route in our scrape; 32-bit compat syscalls, `io_uring`, `openat2` and interpreters are blind spots for security rules | Beyla documentation; ours; Datadog blog |
+| **Operations** | attach takes seconds; verifier or attach failures show up as warnings, not as failures of the application; debugging in the kernel is harder than in user space | ours: attach 2.4 s, 3 warnings per run |
+
+### What this means for our decision
+
+1. **eBPF belongs in the platform as a security and network layer first, and as a metrics source second.** The security and network roles are where no agent can replace it; the metrics role is what we measured, and there it costs CPU in the service for HTTP and process metrics only.
+2. **The side effects are mostly the same whatever the signal:** kernel time in the request threads, kernel memory, privileges, kernel dependency. A second eBPF tool on the same host (security, network monitoring) shares them and can conflict with it (hook points, memory); this should be checked in the target platform before adding Beyla.
+3. **For a Java service the agent stays the primary source** for JVM, DB-pool and runtime metrics and for traces; eBPF adds only what the agent cannot see (process, HTTP body sizes, network below the process).
+
 ## Sources
 
 - [Why OpenTelemetry instrumentation needs both eBPF and SDKs](https://grafana.com/blog/why-opentelemetry-instrumentation-needs-both-ebpf-and-sdks/) (Grafana)
@@ -494,5 +542,7 @@ By default Beyla loads its own Java agent into the JVM (log line `injecting Open
 - Datadog: [Universal Service Monitoring](https://docs.datadoghq.com/universal_service_monitoring/); [USM metrics vs APM metrics](https://docs.datadoghq.com/universal_service_monitoring/guide/using_usm_metrics/); [APM vs USM](https://www.nobs.tech/blog/datadog-apm-vs-usm) (third party)
 - Datadog and OTel: [OpenTelemetry at Datadog](https://opensource.datadoghq.com/projects/opentelemetry/); [Setting up USM](https://docs.datadoghq.com/universal_service_monitoring/setup/); [OBI exported metrics](https://opentelemetry.io/docs/zero-code/obi/metrics/); [OBI releases](https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/releases); [Beyla releases](https://github.com/grafana/beyla/releases); [Beyla docs](https://grafana.com/docs/beyla/latest/)
 - Dynatrace: [eBPF Service Discovery](https://community.dynatrace.com/t5/Dynatrace-tips/eBPF-Service-Discovery/m-p/256019); [NetTracer](https://github.com/dynatrace-oss/nettracer-bpf); [OneAgent with OpenTelemetry data](https://docs.dynatrace.com/docs/ingest-from/dynatrace-oneagent/oneagent-and-opentelemetry/oneagent-otel); [Usage of eBPF within Dynatrace](https://community.dynatrace.com/t5/Open-Q-A/Usage-of-eBPF-within-Dynatrace/m-p/284855)
+
+- Section 9: [Hardening eBPF for runtime security: lessons from Datadog Workload Protection](https://www.datadoghq.com/blog/engineering/ebpf-workload-protection-lessons/); [Datadog Cloud Network Monitoring setup](https://docs.datadoghq.com/network_monitoring/cloud_network_monitoring/setup/); [Datadog Workload Protection on Linux (eBPF)](https://docs.datadoghq.com/security/workload_protection/setup/linux_ebpf/); [Datadog: threat detection without eBPF](https://docs.datadoghq.com/security/cloud_security_management/guide/ebpf-free-agent/); [Datadog Universal Service Monitoring](https://docs.datadoghq.com/universal_service_monitoring/); [Grafana Beyla documentation](https://grafana.com/docs/beyla/latest/); [ebpf.io: what is eBPF](https://ebpf.io/what-is-ebpf/); [Cilium](https://cilium.io/get-started/) and [Cilium runtime security (Tetragon)](https://cilium.io/use-cases/runtime-security/); [Oligo: eBPF security challenges](https://www.oligo.security/academy/ebpf-security-top-5-use-cases-challenges-and-best-practices); [OpenTelemetry: Elastic contributes its profiling agent](https://opentelemetry.io/blog/2024/elastic-contributes-continuous-profiling-agent/); [OpenTelemetry Profiles enters public alpha](https://opentelemetry.io/blog/2026/profiles-alpha/).
 
 Overhead figures and release numbers come from vendor or blog sources and are not verified.

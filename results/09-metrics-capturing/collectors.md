@@ -4,14 +4,7 @@
 
 ## 1. Answer first
 
-| Question | Answer |
-|---|---|
-| **Which one is cheaper for metrics?** | **VMAgent, by a factor of about 3 to 8 in CPU and 2 to 7 in memory, at every size we tested** (200 to 200,000 series, 5 to 60 s interval). At 200,000 series scraped every 30 s: VMAgent 0.005 cores and 126 MB, Collector 0.043 cores and 867 MB. Below about 2,000 series both are under 0.002 cores and the difference does not matter. |
-| **Why did the application scenarios show no difference?** | 200 to 280 series every 30 s is the bottom of the scale: both tools use about 0.001 cores. The Collector's real work in those scenarios is the traces. |
-| **Does it matter when the store is down?** | **Yes, the largest difference in behaviour.** VMAgent buffers on disk by default and lost nothing in a 5-minute outage. The Collector with its defaults lost the 5 minutes; the persistent queue alone does not help, because the exporter's 5 s timeout ends the retry (section 5, C6; explained in section 6). |
-| **Does one Collector for traces and metrics hurt the traces?** | **Hardly, at 200,000 extra series on a 15,600 req/s Go service**: 2.00 spans per request in all runs, median latency +0.014 ms; p99 +0.2 ms with one Collector, +0.08 ms with VMAgent next to it (spread 0.1 ms). The Collector's own CPU doubles (+3.7 µs per request), VMAgent adds 0.3 µs. |
-| **What is on the wire?** | Collector 35 to 40 bytes per sample (Prometheus protocol, snappy), VMAgent 7 (VictoriaMetrics protocol, zstd); forcing VMAgent to the Prometheus protocol gives 23, so 3.3× of the 5.3× gap is the protocol and 1.6× is what the Collector sends in addition. |
-| **When is the Collector the right tool?** | When metrics are not the only signal (it carries traces and logs), when the sources push OTLP (the Collector is cheaper to push to than to scrape: 0.023 vs 0.043 cores at 200,000 series), or when data must be transformed with OTTL. Section 8. |
+> **Collection mode:** the application scenarios of results.md were rerun on 2026-10-17 with the Collector **scraping** like VMAgent (the earlier 2026-10-16 sessions used OTLP push for the Collector scenarios and are superseded). The synthetic tests below use the same scrape for both tools unless the test says push (C3). **Scope:** the two tools are compared in scrape (pull) mode, the like-for-like case: C1, C2, C4 to C8, C10, C11 and the diagnostic D1. Push appears only in C3 and in the dedicated push-versus-pull test of task.md item 5 ([results.md §2.5](results.md)).
 
 ## 2. What was run
 
@@ -28,6 +21,8 @@
 | C8 | VMAgent forced to the Prometheus protocol, 2 repetitions | 2 |
 | C10 | Go service at 40% (15,600 req/s) with 200,000 extra series: one Collector vs Collector + VMAgent, 3 repetitions each, plus the control | 9 |
 | Q1 | per-thread CPU of the Java scenarios 1, 2, 6, 8, 10 ([results.md §2](results.md)) | 5 |
+| D1 | diagnostic: VMAgent (both protocols) and the Collector scrape the same saved real scrape text (agent, Beyla); the stub decodes the payloads | 6 |
+| Pull session | the application scenarios with the Collector scraping (Java 45 runs, Go 24 runs), push versus pull and network traffic (task.md item 5): [results.md §2, §3](results.md) | 78 + 9 |
 
 ## 3. Features (documented; what the tests showed is in the last column)
 
@@ -196,8 +191,32 @@ The control of the one-Collector case is scenario 8 of the gaps session (`a-c`),
 - **C4 targets.** The same 200,000 series as 100 targets: VMAgent's CPU grows 2.5× (0.0055 → 0.0137 cores, many small scrapes), the Collector's stays flat (0.038 → 0.037) and its memory falls from 777 MB to 354 MB because each body is smaller. The Collector's advantage over VMAgent in CPU shrinks from 6.9× to 2.7×; VMAgent is still cheaper in memory (42 vs 354 MB).
 - **C5 churn.** 10% new series per scrape cost VMAgent +75% CPU (0.0012 → 0.0021 cores, new series registration) and the Collector nothing (0.0044 → 0.0047); memory stays flat in both over 10 minutes. VMAgent remains below the Collector (0.0021 vs 0.0047).
 - **C7 relabeling.** Dropping half of the series at the scrape does not cost VMAgent anything (0.0011 vs 0.0012 cores) and halves the remote write; it lowers the Collector's CPU (0.0042 → 0.0028) and memory (117 → 77 MB). Doing the same with the Collector's `filter` processor costs a little more CPU (0.0035 vs 0.0028) and keeps the memory (166 vs 77 MB): dropping at the scrape avoids creating the data. Adding three labels costs VMAgent nothing and the Collector +10% (0.0046). The `transform` processor needs the contrib build, whose idle memory (256 MB) makes a comparison of memory unfair (338 MB in that run).
-- **C8 protocol.** Remote write per sample, 20,000 series: VMAgent with its native protocol 6.9 bytes, VMAgent forced to the Prometheus protocol 22.8, Collector 36.8. Of the 5.3× between Collector and VMAgent, 3.3× is the protocol (zstd vs snappy) and 1.6× is what the Collector sends in addition (likely extra labels from the OTLP translation; not verified). The synthetic values compress well, so read the ratios, not the absolute bytes.
+- **C8 protocol.** Remote write per sample, 20,000 series: VMAgent with its native protocol 6.9 bytes, VMAgent forced to the Prometheus protocol 22.8, Collector 36.8. Of the 5.3× between Collector and VMAgent, 3.3× is the protocol (zstd vs snappy) and 1.6× is the `otel_scope_name` / `otel_scope_version` labels that the Collector adds to a text without them (diagnostic D1 on real text: Beyla +125 bytes per series; the agent's text has them already). The synthetic values compress well, so read the ratios, not the absolute bytes.
 - **C6 outage.** The default Collector loses the whole outage, and the failed-sample counter equals the outage (200,050 points = 10 scrapes). The persistent queue changes nothing by itself. The cause is the exporter `timeout` (5 s default), which bounds the whole retry: the log shows `Exporting failed. Dropping data. context deadline exceeded` 5 s after the first 503. With `timeout: 600s` and retry without time limit the Collector loses nothing (30 of 30 buckets), with a memory queue or a persistent queue alike, at about twice the CPU (0.012 cores, catching up) and 330 to 370 MB peak. VMAgent does it with its defaults, with 78 MB.
+
+### Why do VMAgent and the Collector send different amounts to the store? (question of task.md, diagnostic D1)
+
+**What is identical (verified in the run files and counters):** the same Prometheus endpoint, job, path, interval (30 s) and timeout (10 s) (`scripts/check_scrape_config09.py`, all 15 Java runs of the pull session); the same scrape bytes (110 B/s for VMAgent and 109 B/s for the Collector on the agent; 95 on both for Beyla); the same samples (160,056 and 160,040 on the synthetic test, 202 series per scrape in D1).
+
+**Diagnostic D1.** Both tools scrape the **same saved real scrape text** every 10 s (agent: 202 series, Beyla: 243 series); the stub decodes the Prometheus remote-write payloads (snappy + protobuf) and lists every label; VMAgent runs in its native protocol (zstd, only sized) and forced to the Prometheus protocol (decoded). Compressed bytes in the remote write per series:
+
+| Source of the text | VMAgent, native protocol (zstd) | VMAgent, Prometheus protocol (snappy) | Collector (Prometheus protocol, snappy) | Collector / VMAgent native |
+|---|---|---|---|---|
+| Agent (202 series; the text has `otel_scope_*` labels) | **23.5** | 39.2 | **35.4** | 1.51× |
+| Beyla (243 series; the text has no `otel_scope_*` labels) | **17.6** | 34.0 | **43.0** | 2.44× |
+| Synthetic text (C8; no scope labels) | 6.9 | 22.8 | 36.8 | 5.3× |
+
+Decompressed (protobuf before snappy) bytes per series: agent 343.5 (VMAgent) and 308.9 (Collector); Beyla 379.0 and 509.2.
+
+**The two causes, now both verified**
+1. **The protocol.** With the same protocol on both sides the Collector is **not larger on the agent's text (35.4 against 39.2 B/series, 10% smaller)**. VMAgent's native protocol with zstd is 1.5× to 1.9× smaller than the Prometheus protocol with snappy (23.5 against 39.2 on the agent, 17.6 against 34.0 on Beyla, 6.9 against 22.8 on repetitive synthetic series). The more repetitive the labels, the more zstd gains: Beyla's series carry long repeated values (`exported_instance`, `exported_job`, route, method), so the protocol gap is largest there.
+2. **The scope labels the Collector adds when the text has none.** The Collector's translation puts `otel_scope_name` (the receiver's name, `github.com/open-telemetry/opentelemetry-collector-contrib/receiver/prometheusreceiver`, 99.6 bytes) and `otel_scope_version` (24.9 bytes) on every series of Beyla's text, +125 raw bytes per series: 509 against 379 decompressed (+34%), 43.0 against 34.0 compressed (+26%). The agent's text already carries `otel_scope_*` labels (the agent's exporter writes them), so the Collector adds nothing there; it even drops the `otel_scope_schema_url` label (25 bytes per series) and sends 10% fewer bytes than VMAgent in the same protocol. The synthetic text had no scope labels either, which is where the earlier unexplained 1.6× came from.
+
+**The decomposition of the gap, Collector against VMAgent with defaults:** agent 1.51× = protocol 1.51× (the labels cancel out); Beyla 2.44× = protocol 1.93× × scope labels 1.26×; synthetic 5.3× = protocol 3.3× × scope labels 1.6×. The other small difference is the request shape: VMAgent sends two remote-write requests per scrape and the Collector one (with `batch`); the content of VMAgent's second request was not examined, the bytes per scrape are the sum of both.
+
+**In the application scenarios (Java, 40% load, pull session, remote write in B/s):** agent 156 (VMAgent) against 258 (Collector), 1.65×; Beyla 142 against 347, 2.4×; metrics with agent traces 167 against 270 and 163 against 459 (Beyla sees the agent's own OTLP trace export as 57 more `http_client_*` series, 293 instead of 236, which the Collector sends with its larger per-series cost). The same factor applies to Go (294 against 134, 156 against 94 B/s).
+
+**What would remove the difference:** VMAgent forced to the Prometheus protocol sends as much as the Collector (agent) or less (35.4 against 39.2); for Beyla's text a label-dropping step in the Collector (not tested) would remove the added scope labels; sending OTLP to a store that accepts it natively would avoid the Prometheus remote write altogether (not tested).
 
 ## 7. Hypotheses
 
@@ -207,7 +226,7 @@ The control of the one-Collector case is scenario 8 of the gaps session (`a-c`),
 | H2 | VMAgent keeps all data in a store outage, the default Collector loses it | **Confirmed**, with the cause: the exporter timeout, not the queue | C6: 10/10 buckets vs 0/10; fixed by `timeout: 600s` + retry without limit |
 | H3 | Dropping and relabeling series is cheaper in VMAgent | **Partly**: VMAgent is cheaper in absolute terms, but the saving from dropping is bigger for the Collector | C7: VMAgent flat (0.0011), Collector 0.0042 → 0.0028 |
 | H4 | OTLP push costs the Collector more than scraping the same series | **Rejected**: push is cheaper for the Collector, dearer for VMAgent | C3: Collector 0.023 vs 0.043 cores; VMAgent 0.011 vs 0.005 |
-| H5 | The remote-write gap is mostly the protocol | **Confirmed**: 3.3× of the 5.3× | C8: 22.8 vs 6.9 vs 36.8 bytes per sample |
+| H5 | The remote-write gap is mostly the protocol | **Confirmed, with a second cause**: the protocol (1.5× to 1.9× on real text, 3.3× on synthetic) and the scope labels the Collector adds when the source has none (1.26× Beyla, 1.6× synthetic) | C8 and diagnostic D1: payloads decoded |
 | H6 | A large metrics load takes CPU from the traces in one Collector | **Small effect at this scale**: median +0.014 ms, p99 +0.2 ms (one Collector) vs +0.08 ms (with VMAgent) | C10: 2.00 spans per request in all runs; the Collector doubled its CPU (+3.7 µs per request) |
 | H7 | Churn grows the Collector's memory faster | **Rejected** | C5: Collector flat, VMAgent CPU +75% |
 
@@ -219,7 +238,7 @@ The control of the one-Collector case is scenario 8 of the gaps session (`a-c`),
 | Many series (tens of thousands and more) scraped as Prometheus text | **VMAgent** | 4 to 8× less CPU, 2 to 7× less memory, 3 to 5× fewer bytes on the wire |
 | Many small targets | **Collector** (CPU) or VMAgent (memory) | VMAgent's CPU grows with the number of targets, the Collector's does not; VMAgent still uses far less memory |
 | The store can be down for minutes | **VMAgent**, or the Collector with `timeout` and `retry_on_failure` raised and a persistent queue | the defaults of the Collector drop data after 5 s of retry |
-| Sources push OTLP | **Collector** | cheaper to push to than to scrape, and it is the OTLP endpoint of the pipeline anyway |
+| Sources push OTLP (secondary case, C3 only) | **Collector** | cheaper to push to than to scrape, and it is the OTLP endpoint of the pipeline anyway; the main comparison above is in scrape mode |
 | Data must be rewritten (OTTL), several backends, traces and logs too | **Collector** | VMAgent has relabeling and aggregation for metrics only |
 | High churn | **Collector** for CPU; VMAgent still cheaper in absolute terms | VMAgent CPU +75% at 10% churn |
 

@@ -165,7 +165,7 @@ end note
 | Smoke | `base`, `obi`, `obi+otelm`: 0 failed requests |
 | Campaign | `scripts/campaign09.sh`: contract extras (errors), 40 / 60 / 20% levels, `legacy` and `tr` at 60%, third repetition at 40%; 240 + 360 s per run; no failed run; raw data in [`raw/`](raw), campaign log [`raw/campaign.log`](raw/campaign.log) |
 | Cost split | `scripts/parts09.sh`: 8 variants at 40% with per-thread CPU (120 + 240 s) |
-| Storage on / off | `mm+otelm` vs `mm+otelm-full`, 2 repetitions: [results.md §2.6](results.md) |
+| Storage on / off | `mm+otelm` vs `mm+otelm-full`, 2 repetitions: [results.md §2.8](results.md) |
 | Not covered | native image mode, OTLP push straight into VictoriaMetrics, newer OBI (v0.14) |
 
 ## 7. Go campaign: traces + metrics (2026-10-15)

@@ -12,8 +12,9 @@
 | 2 | Where does eBPF sit next to the agent in the industry? | desk research | [ebpf-positioning.md](ebpf-positioning.md) |
 | 3 | How much telemetry is produced (spans, attributes, series, data points, bytes per second)? | **T2 Volumetrics** | results-*.md §2 |
 | 4 | What does each capture path cost the service and the stack (CPU, RAM, latency), split by area? | **T3 Cost matrix**, Java and Go | results.md §2, §3 |
-| 5 | Does the store (null stub vs VictoriaMetrics) change the cost? | **T4 Storage off vs on** | results.md §2.6 |
-| 6 | How do VMAgent and the OTel Collector compare for metrics: scale, interval, push, outage, relabeling, churn, targets, contention with traces? | **T5 Collector tests** (C1–C11, 86 runs, 2026-10-16) | [collectors.md](collectors.md) |
+| 5 | Does the store (null stub vs VictoriaMetrics) change the cost? | **T4 Storage off vs on** | results.md §2.8 |
+| 6 | How do VMAgent and the OTel Collector compare for metrics: scale, interval, push, outage, relabeling, churn, targets, contention with traces? | **T5 Collector tests** (C1–C11, 86 runs, 2026-10-16; diagnostic D1 of the remote-write payloads, 6 runs, 2026-10-17) | [collectors.md](collectors.md) |
+| 7 | Push against pull of the Collector, hardware and network traffic (item 5) | **T6** (Java session of 2026-10-17, counting proxies) | results.md §2.4 |
 
 ## 2. Essential performance tests
 
@@ -23,17 +24,17 @@ Same load, same host, clean service as the reference of the session; the metric 
 
 | | Java (PetClinic, Tomcat) | Go (product-catalog, gRPC + PostgreSQL) |
 |---|---|---|
-| Scenarios | 1, 2, 4, 5, 6, 7, 8, 9, 10, 11 | 1–15 |
+| Scenarios | 1, 2, 4, 5, 6, 7, 8, 9, 10, 11 (+ push variants of item 5) | 1–15 |
 | Load | **40% = 3,440 req/s** (100% = 8,600) | **40% = 15,600 req/s** (100% = 39,000) |
 | Run | 240 s warmup + 360 s measure | 120 s warmup + 240 s measure |
-| Repetitions | 3, one session, interleaved | 3–4 (two sessions, scenario 8 in both as a check) |
+| Repetitions | 3, one session of 2026-10-17, 15 variants interleaved | 3–4 (three sessions: 2026-10-15 campaign, 2026-10-16 gap session, 2026-10-17 pull session) |
 | Agent / eBPF | OTel Java agent 2.31.1 / Beyla v3.36.0 | `otelc` v1.1.0 (OTel Go SDK compiled in) / Beyla v3.36.0 |
 | Analysis period | best 5-min window, same for all variants | best 4-min window, same for all variants |
-| Runs | 30 (2026-10-16 02:41–07:46), 0 failed requests | 24 gap session (2026-10-16) + 2026-10-15 campaign, 0 failed requests |
+| Runs | 45 (2026-10-17 01:52–09:29), 0 failed requests | 24 pull session (2026-10-16 23:22 – 2026-10-17 01:51) + 24 gap session + 2026-10-15 campaign, 0 failed requests |
 
 Variant names in the raw data (`raw/runs-*`): Java `s<N>` = scenario N. Go: `base` = 1; `a-t` = 2; `e-t` = 3; `a-mv` = 4; `a-mc` = 5; `e-mc` = 6; `e-mv` = 7; `a-c` = 8; `a-v` = 9; `h-c` = 10; `h-v` = 11; `x-v` = 12; `x-c` = 13; `e-v` = 14; `e-c` = 15 (a = agent, e = eBPF, h = eBPF metrics + agent traces, x = agent metrics + eBPF traces; t = traces only, m = metrics only, c = Collector, v = VMAgent).
 
-**Paths.** Traces always go over OTLP to the OTel Collector 0.162.0 (`nop` sink). Metrics go either to the same Collector (OTLP push every 30 s, `prometheusremotewrite`) or to VMAgent (Prometheus scrape every 30 s); both end in the same remote-write stub. Scenario 8 and 10 use **one** Collector for both signals.
+**Paths.** Traces always go over OTLP to the OTel Collector 0.162.0 (`nop` sink). **Metrics are scraped in every scenario** (task.md): by VMAgent or by the Collector's `prometheus` receiver, same endpoint, interval (30 s) and timeout (10 s); both end in the same remote-write stub. The push mode (the agent or Beyla pushes OTLP to the Collector) exists only in the item-5 variants. Scenario 8 and 10 use **one** Collector for both signals.
 
 **Measured per run:** service CPU (user / kernel), Beyla process CPU, Collector and VMAgent CPU and memory (cgroups, minus the idle Collector of the clean runs), service RSS, Beyla cgroup memory (own part and kernel BPF maps), latency p50 / p90 / p99 (k6), spans accepted per request, remote-write requests and bytes. CPUs are pinned as in tasks 04 / 06 (service on its own vCPUs; Beyla, Collector, VMAgent and load generator on separate ones).
 
@@ -72,8 +73,8 @@ Scrapes of the agent, Micrometer and Beyla (pure eBPF, no agent) at 20 / 40 / 60
 
 | Campaign | Content | Use |
 |---|---|---|
-| Java 2026-10-14 | `base`, `mm`, `otelm`, `tr`, `tr+otelm`, `legacy`; 20 / 40 / 60%, 1–2 reps; per-thread CPU for 1, 2, 4, 9 | cost by thread group, Micrometer cost, [results.md §2.6](results.md) |
-| Java 2026-10-15 "pure" | agent / eBPF / both × VMAgent / Collector, scrape variant; 40 / 60% × 2 reps, 20% × 1 (39 runs) | the "both" setup (+16.6%), load dependence, [results.md §2.7](results.md) |
+| Java 2026-10-14 | `base`, `mm`, `otelm`, `tr`, `tr+otelm`, `legacy`; 20 / 40 / 60%, 1–2 reps; per-thread CPU for 1, 2, 4, 9 | cost by thread group, Micrometer cost, [results.md §2.8](results.md) |
+| Java 2026-10-15 "pure" | agent / eBPF / both × VMAgent / Collector, scrape variant; 40 / 60% × 2 reps, 20% × 1 (39 runs) | the "both" setup (+16.6%), load dependence, [results.md §2.9](results.md) |
 | Go 2026-10-15 | variants `base`, `a-t`, `e-t`, `a-c`, `a-v`, `e-c`, `e-v`, `h-c`, `h-v`; 20 / 30 / 40% × 3–4 reps | scenarios 2, 3, 8–11, 14, 15; load dependence, [results.md §3](results.md) |
 
 ## 5. Not measured
@@ -88,3 +89,36 @@ Scrapes of the agent, Micrometer and Beyla (pure eBPF, no agent) at 20 / 40 / 60
 ## 6. How to repeat
 
 Java distro `Ubuntu-24.04`: `scripts/campaign-java-all09.sh` (matrix), `scripts/java-volumes-campaign09.sh` (volumetrics). Go distro `Ubuntu-24.04-ebpf`: `scripts/go/gaps-campaign09.sh`, `scripts/go/volumes-go-campaign09.sh`. Analysis: `scripts/analyze_go09.py <runs> <out> [--java]`, reports: `scripts/build_doc09.py java|go`. Every run needs the user's explicit approval ([status.md](../../plan/09-metrics-capturing/status.md)).
+
+
+## 7. All Collector scenarios in scrape mode, and push vs pull (task.md item 5) — done 2026-10-16 / 17
+
+**Why.** task.md now requires that in every scenario VMAgent and the Collector collect metrics **by scraping**; the microservice (agent) or Beyla must not push to the Collector. The 2026-10-16 sessions used OTLP push for the Collector scenarios (Java 5, 6, 8, 10; Go 5, 6, 8, 10, 13, 15), see the disclaimer in [results.md](results.md) §1. Item 5 asks for a dedicated hardware and network-traffic comparison of the Collector in push and pull mode, on Java, metrics only.
+
+**What changes in the harness (preparation, no measurement):**
+- Java: `COLL=otelcol-scrape` exists for the metrics-only Collector (scenarios 5, 6); new `otelcol-one-scrape` for scenarios 8 and 10 (one Collector: traces by OTLP, metrics by the `prometheus` receiver scraping the agent's `:9464` or Beyla's `:9400`, same interval and timeout as VMAgent, remote write to the same stub).
+- Go: the same receiver in the one Collector for `a-c`, `e-c`, `h-c`, `a-mc`, `e-mc`, `x-c`; new variant names with suffix `p` (pull): `a-mcp`, `e-mcp`, `x-cp`, `a-cp`, `e-cp`, `h-cp`. The scrape configuration of VMAgent and Collector is generated from the same list of targets and interval, and checked identical by a script (answers question 1 of task.md).
+- **Network traffic:** the host has no `nft`, `iptables` or `tcpdump`, and `lo` counters cannot be split by port. For item 5 a small counting proxy in front of each endpoint (scrape endpoint, OTLP endpoint, remote-write stub) counts HTTP bytes (headers and body, as sent: gzip or not) per direction and request. TCP / IP headers are not counted (estimated at about 66 bytes per packet). The proxy is used in separate short runs without CPU measurement, so it does not disturb the cost runs.
+- Smoke of every new variant (60 + 60 s) and of the proxy.
+
+**Runs.** Load as before: Java 40% (3,440 req/s), 240 + 360 s; Go 40% (15,600 req/s), 120 + 240 s; 3 repetitions, interleaved.
+
+| Block | Content | Runs | Hours |
+|---|---|---|---|
+| **P0** | Preparation and smokes (above) | short | 1.5 |
+| **R1 Go, scrape** | `base` and the six Collector variants in scrape mode (scenarios 5, 6, 8, 10, 13, 15) plus the control `a-v` (scenario 9); the VMAgent scenarios 4, 7, 11, 12, 14 are reused (they already scrape; the Go repetitions agree within about 1 µs and scenario 8 matched across sessions) | 8 variants × 3 = 24 | 2.6 |
+| **R2 Java, scrape, one session** | scenarios 1, 2, 4, 5, 6, 7, 8, 9, 10, 11 with the Collector scenarios (5, 6, 8, 10) in scrape mode; all ten rerun so that VMAgent and Collector are compared inside one session (the clean Java service moves by about 5 µs between sessions) | 10 × 3 = 30 | 5.2 |
+| **R3 Java, push vs pull (item 5), metrics only** | in the same session as R2: Collector **push** counterparts of scenarios 5 and 6 (`s5p` agent, `s6p` Beyla; the pull and VMAgent partners are S5, S6, S4, S7 of R2) and a 5 s interval amplification for the agent (VMAgent pull, Collector pull, Collector push at 5 s: `s4i5`, `s5i5`, `s5pi5`) | 5 variants × 3 = 15 | 2.6 |
+| **N Java, network traffic (item 5)** | counting proxies, idle service (the volume does not depend on load), 3 min after a 1 min warmup: agent push / pull→Collector / pull→VMAgent and Beyla push / pull→Collector / pull→VMAgent at 30 s, agent three modes at 5 s; scrape, push and remote-write bytes per interval | 9, 1 repetition | 0.9 |
+| | **Total** | 78 runs | **12.8 h** |
+| | Buffer | | 0.5 h |
+
+**What each block answers:**
+- R1 and R2: scenarios 4 to 15 of task.md as asked (all in pull mode), with the clean-service reference of the same session; the data-flow chart then compares like with like (same scrape endpoint, same gzip).
+- R3 + N: for the Collector, push against pull in CPU (service, source process, Collector), memory, bytes on the wire (source → Collector, Collector → store) and what the source costs when it pushes versus when it is scraped; the 5 s interval amplifies per-export costs that are below the noise at 30 s.
+
+**Order and cut rule.** P0, R1, R2, R3, N. If time is short, N and the 5 s variants go first, then the second and third repetition of R3; R1 and R2 are the answer to the scenario table and stay whole. A shorter option that keeps the scenario table: P0 + R1 + R2 = 9.3 h, with R3 and N in a second window of 3.5 h.
+
+**Needs your approval:** the whole set (about 13 h) or the two windows (9.3 h + 3.5 h); the counting proxies in the repository; the order. Nothing is started.
+
+**Result of the execution.** P0 smokes passed; R1 (24 Go runs), R2 + R3 (45 Java runs) and the network runs finished without a failed run. The network runs were done twice: the first set (idle service, `raw/net-java-idle.json`) was too small in volume because an idle service has no HTTP route series yet, so the set was repeated under 100 req/s (`raw/net-java.json`). The extra diagnostic D1 (VMAgent in both protocols and the Collector scraping the same saved scrape text of the agent and of Beyla, the stub decoding the payloads, `raw/diag-d1/`) explains the larger remote write of the Collector ([collectors.md §6](collectors.md)). Results: [results.md](results.md) §2 (Java), §3 (Go), §2.4 (push against pull and network traffic).

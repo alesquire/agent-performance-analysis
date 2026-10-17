@@ -26,8 +26,9 @@ For all our measurements and comparisons we assume that Beyla doesn't inject its
 2. We need to get a clear picture of the architecture positioning of eBPF vs. VMagent/agent. according to `results/09-metrics-capturing/ebpf-positioning.md` it looks like industry recommends using both at the same time: agent + eBPF. I need more proofs. Compare DataDog, Dynatrace, GrafanaLabs and OTEL to capture how they recommend agent and eBPF to coexist in metrics domain (first) and other domains at a time (logs+ metrics + traces). Place the takeaways to this document. 
 3. we need to capture metrics volumetrics-size (throughput)
 4. We need to compare all means of metrics capturing in terms of HW as we did for tracing
+5. We need to perform a dedicated HW (and network traffic) comparison of scraping mode with otel-collector: push and pull mode. It should be tested on java with metrics-only mode. 
 
-Finally, in terms of performance and captured data, we need to compare the following scenarios (note that if there is only eBPF in scenario-no agent should be injected :
+Finally, in terms of performance and captured data, we need to compare the following scenarios (note that if there is only eBPF in scenario-no agent should be injected. In all modes metrics should be captured by vmagent and otel-collector by scraping mode. Microservice shouldn't push metrics to collector :
 
 | #  | Java | Go  | Merics captured by | Metrics collected by | Traces captured By | Traces captured by |
 |----|------|-----|--------------------|----------------------|--------------------|--------------------|
@@ -46,3 +47,13 @@ Finally, in terms of performance and captured data, we need to compare the follo
 | 13 | no   | yes | agent              | otel-collector       | eBPF               | otel-collector     |
 | 14 | no   | yes | eBPF               | vmagent              | eBPF               | otel-collector     |
 | 15 | no   | yes | eBPF               | otel-collector       | eBPF               | otel-collector     |
+
+Additional questions to be answered:
+1. Why does metrics throughput differ between vmagent and otel-collector? service exposes the same metrics between measurements. Ensure that the collection configuration is identical.
+2. On histograms where we have both agent and eBPF working with the process - there is no split between CPU caused by agent and by eBPF (kernel)
+3. Even if there os near-zero CPU spent on vmagent/collector-it should be shown on histogram as a highlight
+4. Talking about eBPF as a technological approach, we should deeply research its side effects and roles, how it is used in the industry. For example:
+    * For some security checks (DataDog)
+    * For low-level network monitoring, not seen from process level
+    * some other functions
+
