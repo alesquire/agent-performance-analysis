@@ -4,7 +4,7 @@
 
 ## 1. Answer first
 
-> **Collection mode:** the application scenarios of results.md were rerun on 2026-10-17 with the Collector **scraping** like VMAgent (the earlier 2026-10-16 sessions used OTLP push for the Collector scenarios and are superseded). The synthetic tests below use the same scrape for both tools unless the test says push (C3). **Scope:** the two tools are compared in scrape (pull) mode, the like-for-like case: C1, C2, C4 to C8, C10, C11 and the diagnostic D1. Push appears only in C3 and in the dedicated push-versus-pull test of task.md item 5 ([results.md §2.5](results.md)).
+> **Collection mode:** the application scenarios of results.md were rerun on 2026-10-17 with the Collector **scraping** like VMAgent (the earlier 2026-10-16 sessions used OTLP push for the Collector scenarios and are superseded). The synthetic tests below use the same scrape for both tools unless the test says push (C3). **Scope:** the two tools are compared in scrape (pull) mode, the like-for-like case: C1, C2, C4 to C8, C10, C11 and the diagnostic D1. Push appears only in C3 and in the dedicated push-versus-pull test of task.md item 5 ([results.md §2.4](results.md)).
 
 ## 2. What was run
 
