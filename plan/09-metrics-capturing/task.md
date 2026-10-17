@@ -59,11 +59,14 @@ Additional questions to be answered:
     * some other functions
 
 ### Summary
-We should prepare a chapter in the summary document - the most essential outcomes. I wee the following narratives (needs to be verified):
+We should prepare a chapter in the summary document – the most essential outcomes. I see the following narratives (needs to be verified):
 1. For agents if you collect traces-you can get metrics for free
-2. Traces traffic is higher than metrics traffic
-3. Collector (VMAgent) overhead is neglectible compared to agent overhead, while otel-agent is ~4 times more expensive than VMAgent
-4. Where eBPF is useful as an addition to agent:
-   * eBPF can help to prepare a service graph by metrics only
+2. Traces traffic is much higher than metrics traffic
+3. Collector (VMAgent) overhead is negligible compared to agent overhead, while otel-agent is ~4 times more expensive than VMAgent
+4. eBPF can capture traces only for Go, but metrics could be captured everywhere
+5. If the agent captures metrics and traces-eBPF is almost useless
+6. Where eBPF is useful as an addition to agent:
+   * eBPF can help to prepare a service graph by metrics only (if no traces)
+   * eBPF enforces network connectivity detection (for example, to Kafka) even if it is missing in traces
    * RED metrics captured by eBPF are more precise when the host is overloaded (includes kernel time)
-   * 
+   * Enables trace head-sampling, as RED metrics are calculated by eBPF agent
