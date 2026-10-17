@@ -1,8 +1,67 @@
+---
+title: eBPF for metrics, positioning next to the OTel agent
+role: desk research plus measured comparison of eBPF (Beyla / OBI) against the OTel Java agent / library instrumentation for metrics; decision guide "agent only or agent + eBPF"
+task: 09-metrics-capturing
+covers: [RED metrics per operation, agent vs eBPF overlap (Euler), where each clock starts (queue time), vendor positioning (Grafana, OpenTelemetry, Datadog, Dynatrace), architectures (PlantUML), eBPF roles and side effects, cost of agent / eBPF / both]
+keywords: [eBPF, Beyla, OBI, OTel Java agent, RED metrics, queue time, service time, process_*, db_client_operation_duration, Java, Go, vmagent, Collector]
+related: [results.md, collectors.md, contracts.md, setup.md, tests.md]
+---
+
 # eBPF for metrics: how the industry positions it, and what it costs next to the agent
 
 Can eBPF (Grafana Beyla, OpenTelemetry eBPF Instrumentation = OBI) capture metrics for a Java service, and where does it sit next to the OTel Java agent and Micrometer? Sections 1-6 are desk research (sources at the end), section 7 uses the measurements of this task (versions: OTel Java agent 2.31.1, Beyla 3.36.0, Micrometer 1.17.0; costs in `results.md` §2, §3, contract details in `contracts.md`).
 
+## Contents
+
+- [Answer first](#answer-first)
+- [1. The common approaches](#1-the-common-approaches)
+- [2. What eBPF gives and does not give](#2-what-ebpf-gives-and-does-not-give)
+  - [2.1 RED metrics: per service or per operation, and does the agent capture RED itself?](#21-red-metrics-per-service-or-per-operation-and-does-the-agent-capture-red-itself)
+- [3. Contract questions it raises](#3-contract-questions-it-raises)
+- [4. What it means for this task](#4-what-it-means-for-this-task)
+- [5. Vendor evidence: do they recommend agent + eBPF together?](#5-vendor-evidence-do-they-recommend-agent--ebpf-together)
+  - [Other domains: logs and traces](#other-domains-logs-and-traces)
+  - [Takeaways](#takeaways)
+- [6. Architectures: where eBPF and the agent sit (pictures)](#6-architectures-where-ebpf-and-the-agent-sit-pictures)
+  - [Synthesis: who owns which signal](#synthesis-who-owns-which-signal)
+  - [Grafana Labs](#grafana-labs)
+  - [OpenTelemetry](#opentelemetry)
+  - [Datadog](#datadog)
+  - [Dynatrace](#dynatrace)
+- [7. Overlap: what is captured by the agent, by OBI, by both](#7-overlap-what-is-captured-by-the-agent-by-obi-by-both)
+  - [What each setup costs](#what-each-setup-costs)
+  - [How the metrics reach VictoriaMetrics](#how-the-metrics-reach-victoriametrics)
+  - [vmagent or OpenTelemetry Collector?](#vmagent-or-opentelemetry-collector)
+  - [Metrics and traces together](#metrics-and-traces-together)
+- [8. Extra option, not in scope: Beyla with its own Java agent](#8-extra-option-not-in-scope-beyla-with-its-own-java-agent)
+- [9. eBPF as a technology: roles in the industry and side effects](#9-ebpf-as-a-technology-roles-in-the-industry-and-side-effects)
+  - [Answer first](#answer-first-1)
+  - [Roles](#roles)
+  - [Side effects and limits](#side-effects-and-limits)
+  - [What this means for our decision](#what-this-means-for-our-decision)
+- [10. How the agent and eBPF time a request: where the clocks start and stop](#10-how-the-agent-and-ebpf-time-a-request-where-the-clocks-start-and-stop)
+- [Sources](#sources)
+
 ## Answer first
+
+**Decision: agent only, or agent + eBPF (metrics)?** The agent already captures RED, but it times a request inside the process, while eBPF times it on the network level from outside and therefore includes the queue time before the handler (Grafana: SDKs "do not include queue times", eBPF "accurately represents what clients see"; in their overload demo the Java agent's latency did not rise, [Grafana blog](https://grafana.com/blog/why-opentelemetry-instrumentation-needs-both-ebpf-and-sdks/); diagram and details: section 10). Adding eBPF therefore buys the outside view and extra metrics, not a second copy of RED, and costs the sum of both.
+
+**Use agent + eBPF if** (each point is a reason the agent alone cannot give, at the cost shown in the table below):
+- **You alert on or report the latency your clients experience.** The agent shows service time only; under overload its latency stays flat while eBPF's rises (Grafana's demo). Without eBPF such a saturation is invisible in the agent's RED.
+- **You need a service graph or span metrics that do not depend on trace sampling.** eBPF produces them for every request (Grafana: "without relying on trace sampling"); SDKs "don't provide service graph metrics out of the box" and need a span-derived pipeline.
+- **You need host and process metrics** (`process_*` with pid, command, owner; network flows) next to the service metrics.
+- **You need SQL / database call metrics in Go**, where the library instrumentation did not give them (the Go agent-only scrape had no `db_*`).
+- **Part of the fleet cannot take an agent** (vendor binaries, unsupported libraries): eBPF gives these the same RED, so one contract covers every service, agents or not.
+
+**Use the agent only if** none of the above applies: you care about application service time, you want accurate routes and the JVM or Go runtime metrics, and you do not want to pay about twice the CPU (Java +17% against +8.4%) and +228 MB of memory for the same histogram. With a working agent OpenTelemetry sees "rarely a reason to migrate" ([OBI release post](https://opentelemetry.io/blog/2025/obi-announcing-first-release/)); the first two reasons above are the ones that justify adding eBPF anyway.
+
+| | Agent only | Agent + eBPF |
+|---|---|---|
+| RED (HTTP request duration) | yes, service time inside the process, accurate framework routes | same histogram again (the only overlap, 26% of the series) plus the client-view latency incl. queue time (vendor claim, **not measured here**: our load had no queueing) |
+| Metrics only the second source has | JVM, GC, threads, DB pool (19 of 28 Java metrics); Go runtime | `process_*` with `process_pid`, `process_command`, `process_owner` (Java and Go); in Go the SQL metric `db_client_operation_duration_seconds` with `db_namespace`, `db_operation_name` |
+| CPU, Java (µs per request, % of clean) | +32 (8.4%) | about +63 (16.6%, [results.md §2.9](results.md)) |
+| CPU, Go | +10 (6.1%) | eBPF alone +58 (34%); with agent traces +82 (48.5%) against +22 (13%) for the agent alone |
+| Memory | +64 MB (Java agent heap) | about +294 MB for both (Beyla alone +228 MB, mostly kernel memory of its BPF maps) |
 
 **eBPF is positioned as a zero-code baseline for RED metrics and service graphs on every workload, not as a replacement for an in-process agent or SDK.** For metrics it is what eBPF does best: it sees the wire (requests, errors, latency), not business meaning.
 
@@ -11,6 +70,53 @@ In this task eBPF means Beyla / OBI as an eBPF filter only: it does not load any
 ![Euler diagrams agent vs OBI](images/overlap-euler.png)
 
 *Figure 1. What the OTel Java agent, Beyla (eBPF only) and both capture, by logical metric (circle area proportional to the number of metric names; details in section 7).*
+
+**Attributes (label keys), Java.** Do not confuse the two counts: the Euler circles count **metrics** (Java: 19 agent only, 8 eBPF only, **1 in both**, the HTTP histogram; Go: 11, 7, 1), the table counts **attributes** (label keys). Of the attributes, only the ✔ ✔ rows are shared: **4 in Java** (the four labels of the one shared histogram) and **1 in Go** (`rpc_method`); every other row is one-sided (✔ – or – ✔) and counts as agent only or eBPF only. Source: `raw/overlap-attrs.json` (scenario 4 against scenario 7, 40% load); the metrics that carry them are in the note column.
+
+| Attribute (label key) | Agent | eBPF | Note |
+|---|---|---|---|
+| `http_request_method` | ✔ | ✔ | RED histogram `http_server_request_duration_seconds`; eBPF also on the body-size histograms |
+| `http_response_status_code` | ✔ | ✔ | same |
+| `http_route` | ✔ | ✔ | same; agent: framework template, eBPF: `routes` config |
+| `url_scheme` | ✔ | ✔ | same |
+| `network_protocol_version` | ✔ | – | RED histogram (HTTP version) |
+| `server_address, server_port` | – | ✔ | RED and body-size histograms |
+| `service_name, service_namespace` | – | ✔ | all eBPF metrics (resource identity put into labels) |
+| `job, instance` | – | ✔ | all eBPF metrics (added by the scrape, the agent's `target_info` carries identity instead) |
+| `process_pid, process_parent_pid, process_command, process_owner` | – | ✔ | `process_*` only |
+| `host_name` | – | ✔ | `process_*` |
+| `cpu_mode, disk_io_direction, network_io_direction` | – | ✔ | `process_*` |
+| `jvm_gc_name, jvm_gc_action` | ✔ | – | `jvm_gc_duration` |
+| `jvm_memory_type, jvm_memory_pool_name` | ✔ | – | `jvm_memory_*` |
+| `jvm_thread_state, jvm_thread_daemon` | ✔ | – | `jvm_thread` |
+| `pool_name, state` | ✔ | – | `db_client_connections_*` (DB pool) |
+| `otel_scope_name, otel_scope_version, otel_scope_schema_url` | ✔ | – | every agent metric (instrumentation scope; the Collector adds them to eBPF text too, [collectors.md](collectors.md) §6) |
+
+**The same for the Go service.**
+
+For the Go service of tasks 04 / 06 (gRPC + SQL) both sources export metrics too. Of the 19 logical metrics only the RPC server latency histogram is the same (under two names: the agent's `rpc_server_duration_milliseconds`, eBPF's `rpc_server_call_duration_seconds`); the agent adds the Go runtime (`go_*`) and RPC size metrics, eBPF adds the SQL call duration (`db_client_operation_duration`) and the process metrics. Traces: both produce 2.00 spans per request (gRPC server + SQL), so on Go eBPF traces are usable. Measured cost: [results.md §3](results.md).
+
+![Euler diagram, Go](images/overlap-euler-go.png)
+
+*Figure 2. Logical metrics of the agent and of eBPF for the Go service (circle area proportional to the number of metric names).*
+
+**Attributes (label keys), Go.** Source: `raw/overlap-attrs.json`, scenario 4 against scenario 7, 40% load.
+
+| Attribute (label key) | Agent | eBPF | Note |
+|---|---|---|---|
+| `rpc_method` | ✔ | ✔ | RPC duration histogram (agent `rpc_server_duration_milliseconds`, eBPF `rpc_server_call_duration_seconds`; value `GetProduct` vs `/oteldemo.ProductCatalogService/GetProduct`) |
+| `rpc_system` | ✔ | – | = eBPF `rpc_system_name` (older / newer semconv) |
+| `rpc_system_name` | – | ✔ | = agent `rpc_system` |
+| `rpc_grpc_status_code` | ✔ | – | = eBPF `rpc_response_status_code` (`0` vs `OK`) |
+| `rpc_response_status_code` | – | ✔ | = agent `rpc_grpc_status_code` |
+| `rpc_service` | ✔ | – | eBPF has it inside `rpc_method` |
+| `db_system_name, db_namespace, db_operation_name, db_response_status_code, error_type` | – | ✔ | `db_client_operation_duration_seconds` (the SQL calls, 18 series) |
+| `server_address, server_port, service_name, service_namespace, job, instance` | – | ✔ | all eBPF metrics |
+| `process_pid, process_parent_pid, process_command, process_owner, host_name, cpu_mode, disk_io_direction, network_io_direction` | – | ✔ | `process_*` |
+| `go_memory_type` | ✔ | – | `go_memory_used` |
+| `otel_scope_name, otel_scope_version, otel_scope_schema_url` | ✔ | – | every agent metric |
+
+Reading: on the shared RED histogram the identity of a request (method, status, route) is the same in both for Java, and only `rpc_method` has the same key in Go (the other RPC keys exist in both under different semconv names). Everything else is source-specific: eBPF adds host and process identity and the SQL call attributes, the agent adds runtime and pool attributes and the instrumentation scope.
 
 Beyond metrics (security, network monitoring below the process, profiling) and the side effects of the technology: section 9.
 
@@ -38,6 +144,22 @@ Industry view (section 5): Grafana and OpenTelemetry recommend eBPF plus SDK exp
 | Internal spans, exceptions, custom / business metrics | **no** | yes |
 | Distributed tracing for Java | weak: reactive frameworks, virtual threads, thread pools | yes |
 | Overhead | vendor claims differ widely (Pixie +32% CPU, Beyla −24% throughput, "<2%" without method). Measured here: eBPF +10% CPU (kernel time) and +230 MB memory ([results.md §2](results.md)) | agent +8.5% (`results.md` §2) |
+
+### 2.1 RED metrics: per service or per operation, and does the agent capture RED itself?
+
+**eBPF computes RED per operation (HTTP method and route), not only per service. The agent captures RED itself as well.** Both produce the same histogram.
+
+| | eBPF (Beyla / OBI) | OTel Java agent |
+|---|---|---|
+| RED metric | `http.server.request.duration` (rate, errors and duration in one histogram) | the same metric |
+| Labels | `http_request_method`, `http_response_status_code`, `http_route`, `url_scheme` ([results.md](results.md), Euler circles) | the same four labels |
+| Granularity | per operation: one series set per route × status code × bucket. The per-service view (service graph, totals) is an aggregation of these series on the metrics side | the same |
+| Route quality | weaker: `http.route` only with a `routes` config; an unmatched URL puts the raw path into the label (seen: `/does-not-exist`), so every distinct unmatched path adds series; no error label for HTTP | accurate: the route template comes from the framework (Spring) |
+| Other RED-related metrics | `process.*`, body sizes; HTTP, gRPC, SQL, Redis, Mongo, Kafka duration (DB metrics only with the right instrumentation; `db.client.operation.duration` did not appear in our Java scrape) | JVM, DB pool, internal metrics |
+
+- This is the only duplicated metric between agent and eBPF: 1 of 28 metric names but 26% of the series (about 85 per source), because histograms are series-heavy.
+- In the setup "agent for traces, eBPF for metrics" the agent's own metrics are switched off (`otel.metrics.exporter=none`), so the RED histogram comes from eBPF alone.
+- Most accurate per-operation RED: the agent. RED without touching the application: eBPF, with `routes` configured to limit cardinality.
 
 ## 3. Contract questions it raises
 
@@ -335,13 +457,7 @@ Takeaways:
 - **The split of work is then clean:** the agent owns JVM and DB pool, eBPF owns process counters and body sizes, and the one overlap is the HTTP histogram. Both time the same request, at different points (servlet vs socket), so labels and buckets differ slightly. One of them can be switched off.
 - **Over half of OBI's series are the two body-size histograms**, low value for most services. They are a candidate to drop.
 
-### The same for the Go service
-
-For the Go service of tasks 04 / 06 (gRPC + SQL) both sources export metrics too. Of the 19 logical metrics only the RPC server latency histogram is the same (under two names: the agent's `rpc_server_duration_milliseconds`, eBPF's `rpc_server_call_duration_seconds`); the agent adds the Go runtime (`go_*`) and RPC size metrics, eBPF adds the SQL call duration (`db_client_operation_duration`) and the process metrics. Traces: both produce 2.00 spans per request (gRPC server + SQL), so on Go eBPF traces are usable. Measured cost: [results.md §3](results.md).
-
-![Euler diagram, Go](images/overlap-euler-go.png)
-
-*Logical metrics of the agent and of eBPF for the Go service (circle area proportional to the number of metric names).*
+The attribute tables for Java and the Go circles, tables and traces are in Answer first, after Figure 1.
 
 ### What each setup costs
 
@@ -529,6 +645,75 @@ Dynatrace uses eBPF only for process and service discovery and for network traci
 1. **eBPF belongs in the platform as a security and network layer first, and as a metrics source second.** The security and network roles are where no agent can replace it; the metrics role is what we measured, and there it costs CPU in the service for HTTP and process metrics only.
 2. **The side effects are mostly the same whatever the signal:** kernel time in the request threads, kernel memory, privileges, kernel dependency. A second eBPF tool on the same host (security, network monitoring) shares them and can conflict with it (hook points, memory); this should be checked in the target platform before adding Beyla.
 3. **For a Java service the agent stays the primary source** for JVM, DB-pool and runtime metrics and for traces; eBPF adds only what the agent cannot see (process, HTTP body sizes, network below the process).
+
+## 10. How the agent and eBPF time a request: where the clocks start and stop
+
+**In short:** if the host is not overloaded, agent and eBPF give almost the same RED numbers (Java: eBPF mean −1.8% against the agent; Go: +16% to +22%, 0.06 ms, a gap we did not explain); the clocks diverge only when requests wait in a queue before the handler, which is the overload case.
+
+*Technical background for the answer first. From vendor documentation and general knowledge of a servlet container (Tomcat); the probe points were not verified in our runs, and our load never queued (40%), so the difference below was not measured here.*
+
+```plantuml
+@startuml
+skinparam shadowing false
+skinparam defaultFontSize 11
+participant "Client" as C
+participant "Kernel\n(TCP, socket buffer)" as K #lightgreen
+participant "Acceptor / poller\nthread" as P
+queue "Worker thread pool\nqueue" as Q #pink
+participant "Worker thread\n(servlet + handler)" as W #lightblue
+
+C -> K : request sent
+note over K #lightgreen
+  **eBPF clock starts**
+  kernel probes on the socket
+  (tcp_recvmsg / tcp_sendmsg)
+end note
+K -> P : request bytes read
+P -> Q : handed over
+note over Q #pink
+  **queue wait**
+  all workers busy: milliseconds
+  to seconds under overload
+  seen by eBPF, **not** by the agent
+end note
+Q -> W : worker takes the request
+note over W #lightblue
+  **agent clock starts**
+  (bytecode hook in the servlet /
+  framework, Spring DispatcherServlet)
+end note
+W -> W : handler: business logic, DB calls
+W -> K : response written
+note over W #lightblue : **agent clock stops** (span ends)
+note over K #lightgreen : **eBPF clock stops** (response written to the socket)
+K -> C : response received
+@enduml
+```
+
+*Figure 3. The same request seen by the two clocks. The agent's duration is the handler (service time); eBPF's is from the request on the socket to the response on the socket, so the pink queue is inside eBPF's number and outside the agent's.*
+
+| | OTel Java agent | eBPF (Beyla / OBI) |
+|---|---|---|
+| Where it sits | inside the JVM: bytecode instrumentation of the servlet / framework (no code change) | outside the process: probes in the kernel on the socket calls (`tcp_recvmsg`, `tcp_sendmsg`) and, for some runtimes, uprobes into the process |
+| Clock starts | when the worker thread enters the instrumented framework code | when the kernel hands the request to the application on the socket |
+| Clock stops | when the handler returns | when the response is written to the socket |
+| Measures | **service time** | **request time as the application's socket sees it**, including waiting in the application's queues |
+| Waiting in the thread pool queue | not counted | counted |
+| Network between client and server, client's own queue | not counted | not counted (eBPF is on the server host; "what the client sees" is an approximation) |
+| Sees | handler internals: exceptions, DB calls, route template, business attributes | bytes, method, path, status; no code context |
+
+**Why it matters.** With free workers the two are almost equal (the queue is empty): in our scrapes under 40% load the RED histogram was present in both and the difference was not tested. Under overload the pool queue grows: the agent's histogram stays at the service time (the handler is as fast as before) while eBPF's rises with the queue. In Grafana's Spring Boot demo the agent's metrics "don't show an increase in latency" while eBPF's did ([Grafana blog](https://grafana.com/blog/why-opentelemetry-instrumentation-needs-both-ebpf-and-sdks/); [Beyla docs](https://grafana.com/docs/beyla/latest/): "These wait times are never accounted for by library level instrumentation", "Queue times may be orders of magnitude higher than the actual service times"). An SLO on response time that is checked only with the agent's histogram can stay green during a saturation.
+
+**What the difference was in our runs (40% load, no queueing).** Mean request duration from the shared histogram of the final scrape of each run (agent run S4 against eBPF run S7, same load, 3 repetitions; the request counts agree within 0.1%, so both saw the same requests):
+
+| Service | Agent, mean | eBPF, mean | eBPF against agent | Per route / method |
+|---|---|---|---|---|
+| Java (PetClinic, 5 routes) | 0.335 ms (reps 2 and 3; rep 1 0.448, its agent run has 1% fewer requests and a slow start) | 0.329 ms | **−1.8%** (−3% to +2% in reps 2 and 3) | `/owners` −3%, `/owners/{ownerId}` −4%, `/`, `/owners/find`, `/vets.html` +1% to +2% |
+| Go (product-catalog, 3 gRPC methods) | 0.345 ms | 0.403 / 0.421 / 0.401 ms | **+16% to +22%** (about +0.06 ms) | `GetProduct` +17%, `ListProducts` +17%, `SearchProducts` +14% to +19% |
+
+Reading: with no queue the two clocks agree on Java (within the noise of two separate runs, ±4% per route). On Go eBPF reads 16 to 22% higher, a constant 0.06 ms on a 0.35 ms request. This is **not queue time** (the load is 40%, nothing waits), and we did not isolate the cause; candidates are the gap between the kernel seeing the request and the handler starting on a cheap gRPC call, and the eBPF probes themselves slowing the service (+34% CPU in its threads, section "What each setup costs"). The mean from histogram sums is exact; quantiles from these buckets are too coarse to compare (p50 2.5 ms and p99 4.95 ms in both Java scrapes). The queue-time effect (a gap that grows with overload) was not produced in our tests.
+
+**Limits of the outside view.** The exact point where eBPF's clock starts depends on the probe and on the server architecture (a request that waits in the kernel socket buffer before the application reads it, or in a proxy before the host, is seen differently); kernel probes depend on kernel internals and can break on renames or inlining ([kernel-internals.org](https://kernel-internals.org/tracing/kprobes-tracepoints/)); and it cannot say why a request was slow (no exceptions, no DB span in Java). The two numbers are complementary: **agent = how long the code took, eBPF = how long the caller waited**; the gap between them is the queue.
 
 ## Sources
 

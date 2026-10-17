@@ -34,3 +34,5 @@ bin/
 /JFR.iml
 /opentelemetry-demo/
 /dynatrace/
+/results/09-metrics-capturing/raw/
+/results/09-metrics-capturing/scripts/
