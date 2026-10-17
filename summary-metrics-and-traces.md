@@ -96,6 +96,12 @@ The agent times a request inside the process, eBPF from the socket, so eBPF also
 
 So, with an agent and traces already in place, eBPF buys the client's view of latency under overload, process and network metrics, and coverage of services that cannot take an agent. If none of these matters, the extra 10% (Java) or 34% (Go) of CPU buys nothing new. Details and the attribute-level comparison: [ebpf-positioning.md](results/09-metrics-capturing/ebpf-positioning.md).
 
+Running both on the same service costs the sum of the two on Java (+18% of the service's CPU against 8% for the agent's metrics and 10% for eBPF's). On Go it costs more than the sum: +48% (against +6% and +34% alone), because the agent's metrics cost 22 to 24 µs per request instead of 10 when Beyla's probes are attached to the same service. The metrics are then exported twice, and with that much extra CPU the Go service starts to queue (p95 +3 ms).
+
+![Agent and eBPF both capture the metrics](summary-pictures/metrics-both.png)
+
+*Figure 7. Both capturing the metrics: measured CPU (right bar, by area) against the sum of the single sources (grey), and the latency added.*
+
 ### Captured metrics and attributes, in detail
 
 **Java: metrics (logical names; a histogram's buckets, sum and count are one metric).**
@@ -196,10 +202,10 @@ So, with an agent and traces already in place, eBPF buys the client's view of la
 
 ![Collectors](summary-pictures/metrics-collectors.png)
 
-*Figure 7. One instance for 1,000 processes (about 200,000 series): CPU, memory and bytes to the store.*
+*Figure 8. One instance for 1,000 processes (about 200,000 series): CPU, memory and bytes to the store.*
 
 Both scrape the same endpoint with the same interval, so they see the same samples. VMAgent needs 3 to 8 times less CPU, 6 to 8 times less memory and sends 1.65 to 2.8 times fewer bytes to the store (its own compressed protocol, and the Collector adds `otel_scope_*` labels). VMAgent also keeps data through a store outage by default; the Collector loses it unless the exporter is configured. Relabeling at the scrape costs the same in both. Pull and push cost the Collector the same CPU, but push moves twice the bytes. The Collector's strength is traces, which VMAgent cannot carry: the practical setup is VMAgent for metrics and the Collector for traces, side by side ([collectors.md](results/09-metrics-capturing/collectors.md)).
 
 ## Not measured yet
 
-Small request rates (1, 10, 100 per second, where metrics may weigh as much as traces) and the case where the agent and eBPF both capture the metrics of the same service are planned, not run ([tests.md](results/09-metrics-capturing/tests.md), sections 8 to 10).
+Small request rates (1, 10, 100 per second, where metrics may weigh as much as traces) are planned, not run ([tests.md](results/09-metrics-capturing/tests.md), section 9).

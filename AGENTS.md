@@ -4,4 +4,4 @@
 * every document should contain:
   * front matter. for machines mostly. Role of the document and its content. It should be used as an index for you to search
   * Summary. basic narrative of the entire article. It should be at the beginning of the article. 
-
+* no pisture = no result. Every test run should end up with a picture (diagram)

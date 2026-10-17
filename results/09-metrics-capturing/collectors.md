@@ -6,7 +6,7 @@
 
 *Target: about **1,000 monitored and traced processes per VMAgent or Collector instance**, **heavy use of metrics relabeling**. Each figure says whether it was measured or extrapolated; what was not measured is listed in 1.5.*
 
-**Recommendation: VMAgent for metrics, the OTel Collector for traces, two processes side by side.** VMAgent needs 6 to 8 times less memory and 3 to 8 times less CPU for the same series at 200,000 series, buffers on disk through a store outage by default, sends 1.65 to 2.8 times fewer bytes to the store, and has the relabeling and cardinality tools the target needs. The Collector stays for traces (VMAgent cannot carry them). Metrics on the same Collector as the traces cost +330 MB of memory and 0.06 cores at 200,000 series and move the p99 by +0.2 ms; VMAgent next to the Collector costs +100 MB and 0.005 cores.
+**Recommendation: VMAgent for metrics, the OTel Collector for traces, two processes side by side.** VMAgent needs 6 to 8 times less memory and 3 to 8 times less CPU for the same series at 200,000 series, buffers on disk through a store outage by default, sends 1.65 to 2.8 times fewer bytes to the store, and has the relabeling and cardinality tools the target needs. The Collector stays for traces (VMAgent cannot carry them). Metrics on the same Collector as the traces cost +330 MB of memory and 0.06 cores at 200,000 series and move the p95 by +0.1 ms; VMAgent next to the Collector costs +100 MB and 0.005 cores.
 
 ### 1.1 Hardware: what one instance needs for 1,000 processes (30 s scrape interval)
 
@@ -35,11 +35,11 @@
 
 ### 1.2 One process or two
 
-| Setup (Go service at 15,600 req/s, 200,000 extra series, measured) | CPU of Collector + VMAgent per request | Memory | p50 / p99 added | 
+| Setup (Go service at 15,600 req/s, 200,000 extra series, measured) | CPU of Collector + VMAgent per request | Memory | p50 / p95 added | 
 |---|---|---|---|
-| One Collector for traces and metrics | 7.6 µs (3.9 without the extra series) | +339 MB | +0.042 / +0.916 ms |
-| Collector for traces, VMAgent for metrics | 4.2 µs | +122 MB | +0.041 / +0.887 ms |
-| **One Collector ÷ split** | **1.8×** | **2.8×** | 1.0× / 1.03× |
+| One Collector for traces and metrics | 7.6 µs (3.9 without the extra series) | +339 MB | +0.042 / +0.527 ms |
+| Collector for traces, VMAgent for metrics | 4.2 µs | +122 MB | +0.041 / +0.522 ms |
+| **One Collector ÷ split** | **1.8×** | **2.8×** | 1.0× / 1.01× |
 
 All spans were delivered in both. Splitting costs one more process (about 10 MB idle) and keeps the metrics scrape out of the trace pipeline.
 
@@ -109,7 +109,7 @@ The conclusion rests on 200,000 series from at most 100 targets and on relabelin
 | Area | VMAgent | OTel Collector (contrib) | What the tests showed |
 |---|---|---|---|
 | Role | metrics shipper: scrape and receive, relabel, buffer, forward | pipeline for traces, metrics and logs | – |
-| Signals | metrics only | traces, metrics, logs in one process | C10: carrying 200,000 series next to the traces costs the Collector +3.7 µs per request, the traces are still delivered (p99 +0.2 ms) |
+| Signals | metrics only | traces, metrics, logs in one process | C10: carrying 200,000 series next to the traces costs the Collector +3.7 µs per request, the traces are still delivered (p95 +0.1 ms) |
 | Scrape | Prometheus scrape configs and service discovery, stream parsing for large targets | `prometheus` receiver (the Prometheus scrape engine) | C1, C2, C4: Collector 3 to 8× the CPU, 2 to 7× the memory; VMAgent CPU grows with the number of targets (0.005 → 0.014 cores for 1 → 100 targets), the Collector's does not |
 | Push in | Prometheus remote write, OTLP/HTTP, InfluxDB, Graphite, DataDog | OTLP gRPC / HTTP, Prometheus remote write, StatsD, many more | C3: Collector 0.023 cores for 200,000 series pushed, VMAgent 0.011 |
 | Relabeling, filtering | Prometheus relabeling, global and per remote-write URL | scrape relabeling; `filter`, `transform` (OTTL), `attributes` processors | C7: both drop half of the series at the scrape; the `transform` processor needs the contrib build (+230 MB idle) |
@@ -262,14 +262,14 @@ Tables: mean of the repetitions (ranges in raw/coll/analysis.json). CPU in cores
 
 The control of the one-Collector case is scenario 8 of the gaps session (`a-c`), the control of the Collector + VMAgent case is a run without the extra series (`a-v`). Extra over the clean service, CPU in µs per request.
 
-| Setup | Collector + VMAgent CPU | End to end | Extra memory (Collector + VMAgent) | Remote write | Latency p50 / p99 added, ms |
+| Setup | Collector + VMAgent CPU | End to end | Extra memory (Collector + VMAgent) | Remote write | Latency p50 / p95 added, ms |
 |---|---|---|---|---|---|
-| one Collector, no extra series (`a-c`) | 3.9 | +22.5 | 12 MB | 341 B/s | +0.028 / +0.713 |
-| Collector + VMAgent, no extra series (`a-v`) | 3.9 | +22.7 | 19 MB | 134 B/s | +0.038 / +0.809 |
-| **one Collector scrapes 200,000 series** (`a-cs`) | **7.6** | **+26.5** | **339 MB** | 257 KB/s | +0.042 / +0.916 |
-| **VMAgent scrapes 200,000 series, Collector keeps traces** (`a-vs`) | **4.2** | **+22.9** | **122 MB** | 43 KB/s | +0.041 / +0.887 |
+| one Collector, no extra series (`a-c`) | 3.9 | +22.5 | 12 MB | 341 B/s | +0.028 / +0.418 |
+| Collector + VMAgent, no extra series (`a-v`) | 3.9 | +22.7 | 19 MB | 134 B/s | +0.038 / +0.479 |
+| **one Collector scrapes 200,000 series** (`a-cs`) | **7.6** | **+26.5** | **339 MB** | 257 KB/s | +0.042 / +0.527 |
+| **VMAgent scrapes 200,000 series, Collector keeps traces** (`a-vs`) | **4.2** | **+22.9** | **122 MB** | 43 KB/s | +0.041 / +0.522 |
 
-200,000 series cost the one Collector +3.7 µs per request (+0.06 cores of its single vCPU) and 330 MB; next to the Collector, VMAgent adds 0.3 µs and 100 MB. The traces are still delivered (2.00 spans per request in every run) and the median is nearly unchanged (+0.014 ms over the control); the p99 is +0.2 ms above its control with one Collector (about 2 sd of the repetitions) and +0.08 ms with VMAgent (below 1 sd).
+200,000 series cost the one Collector +3.7 µs per request (+0.06 cores of its single vCPU) and 330 MB; next to the Collector, VMAgent adds 0.3 µs and 100 MB. The traces are still delivered (2.00 spans per request in every run) and the median is nearly unchanged (+0.014 ms over the control); the p95 is +0.11 ms above its control with one Collector (about 2 sd of the repetitions, sd 0.06) and +0.04 ms with VMAgent (below 1 sd).
 
 ## 6. Reading the results
 
@@ -316,7 +316,7 @@ Decompressed (protobuf before snappy) bytes per series: agent 343.5 (VMAgent) an
 | H3 | Dropping and relabeling series is cheaper in VMAgent | **Partly**: VMAgent is cheaper in absolute terms, but the saving from dropping is bigger for the Collector | C7: VMAgent flat (0.0011), Collector 0.0042 → 0.0028 |
 | H4 | OTLP push costs the Collector more than scraping the same series | **Rejected**: push is cheaper for the Collector, dearer for VMAgent | C3: Collector 0.023 vs 0.043 cores; VMAgent 0.011 vs 0.005 |
 | H5 | The remote-write gap is mostly the protocol | **Confirmed, with a second cause**: the protocol (1.5× to 1.9× on real text, 3.3× on synthetic) and the scope labels the Collector adds when the source has none (1.26× Beyla, 1.6× synthetic) | C8 and diagnostic D1: payloads decoded |
-| H6 | A large metrics load takes CPU from the traces in one Collector | **Small effect at this scale**: median +0.014 ms, p99 +0.2 ms (one Collector) vs +0.08 ms (with VMAgent) | C10: 2.00 spans per request in all runs; the Collector doubled its CPU (+3.7 µs per request) |
+| H6 | A large metrics load takes CPU from the traces in one Collector | **Small effect at this scale**: median +0.014 ms, p95 +0.11 ms (one Collector) vs +0.04 ms (with VMAgent) | C10: 2.00 spans per request in all runs; the Collector doubled its CPU (+3.7 µs per request) |
 | H7 | Churn grows the Collector's memory faster | **Rejected** | C5: Collector flat, VMAgent CPU +75% |
 
 ## 8. Which tool when
