@@ -1,10 +1,90 @@
 # Task 09 — collectors: VMAgent vs OTel Collector for metrics collection
 
-*2026-10-16. VMAgent v1.154.0, OTel Collector 0.162.0 (slim build `/usr/bin/otelcol`, contrib build `/opt/perf/otelcol-contrib` where noted). **Measured on 2026-10-16 (the 12-hour set approved at 09:27): 86 runs.** Cost of the application scenarios: [results.md](results.md). Environment: [setup.md](setup.md). Tests: [tests.md](tests.md). Scripts: `scripts/coll/`, raw data: `raw/coll/`.*
+*VMAgent v1.154.0, OTel Collector 0.162.0 (slim build; contrib build where noted). Measured 2026-10-16 / 17: 86 collector runs, 78 + 9 application runs, 6 diagnostic runs. Cost of the application scenarios: [results.md](results.md). Environment: [setup.md](setup.md). Tests: [tests.md](tests.md). Scripts: `scripts/coll/`, raw data: `raw/coll/`.*
 
-## 1. Answer first
+## 1. Conclusion for the target infrastructure
 
-> **Collection mode:** the application scenarios of results.md were rerun on 2026-10-17 with the Collector **scraping** like VMAgent (the earlier 2026-10-16 sessions used OTLP push for the Collector scenarios and are superseded). The synthetic tests below use the same scrape for both tools unless the test says push (C3). **Scope:** the two tools are compared in scrape (pull) mode, the like-for-like case: C1, C2, C4 to C8, C10, C11 and the diagnostic D1. Push appears only in C3 and in the dedicated push-versus-pull test of task.md item 5 ([results.md §2.4](results.md)).
+*Target: about **1,000 monitored and traced processes per VMAgent or Collector instance**, **heavy use of metrics relabeling**. Each figure says whether it was measured or extrapolated; what was not measured is listed in 1.5.*
+
+**Recommendation: VMAgent for metrics, the OTel Collector for traces, two processes side by side.** VMAgent needs 6 to 8 times less memory and 3 to 8 times less CPU for the same series at 200,000 series, buffers on disk through a store outage by default, sends 1.65 to 2.8 times fewer bytes to the store, and has the relabeling and cardinality tools the target needs. The Collector stays for traces (VMAgent cannot carry them). Metrics on the same Collector as the traces cost +330 MB of memory and 0.06 cores at 200,000 series and move the p99 by +0.2 ms; VMAgent next to the Collector costs +100 MB and 0.005 cores.
+
+### 1.1 Hardware: what one instance needs for 1,000 processes (30 s scrape interval)
+
+| | VMAgent | OTel Collector | **Collector ÷ VMAgent** | Basis |
+|---|---|---|---|---|
+| Series to handle | about 200,000 (Java agent 195–202 per process), 240,000 (Beyla on Java), 280,000 (Go agent), 90,000 (Beyla on Go) | the same series | 1× | measured scrapes of one process |
+| **CPU, metrics** | 0.006 to 0.014 cores | 0.03 to 0.04 cores | **2.7× to 8.0×** (6.9× with one target, 4.0× with 10, 2.7× with 100, 8.0× in the single-target scale test) | measured at 200,000 series |
+| CPU per 1,000 samples | 0.8 to 2.1 ms | 4.7 to 6.5 ms | 2.7× to 8.0× | measured |
+| **Memory, metrics** (mean RSS) | 42 to 145 MB (peak 52 to 145) | 340 to 870 MB (peak 360 to 1,040) | **6.2× to 8.4×** (peak 4.0× to 7.2×) | measured; lower figures with 10 to 100 targets, higher with one big target; 1,000 targets of 200 series not tested |
+| **Remote write to the store**, per 1,000 processes | Java agent 156 KB/s (13.5 GB/day), Beyla 142 KB/s (12.3 GB/day), Go agent 134, Go Beyla 94 KB/s | Java agent 258 KB/s (22.3 GB/day), Beyla 347 KB/s (30 GB/day), Go agent 294, Go Beyla 156 KB/s | **1.65× Java agent, 2.4× Java Beyla, 2.2× Go agent, 1.7× Go Beyla** (2.8× for Beyla with agent traces) | measured per process, scaled linearly |
+| Scrape traffic into the instance | about 115 KB/s (agent), 105 KB/s (Beyla), gzip | about 131 KB/s (agent), 105 KB/s (Beyla) | 1.14× agent, 1.0× Beyla (the Collector asks for OpenMetrics) | measured per process, scaled |
+| Scrape interval | see the table below | see the table below | 3.4× to 3.9× at every interval | measured (C2) |
+| Churn (processes restarting) | +75% CPU at 10% new series per scrape (0.0012 to 0.0021 cores at 20,000 series) | flat (0.0044 to 0.0047) | 2.2× with churn (3.7× without) | measured; extrapolation to 200,000 series not tested |
+| Store outage of 5 minutes | **nothing lost**, disk queue by default; 78 MB peak, 0.0013 cores at 20,000 series | **the 5 minutes are lost** with the defaults; with `timeout: 600s`, unlimited retry (and a persistent queue) nothing is lost: 349 MB peak, 0.0122 cores at 20,000 series, **about 3.5 GB at 200,000 series (extrapolated, memory queue)** | with the fixed Collector: memory 4.5×, CPU 9.4× | measured at 20,000 series |
+
+**Scaling with the scrape interval** (20,000 series, measured; the interval table of the details, section 5, C2). The bytes follow the rate, the CPU rises a little less than the rate because each tool has a fixed cost; the ratio between the tools stays at 3.4× to 3.9×:
+
+| Scrape interval | VMAgent CPU, cores (× of 30 s) | VMAgent remote write, B/s (× of 30 s) | Collector CPU, cores (× of 30 s) | Collector remote write, B/s (× of 30 s) | Collector ÷ VMAgent, CPU |
+|---|---|---|---|---|---|
+| 5 s | 0.0052 (×4.52) | 27,014 (×5.95) | 0.0203 (×4.66) | 147,264 (×6.00) | 3.9× |
+| 15 s | 0.0020 (×1.73) | 8,856 (×1.95) | 0.0078 (×1.80) | 49,091 (×2.00) | 3.9× |
+| 30 s | 0.0012 (×1.00) | 4,542 (×1.00) | 0.0044 (×1.00) | 24,544 (×1.00) | 3.8× |
+| 60 s | 0.0009 (×0.77) | 2,252 (×0.50) | 0.0030 (×0.69) | 12,279 (×0.50) | 3.4× |
+
+**The traces decide the size of the instance, not the metrics.** In the Collector a span costs about **1.9 µs of CPU** (Java 11.7 µs per request of 6.15 spans, Go 3.9 µs per request of 2 spans, `batch` and a `nop` sink; the export to a real backend comes on top) and about **0.4 KB on the wire**. Per 100,000 spans per second: about 0.19 cores and 40 MB/s. A fleet of 1,000 processes at 10 requests per second each (60,000 spans/s for Java services) needs about 0.11 cores and 24 MB/s for traces against at most 0.04 cores for the metrics; at 100 requests per second each, 1.1 cores and 240 MB/s. Plan the instance for the span rate; plan its memory for the metrics. (Extrapolated from per-request costs measured at 3,440 and 15,600 requests per second; the Collector's memory at 600,000 spans/s was not measured.)
+
+### 1.2 One process or two
+
+| Setup (Go service at 15,600 req/s, 200,000 extra series, measured) | CPU of Collector + VMAgent per request | Memory | p50 / p99 added | 
+|---|---|---|---|
+| One Collector for traces and metrics | 7.6 µs (3.9 without the extra series) | +339 MB | +0.042 / +0.916 ms |
+| Collector for traces, VMAgent for metrics | 4.2 µs | +122 MB | +0.041 / +0.887 ms |
+| **One Collector ÷ split** | **1.8×** | **2.8×** | 1.0× / 1.03× |
+
+All spans were delivered in both. Splitting costs one more process (about 10 MB idle) and keeps the metrics scrape out of the trace pipeline.
+
+### 1.3 Features, with relabeling in front
+
+| Capability | VMAgent | OTel Collector | Evidence |
+|---|---|---|---|
+| **Relabeling at the scrape** (Prometheus syntax: drop, keep, replace, labeldrop, add labels) | yes; dropping half of the series and adding three labels cost **no extra CPU** (0.0011 and 0.0012 against 0.0012 cores at 20,000 series) | yes (the `prometheus` receiver, same syntax); dropping half **lowers** CPU 0.0042 to 0.0028 and memory 117 to 77 MB, adding three labels costs +10% | measured (C7) |
+| Relabeling or filtering **after** the scrape | global `-remoteWrite.relabelConfig` and **per destination** `-remoteWrite.urlRelabelConfig` (one scrape, several stores with different label sets) | `filter`, `attributes`, `transform` (OTTL) processors; the same drop through the `filter` processor costs +25% CPU and keeps the memory (166 against 77 MB); `transform` needs the contrib build (idle 256 MB against 38 MB) | processors measured (C7z, C7x); per-destination relabeling documented |
+| **Many or complex relabel rule sets** (tens of regex rules per target) | expected cheap, the relabeling is in the scrape path | each processor adds CPU and memory per series | **not measured** |
+| Aggregation and deduplication before the store (cut cardinality by summing away per-pod labels) | stream aggregation and dedup built in | `interval` processor only; no stream aggregation | documented, not tested |
+| Guard rails against a cardinality explosion | series limits per hour and per day, per-job `sample_limit` / `label_limit` | none for series; `memory_limiter` protects the process | documented, not tested |
+| Scale-out beyond one instance (1,000+ targets) | scrape sharding across instances (cluster mode), HA pairs | Target Allocator, Kubernetes only | documented, not tested |
+| Buffering during a store outage | persistent disk queue by default | in memory by default; persistent queue and a longer exporter timeout needed | measured (C6) |
+| Remote-write protocol | native zstd protocol (1.5× to 1.9× smaller) and the Prometheus protocol | Prometheus protocol with snappy; adds `otel_scope_*` labels to text that has none (+26% bytes on Beyla's text) | measured (C8, diagnostic D1) |
+| Signals | metrics only | traces, metrics, logs | — |
+| Metric transformations beyond relabeling (type conversion, attributes from resources) | no | OTTL | documented |
+
+**Reading for heavy relabeling.** Relabeling at the scrape is free in VMAgent and equally easy in the Collector. What decides is what comes after: VMAgent can relabel again per destination and aggregate before the store, and protects the store with series limits; the Collector needs processors (CPU, memory, the contrib build for `transform`) and has no aggregation or series limit.
+
+### 1.4 What each tool costs in operation, in one table
+
+| | VMAgent | OTel Collector | **Collector ÷ VMAgent** |
+|---|---|---|---|
+| Memory for 1,000 processes | 50 to 150 MB | 350 MB to 1 GB | 6× to 8× |
+| CPU for 1,000 processes (metrics) | about 0.01 cores | about 0.04 cores | 3× to 8× |
+| Network to the store | 12 to 14 GB/day (agent / Beyla) | 22 to 30 GB/day | 1.65× to 2.8× |
+| Survives a store outage | yes, as shipped | only after configuration | — |
+| Relabeling tools | per scrape, per destination, aggregation, limits | per scrape, processors | — |
+| Also carries traces | no | yes | — |
+
+### 1.5 Not measured, and what it would take
+
+The conclusion rests on 200,000 series from at most 100 targets and on relabeling rules of two kinds (drop half, add three labels). For 1,000 processes these gaps matter; each is a short test:
+
+| Gap | Test | Runs | Hours |
+|---|---|---|---|
+| 1,000 targets of 200 series (the real shape) | VMAgent and Collector scrape 1,000 targets, 200,000 series | 4 | 0.5 |
+| Heavy relabeling (30 regex rules: drop, keep, replace, labeldrop) at 200,000 series | both tools at scrape, then the Collector with `filter` / `transform` | 6 | 0.7 |
+| Outage at 200,000 series (memory and disk of both) | 5 minutes store down | 4 | 1.0 |
+| Churn at 200,000 series | 10% new series per scrape, 10 minutes | 4 | 0.7 |
+| Traces at a realistic span rate with the metrics scrape in the same Collector, and with a real exporter | a span generator at 100,000 to 600,000 spans/s | 6 | 1.0 |
+| **Total** | | 24 | **3.9** |
+
+*Collection mode: the application scenarios of results.md were rerun on 2026-10-17 with the Collector scraping like VMAgent. The synthetic tests below use the same scrape for both tools unless the test says push (C3). Push appears only in C3 and in the push-versus-pull test of task.md item 5 ([results.md §2.4](results.md)).*
 
 ## 2. What was run
 
@@ -116,6 +196,15 @@ Tables: mean of the repetitions (ranges in raw/coll/analysis.json). CPU in cores
 | 30 s | OTel Collector | 0.0044 | 6,526 | 121 / 132 | 24,544 | 36.8 |
 | 60 s | VMAgent | 0.0009 | 2,659 | 57 / 93 | 2,252 | 6.8 |
 | 60 s | OTel Collector | 0.0030 | 8,961 | 116 / 121 | 12,279 | 36.8 |
+
+**C2, relative to the 30 s interval**
+
+| Scrape interval | VMAgent CPU, cores (× of 30 s) | VMAgent remote write, B/s (× of 30 s) | Collector CPU, cores (× of 30 s) | Collector remote write, B/s (× of 30 s) | Collector ÷ VMAgent, CPU |
+|---|---|---|---|---|---|
+| 5 s | 0.0052 (×4.52) | 27,014 (×5.95) | 0.0203 (×4.66) | 147,264 (×6.00) | 3.9× |
+| 15 s | 0.0020 (×1.73) | 8,856 (×1.95) | 0.0078 (×1.80) | 49,091 (×2.00) | 3.9× |
+| 30 s | 0.0012 (×1.00) | 4,542 (×1.00) | 0.0044 (×1.00) | 24,544 (×1.00) | 3.8× |
+| 60 s | 0.0009 (×0.77) | 2,252 (×0.50) | 0.0030 (×0.69) | 12,279 (×0.50) | 3.4× |
 
 ### C7. Relabeling (20,000 series, scrape relabeling in both tools)
 
