@@ -127,6 +127,77 @@ Java distro `Ubuntu-24.04`: `scripts/campaign-java-all09.sh` (matrix), `scripts/
 
 | # | Run | Why | Size |
 |---|---|---|---|
-| E1 | **Double capture of metrics**: agent metrics (`otel.metrics.exporter=prometheus`) **and** eBPF metrics in the same service, no traces, scraped by VMAgent; Java at 40% (240 + 360 s) and Go at 40% (120 + 240 s); 3 repetitions each, interleaved with the clean and single-source scenarios of the same session | In all scrape-mode scenarios the agent's metrics are off whenever eBPF captures metrics (Java S6, S7, S10, S11; Go `h-*`). The only measurement with both is Java in the older push campaign ([results.md §2.9](results.md): +63 µs, about the sum of both; 2 repetitions, push, no Go). Answers: does double capture cost the sum in scrape mode, and the same on Go | 6 runs, about 1.2 h (estimate at about 12 min per run) |
-| E2 | Gap block for 1,000 processes per instance (collectors.md section 1.5): 1,000 targets of 200 series, heavy relabeling, outage and churn at 200,000 series, traces at 100,000 to 600,000 spans/s | the conclusion rests on at most 100 targets and two kinds of relabel rule | 24 runs, about 3.9 h |
-| E3 | Overload run (arrival rate above capacity, queue in the thread pool) with agent and eBPF RED side by side, Java and Go | the queue-time difference between the agent's and eBPF's latency ([ebpf-positioning.md](ebpf-positioning.md) section 10) is a vendor claim; our 40% load never queued | to be sized |
+| E1 | **Agent and eBPF both capture the metrics** (task.md scenarios 16 to 18): 16 Java and Go, no traces; 17 Go, agent traces; 18 Go, eBPF traces; metrics scraped by VMAgent from both | In all scrape-mode scenarios the agent's metrics are off whenever eBPF captures metrics. The only measurement with both is Java in the older push campaign ([results.md §2.9](results.md): +63 µs against the sum of the single sources 57 µs; 2 repetitions, push, no Go). Plan and sizes: section 10 | **plan A chosen by the user, 18 runs, about 2.8 h** (B, 6.4 h, not chosen); waiting for the go |
+| E2 | **Small rates, traces against metrics** (task.md item 6): Java and Go at 0 (idle), 1, 10, 100 req/s | all earlier runs were at 3,440 / 15,600 req/s, where the near-constant metrics cost vanishes next to traces; the plan is in section 9 | Java about 7.5 h, Go about 9 h (plan A) |
+
+## 9. Small rates: traces against metrics (task.md item 6) — plan, NOT approved, NOT started
+
+**Question.** Trace volume and trace CPU grow with the request rate; the metrics cost (agent collection, scrape, remote write, VMAgent / Collector idle) is near-constant. At 3,440 and 15,600 req/s the metrics were negligible. At 1, 10 and 100 req/s, which is what many idle services serve, where is the balance: traces against metrics, in CPU, memory and bytes, and at which rate do they cross?
+
+**What differs from the 40% campaign (and why the old method cannot be reused as is).**
+1. *The unit.* CPU "per request" is meaningless when the cost is mostly fixed (it grows as the rate falls). Report **CPU in cores (µs per second) extra over the clean service at the same rate**, and the **fixed part** (idle, rate 0) separately. The model per scenario: `CPU(rate) = fixed + variable × rate`; fit it from the rates 0, 1, 10, 100 plus the existing 40% points (3,440 / 15,600 req/s); the **crossover rate** (traces cost = metrics cost) is the intersection of the trace line with the metric constant.
+2. *The signal is tiny.* The variable cost of a Java request is about 40 µs: at 1 req/s that is 0.00004 cores, below the noise of an idle JVM. So the 1 and 10 req/s points are dominated by the fixed parts, and the result is a statement about fixed costs, with the variable part from the fit. Measure by cgroup counters over a long window (300 s), CPU pinning as before, interleaved repetitions, and report sd with every number.
+3. *JIT state.* A JVM that has never seen load runs interpreted code; cost at 1 req/s would then be mostly compilation. A realistic idle service was warmed once. So each run **pre-warms at a high rate (Java 1,000 req/s, Go 3,000 req/s, 120 s), then switches to the target rate and settles 60 s** before the 300 s window. A calibration step checks that CPU per second is flat in the window (cumulative CPU against time).
+4. *Traffic.* Traces: OTLP bytes and spans from the null sink (as before); metrics: scrape bytes and remote-write bytes per second (as before, no proxies needed). Note the **5 s trace batch timer**: at low rates each export carries few spans, so bytes per span rise (headers, small batches); report bytes per span too.
+5. *Latency* is not the aim (600 requests per window at 1 req/s), p50 / p99 are reported only for 100 req/s.
+
+**Rates.** 0 (idle, no load), 1, 10, 100 req/s (task.md). **No run at 40% is planned**: the existing results of the 40% campaign (3,440 / 15,600 req/s) are only reused as a data point in the fit; the fit and the crossover also work without them. Optional 1,000 req/s as the bridge (not in plan A).
+
+**Scenarios (building blocks; the combinations follow from them by addition, which is checked at 10 req/s).**
+
+| Service | Building blocks | Combinations (additivity check at 10 req/s only) |
+|---|---|---|
+| Java (task.md rows) | 1 clean, 2 agent traces, 4 agent metrics + VMAgent, 5 agent metrics + Collector, 6 eBPF metrics + Collector, 7 eBPF metrics + VMAgent | 8 (agent metrics + traces, Collector), 9 (agent metrics + VMAgent, agent traces) |
+| Go | 1, 2 agent traces, 3 eBPF traces, 4, 5, 6, 7 as above | 8, 9, 10 (eBPF metrics + agent traces) |
+
+Rows 10 and 11 (Java), 11 to 15 (Go) are not run: at 40% they were additive (Java S10 − S8 = +35.9 against S6 +38.1) and the additivity check covers the question. Metrics are collected by scraping in every scenario (task.md); the service never pushes.
+
+**Harness changes (preparation, no measurement):**
+- k6 script: new environment variable `WARMRATE` and `WARMUP` at that rate, then `RATE` for `SETTLE` + `MEASURE` (the open model of `petclinic.js` ramps 10% to 100% of `RATE` over the warmup, which at 1 req/s would not warm the JVM); the Go load generator likewise.
+- New analyzer `scripts/analyze_low09.py`: absolute CPU (µs/s, cores) of the service, Beyla, Collector, VMAgent, memory, bytes per hop, spans per second; extra over the clean run of the same rate and session; fixed + variable fit; crossover rate.
+- Naming `rate<N>rps-<variant>-r<rep>`; sessions `low-java`, `low-go`; the run script takes `RATE` in req/s directly.
+- Smoke: S1, S2, S4 at 1 req/s (60 + 60 s) in both languages; calibration (2 runs: S1 and S2 at 1 req/s, warmup 240 s, window 600 s) to fix the settle and window lengths.
+
+**Output.** A chapter "Small rates" in results.md for Java and Go: (1) table per scenario: fixed CPU and memory, variable µs per request, bytes per second of traces and metrics at each rate, crossover rate; (2) figures with y axis from 0 (linear scale only): small multiples per rate (a linear axis cannot show 1 and 100 req/s together): absolute CPU split by area as in the main diagrams, and traffic traces against metrics; one line chart of the **share of traces in the telemetry bytes** (0 to 100%) against the rate (categorical x axis); (3) a paragraph answering "metrics cost almost nothing": true above which rate, false below.
+
+**Expected result (hypothesis, to be tested; arithmetic from the 40% runs).** Traffic: Java traces about 2.4 KB per request (8.4 MB/s at 3,440 req/s) against 270 to 430 B/s of metrics (scrape plus remote write at 30 s), so traces and metrics cross at about 0.1 to 0.2 req/s; at 1 req/s the traces are still about 6 to 9 times the metrics; Go traces about 0.8 KB per request (2 spans at about 0.4 KB), the crossover at 0.3 to 0.5 req/s. CPU is different: the metrics cost is fixed (agent metric reader, VMAgent / Collector idle, Beyla idle), the trace cost is about 40 µs per request in Java, so in CPU the crossover is expected at a much higher rate than in bytes (an estimate needs the idle numbers: to be measured).
+
+**Plan sizes.** One run = 120 s pre-warm + 60 s settle + 300 s window + start / stop, about 9 min; an idle run (no load, 600 s window) about 10 min.
+
+| Plan | Java | Go | Total |
+|---|---|---|---|
+| **A (recommended)**: rates 1, 10, 100 and idle; 2 repetitions per rate, 1 idle run; additivity combinations at 10 req/s, 2 repetitions | 36 rate runs + 6 idle + 4 combination runs = 46 runs, about 7.5 h | 42 + 7 + 6 = 55 runs, about 9 h | 101 runs, about 16.5 h plus calibration and smoke 1 h |
+| B: as A with 3 repetitions | 54 + 6 + 6 = 66 runs, about 10.5 h | 63 + 7 + 9 = 79 runs, about 12.5 h | 145 runs, about 23 h plus 1 h |
+| C: Java first (A for Java), Go after the Java result is read | 7.5 h + 0.5 h calibration | 9 h later | the same as A, split into two approvals |
+
+Each run needs the user's explicit go; no run was started.
+
+## 10. Agent and eBPF both capture the metrics (task.md scenarios 16 to 18) — plan, NOT approved, NOT started
+
+**Scenarios (new rows of task.md).**
+
+| # | Java | Go | Metrics captured by | Collected by | Traces captured by |
+|---|---|---|---|---|---|
+| 16 | yes | yes | agent + eBPF | VMAgent | none |
+| 17 | no | yes | agent + eBPF | VMAgent | agent → Collector |
+| 18 | no | yes | agent + eBPF | VMAgent | eBPF → Collector |
+
+VMAgent scrapes two targets of the one service (agent `:9464` and Beyla `:9400`, two jobs); the Collector does not take part in the metrics. Java has no scenarios 17 and 18 (eBPF traces are weak there, task.md). In 17 Beyla captures metrics only (the agent has the traces); in 18 Beyla captures traces and metrics, and the agent exports metrics only (traces off).
+
+**What the runs answer.**
+1. Do the CPU and memory costs add up (agent part + eBPF part), or do they interact? The older Java number is 63.1 µs against 56.9 µs for the sum of the single sources (+6 µs, +11%, 2 repetitions, push): the difference is at the edge of what the earlier session resolved.
+2. Does Beyla skip the signals the agent already exports (the vendors' claim, [ebpf-positioning.md](ebpf-positioning.md) section 5), or does the HTTP / RPC histogram appear twice? In the old Java run nothing was skipped. Scrape of both: series per source, duplicates, the doubled storage cost (remote-write bytes).
+3. The Go side effect seen in the hybrid: Beyla reporting the agent's own OTLP export as `http_client_*` (+44 series); is it there in 17?
+
+**Variants to build (preparation, no measurement).** Java `s16` (agent metrics on, `OBI=1` metrics only, no traces, VMAgent with two scrape jobs); Go `b-v` (agent metrics + Beyla metrics, no traces), `b-tv` (plus agent traces), `b-ev` (plus Beyla traces); `scrape.yml` with both jobs; the analyzer sums the agent and Beyla series by source; smoke 60 + 60 s of each (4 runs, about 25 min).
+
+**Load and length as in the 40% sessions:** Java 3,440 req/s, 240 + 360 s (about 12 min per run with start and stop); Go 15,600 req/s, 120 + 240 s (about 8 min per run); 3 repetitions, interleaved; extra CPU over the clean service of the same session.
+
+| Plan | Runs | Time |
+|---|---|---|
+| **A (minimal), CHOSEN by the user 2026-10-17**: only the new scenarios and the clean baseline of the session; the single-source costs are taken from the earlier sessions (across sessions, differences below about 3 pp are not resolved) | Java 16 + clean = 2 variants × 3 = 6; Go 16, 17, 18 + clean = 4 variants × 3 = 12; 18 runs | Java 1.2 h + Go 1.6 h = **2.8 h** |
+| B (not chosen): the single-source references in the same session, so that "does the sum hold" is decided by one session | Java: clean, 4, 7, 16 = 4 variants × 3 = 12; Go: clean, 4, 7, 9, 11, 12, 14, 16, 17, 18 = 10 variants × 3 = 30; 42 runs | Java 2.4 h + Go 4.0 h = **6.4 h** |
+
+Smoke and harness checks add about 0.5 h to both. Why B was recommended, and what A gives up: the expected finding is a residual of a few µs (5 to 10% of the sum), which the 3 pp cross-session noise cannot separate from zero. The scenarios 17 and 18 compare with 9 + 11 and 12 + 14 (the single-source rows with the same traces).
+
+With plan A the sum check is made against the single-source costs of the earlier sessions, so a residual below about 3 pp is reported as not resolved. No run was started; plan A waits for the user's explicit go.

@@ -48,6 +48,9 @@ Finally, in terms of performance and captured data, we need to compare the follo
 | 13 | no   | yes | agent              | otel-collector       | eBPF               | otel-collector     |
 | 14 | no   | yes | eBPF               | vmagent              | eBPF               | otel-collector     |
 | 15 | no   | yes | eBPF               | otel-collector       | eBPF               | otel-collector     |
+| 16 | yes  | yes | agent+ebpf         | vmagent              | none               | none               |
+| 17 | no   | yes | agent+ebpf         | vmagent              | agent              | otel-collector     |
+| 18 | no   | yes | agent+ebpf         | vmagent              | eBPF               | otel-collector     |
 
 Additional questions to be answered:
 1. Why does metrics throughput differ between vmagent and otel-collector? service exposes the same metrics between measurements. Ensure that the collection configuration is identical.
@@ -59,7 +62,27 @@ Additional questions to be answered:
     * some other functions
 
 ### Summary
-We should prepare a chapter in the summary document – the most essential outcomes. I see the following narratives (needs to be verified):
+We should prepare a chapter in the summary document – the most essential outcomes. 
+Document should contain architecture that contains three layers and data flow between them: 
+* extractors (agent, eBPF, micrometer)
+* collector (vmagent, otel-collector)
+* storage (metrics storage, traces storage)
+In different scenarios some units will be absent, but it is a good illustration of the architecture as a whole. 
+
+Summary should be based on what we called Main Diagrams [results.md](../../results/09-metrics-capturing/results.md). 
+In answer (with graphs and diagrams) the following questions:
+* How differs in the case of HW resources (on otel-collector for traces and vmagent for metrics):
+  * baseline
+  * metrics only
+  * traces only
+  * metrics + traces
+* For Go we add to the comparison traces captured by
+  * agent
+  * eBPF
+* How differ in terms of captured metrics agent vs. eBPF for Go and Java (disclaimer — only for measured metrics)
+* VMAgent and otel-collector comparison
+
+Document should also contain major narratives. I see the following (needs to be verified):
 1. For agents if you collect traces-you can get metrics for free
 2. Traces traffic is much higher than metrics traffic
 3. Collector (VMAgent) overhead is negligible compared to agent overhead, while otel-agent is ~4 times more expensive than VMAgent

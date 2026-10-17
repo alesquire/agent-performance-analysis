@@ -182,3 +182,23 @@ Time split: roughly 1 h set-up, 1 h contract/volumetrics, 8 h runs.
 - 2026-10-17 (time GMT+4): CPU main figures: Collector (orange) and VMAgent (purple) drawn as separate solid segments, hatching only for the eBPF process; analyze_go09.py now stores VMAgent CPU per run ("vma"), summaries regenerated (e2e values identical).
 
 - 2026-10-17 (GMT+4): expected runs list added to results/09-metrics-capturing/tests.md section 8, NOT approved and NOT started: E1 double capture of metrics (agent + eBPF, scrape; Java and Go, 6 runs, about 1.2 h), E2 gap block for 1,000 processes (24 runs, 3.9 h), E3 overload run for the queue-time claim. Facts behind E1: agent metrics were off in every eBPF-metrics scenario; double capture measured only in the push campaign (Java, 2 reps).
+
+- 2026-10-17 (GMT+4): task.md item 6 (small rates 1 / 10 / 100 req/s, traces against metrics) read; plan written in results/09-metrics-capturing/tests.md section 9 (E4): rates 0, 1, 10, 100 req/s, building-block scenarios, pre-warm at a high rate then settle, unit = absolute CPU (fixed + variable fit, crossover rate), new analyzer analyze_low09.py; plan A about 16.5 h (Java 7.5 h, Go 9 h) + 1 h calibration / smoke; B 3 reps about 23 h; C Java first. NOT approved, NOT started.
+
+- 2026-10-17 (GMT+4): expected runs E2 (gap block, 1,000 processes) and E3 (overload run) removed from tests.md section 8 on the user request; the small-rates item is now E2, double capture E1.
+
+- 2026-10-17 (GMT+4): task.md scenarios 16 to 18 (agent + eBPF both capture metrics, VMAgent; 16 Java and Go, 17 Go with agent traces, 18 Go with eBPF traces) read; plan and estimates in results/09-metrics-capturing/tests.md section 10 (E1): A minimal 18 runs about 2.8 h, B with same-session references 42 runs about 6.4 h (recommended), plus 0.5 h smoke. NOT approved, NOT started.
+
+- 2026-10-17 (GMT+4): user chose plan A for E1 (scenarios 16 to 18, 18 runs, about 2.8 h + 0.5 h smoke); not started, waiting for the explicit go.
+
+- 2026-10-17 (GMT+4): summary-metrics-and-traces.md written in the project root (short: summary, three-layer PlantUML architecture, cost table, verdicts on the six narratives of task.md, collectors for 1,000 processes, open runs); front matter added as AGENTS.md requires.
+
+- 2026-10-17 (GMT+4): summary-metrics-and-traces.md rewritten as a short article on the user request (no verdict table; sections CPU, RAM, latency, traffic, agent or eBPF, VMAgent or Collector); 5 new figures results/summary/metrics-{cpu,ram,latency,traffic,collectors}.png from scripts/summary_data09.py + scripts/build_summary09.py (fewer scenarios than results.md: traces / metrics by agent or eBPF, agent traces + agent metrics, agent traces + eBPF metrics; y axis from 0).
+
+- 2026-10-17 (GMT+4): the five summary figures moved to summary-pictures/ in the project root (build_summary09.py writes there).
+
+- 2026-10-17 (GMT+4): p95 instead of p99 in the summary: analyze_pipeline09.py / analyze_go09.py now store p95 (k6 summaries already had p(95) per window; summary.json and latency.json of the four cost sessions regenerated, e2e and p99 values identical); summary latency figure and text use p95. results.md still shows p99.
+
+- 2026-10-17 (GMT+4): summary got the Euler circles (metrics and attribute keys, Java and Go) as summary-pictures/metrics-overlap.png (scripts/build_summary_euler09.py) in the section "Agent or eBPF".
+
+- 2026-10-17 (GMT+4): summary got the metrics and attribute tables (Java and Go, agent / eBPF columns, one row per metric and per attribute key) at the end of the section "Agent or eBPF".
