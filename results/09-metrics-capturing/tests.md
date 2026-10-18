@@ -29,6 +29,8 @@ related: [results.md, setup.md, coverage.md]
 - [8. Expected runs (NOT approved, NOT started: each needs the user's explicit go)](#8-expected-runs-not-approved-not-started-each-needs-the-users-explicit-go)
 - [9. Small rates: traces against metrics (task.md item 6), plan v2: scope set by the user 2026-10-17 — Java part APPROVED 2026-10-17 (Go part waits), in progress](#9-small-rates-traces-against-metrics-taskmd-item-6-plan-v2-scope-set-by-the-user-2026-10-17--java-part-approved-2026-10-17-go-part-waits-in-progress)
 - [10. Agent and eBPF both capture the metrics (task.md scenarios 16 to 18), plan A: DONE 2026-10-17 (results: results.md §2.9 and §3.5)](#10-agent-and-ebpf-both-capture-the-metrics-taskmd-scenarios-16-to-18-plan-a-done-2026-10-17-results-resultsmd-29-and-35)
+- [11. E3: recording against serving, and the idle service (task.md item 6, subitems of 2026-10-18) — plan, NOT approved, NOT started](#11-e3-recording-against-serving-and-the-idle-service-taskmd-item-6-subitems-of-2026-10-18--plan-not-approved-not-started)
+  - [11.1 E3-mini: Java agent metrics only, 30 to 60 minutes of machine time (DONE 2026-10-18: Java 19:28 to 20:04, Go the same runs 20:11 to 20:46; results.md 2.11)](#111-e3-mini-java-agent-metrics-only-30-to-60-minutes-of-machine-time-done-2026-10-18-java-1928-to-2004-go-the-same-runs-2011-to-2046-resultsmd-211)
 
 ## 1. Questions and the test that answers each
 
@@ -154,7 +156,9 @@ Java distro `Ubuntu-24.04`: `scripts/campaign-java-all09.sh` (matrix), `scripts/
 | # | Run | Why | Size |
 |---|---|---|---|
 | E1 | **Agent and eBPF both capture the metrics** (task.md scenarios 16 to 18): 16 Java and Go, no traces; 17 Go, agent traces; 18 Go, eBPF traces; metrics scraped by VMAgent from both | In all scrape-mode scenarios the agent's metrics are off whenever eBPF captures metrics. The only measurement with both is Java in the older push campaign ([results.md §2.9](results.md): +63 µs against the sum of the single sources 57 µs; 2 repetitions, push, no Go). Plan and sizes: section 10 | **DONE 2026-10-17** (plan A, 18 runs, 2.3 h wall: Java 6 runs 1.0 h, Go 12 runs 1.25 h); results in results.md §2.9 and §3.5 |
-| E2 | **Small rates, traces against metrics** (task.md item 6), plan v2: Java scenarios 1, 2, 4, 7, 9, 11 and Go 1, 2, 3, 4, 7, 9, 11, 12, 14 at 1, 10, 100, 1000 req/s, 2 repetitions, every hop measured (CPU, memory, bytes), scrape every 30 s | all earlier runs were at 3,440 / 15,600 req/s, where the near-constant metrics cost vanishes next to traces; plan in section 9 | 120 runs, about 18 h plus 1.5 h for smoke and calibration (Java 48 runs 7.2 h, Go 72 runs 10.8 h); **Java part approved 2026-10-17, Go part waits** |
+| E2 | **DONE 2026-10-18 (Java 00:18 to 06:52, 48 runs; Go 07:52 to 17:48, 72 runs; no failed run; results.md 2.10 and 3.6)** **Small rates, traces against metrics** (task.md item 6), plan v2: Java scenarios 1, 2, 4, 7, 9, 11 and Go 1, 2, 3, 4, 7, 9, 11, 12, 14 at 1, 10, 100, 1000 req/s, 2 repetitions, every hop measured (CPU, memory, bytes), scrape every 30 s | all earlier runs were at 3,440 / 15,600 req/s, where the near-constant metrics cost vanishes next to traces; plan in section 9 | 120 runs, about 18 h plus 1.5 h for smoke and calibration (Java 48 runs 7.2 h, Go 72 runs 10.8 h); **Java part approved 2026-10-17, Go part waits** |
+| E3 | **The two blocks of metrics collection and the cost at 0 req/s** (task.md item 6, two subitems added 2026-10-18): split the CPU of the metrics into *recording the primary data* and *answering `/metrics` for the scraper*, by differences (no-scraper and 5 s-scrape variants) and by profiling (JFR for Java, pprof for Go and for Beyla); measure the idle service (0 req/s) | task.md 2026-10-18 14:02; the E2 session has no 0 req/s and no split; plan in section 11 | lean: 106 runs, 14.8 h plus 2 h preparation (full: 126 runs, 17.7 h); **not approved** |
+| E3-mini | **E3 in a small form**: Java agent metrics only, 1 repetition, short runs; idle service (0 req/s) and the split recording / serving (no-scraper and 5 s-scrape variants, one JFR run); the full E3 above stays a proposal | task.md item 6 subitems; plan in section 11.1 | 7 runs, about 39 min (30 min: 5 runs; 60 min: 10 runs, adds eBPF), plus about 40 min of preparation; **agreed in the plan, to be started at night on the user's go** |
 
 ## 9. Small rates: traces against metrics (task.md item 6), plan v2: scope set by the user 2026-10-17 — Java part APPROVED 2026-10-17 (Go part waits), in progress
 
@@ -234,3 +238,59 @@ VMAgent scrapes two targets of the one service (agent `:9464` and Beyla `:9400`,
 Smoke and harness checks add about 0.5 h to both. Why B was recommended, and what A gives up: the expected finding is a residual of a few µs (5 to 10% of the sum), which the 3 pp cross-session noise cannot separate from zero. The scenarios 17 and 18 compare with 9 + 11 and 12 + 14 (the single-source rows with the same traces).
 
 With plan A the sum check is made against the single-source costs of the earlier sessions, so a residual below about 3 pp is reported as not resolved. Done: Java s16 = the sum (+70.2 against 70.5 µs); Go 16 and 18 cost +14 µs more than the sum, 17 the sum (cross-session reference, not explained).
+
+## 11. E3: recording against serving, and the idle service (task.md item 6, subitems of 2026-10-18) — plan, NOT approved, NOT started
+
+*Nothing in this section starts without the user's explicit approval, neither the harness changes nor the runs. Earliest possible time: after the Go session of E2 has finished (about 2026-10-18 18:00), because the Go campaign uses the Go run script; finishing it is not a trigger.*
+
+**Questions (task.md).** (a) The collection of metrics has two logical blocks: **recording** the primary data (instrumentation on the request path, the eBPF probes) and **serving** the scraper (the agent's Prometheus exporter answering `/metrics`; for eBPF the Beyla process aggregating and answering). Split the CPU by these two. (b) Collect data also at **0 req/s**, to see what pure scraping costs.
+
+**How the split is measured (no new tool).** CPU(rate, scrape interval) = recording(rate) + serving × scrapes per second + a fixed idle part of the agent. Three controls give the terms:
+1. *No scraper*: the agent exposes `/metrics` but nothing scrapes it (VMAgent not started; the new switch `NOSCRAPE=1`). At rate r the CPU of this variant over the clean service is recording(r) + idle. At 0 req/s it is the idle part alone.
+2. *The normal 30 s scrape* (the E2 variants `s4`, `s7`, `a-mv`, `e-mv`): serving at 1 scrape per 30 s. The difference to the no-scraper variant is the serving cost per scrape times 1/30 per second.
+3. *A fast scrape* (5 s, `SCRAPE_INTERVAL=5s`): six times as many scrapes; the slope against the scrape rate gives the **serving cost per scrape** (µs per scrape) and checks the linearity.
+For Java a fourth, independent check: the per-thread CPU sampler of section 2.5 (`DIAG=1`) shows the CPU of the exporter's HTTP threads (serving) against the request threads and the metric reader (recording) at 0 and 1000 req/s (2 runs). For eBPF the two blocks are the probes in the service's threads (recording) and the Beyla process (aggregation and serving), already separated in the CPU figures; the no-scraper and the fast-scrape variants separate serving inside the Beyla process.
+
+**Profiling as the direct measurement of the split (user's suggestion, 2026-10-18): yes, it helps, as a second, independent method next to the differences above.** A CPU profile attributes the samples of one run to code, so recording and serving are read from the stacks instead of being derived from differences of totals.
+- *Java: JFR* (the harness already has the `JFR` switch of task 01). `jdk.ExecutionSample` with the period lowered to 1 ms (samples running Java threads only, so the sample count is proportional to CPU time: 2 to 5 millicores over a 300 s window give 600 to 1,500 samples, enough for a split with a few percent of error). A classifier (`scripts/analyze_jfr_split09.py`, uses the `jfr` CLI) assigns each sample by its stack: **serving** = frames of `io.opentelemetry.exporter.prometheus.PrometheusHttpServer`, the JDK HTTP server threads that answer it, `MetricReader.collect`, the metric readers' collection and serialization, the callbacks of the asynchronous instruments (the `jvm.*` observers run at collection); **recording** = frames of `io.opentelemetry.sdk.metrics` instrument `record` / storage calls and of the agent's HTTP metrics (`...Metrics.onEnd`) on the request threads; the traces (`io.opentelemetry.sdk.trace`, the span processors and exporters) and the application itself as separate classes, so that the same run also answers the trace side. Runs: `s1` (clean, to subtract the service's own samples), `s2` (traces), `s4` (metrics, 30 s scrape), `s4f` (metrics, 5 s scrape; the serving share must grow about six times).
+- *Go.* The otelc agent and the application are Go: a pprof CPU profile needs the profile handler in the binary. The sources are ours, so the profile variants of `pc-baseline` and `pc-agent` get `net/http/pprof` on a side port (a rebuild, about 1 h; same build for the clean and the agent variants so that the baseline stays comparable); stacks are classified by the packages `go.opentelemetry.io/otel/sdk/metric` (recording: `record`, aggregation) against `go.opentelemetry.io/otel/exporters/prometheus` and `promhttp` (serving). **Beyla** has its own pprof endpoint (`profile_port` in its configuration): the Beyla process splits into the eBPF event handling and metric aggregation (recording) against the Prometheus handler (serving), no rebuild. The eBPF probes themselves run in the kernel in the service's threads: if `bpftool` and `kernel.bpf_stats_enabled=1` are available in the WSL kernel, `bpftool prog show` gives the exact CPU time and call count of each probe program (the recording cost of eBPF, no sampling needed); to be checked in the preparation.
+- *Limits.* JFR at 1 ms and pprof add their own CPU, so the profile runs give **fractions** (recording against serving, per class), and the absolute millicores come from the cgroup counters of the runs without profiling. JFR sees Java frames only (JIT compilation, GC threads and the allocation-driven GC cost of recording are not in the samples; the GC share is read from `jdk.GCCPULoad`). At 0 req/s the sample count is small (idle service): the 300 s window may need 600 s.
+- The earlier idea of a per-thread-name CPU check (the sampler of section 2.5) is dropped: JFR is finer.
+
+**Runs (per language; 2 repetitions, 180 s warm-up with 120 s at the high rate, 300 s window, counting proxies, about 8.5 min per run).**
+
+| Block | Variants | Rates, req/s | Runs per language | Time per language |
+|---|---|---|---|---|
+| B: the idle service, E2 scenarios at 0 req/s | Java `s1 s2 s4 s7 s9 s11`; Go `base a-t e-t a-mv e-mv a-v h-v x-v e-v` | 0 | Java 12, Go 18 | Java 1.7 h, Go 2.6 h |
+| A: the split by differences | clean (`s1`, `base`), agent metrics: `n` (no scraper), `f` (5 s scrape), eBPF metrics: `n`, `f` (Java `s4n s4f s7n s7f`, Go `a-mvn a-mvf e-mvn e-mvf`) | 0, 10, 1000 | 5 × 3 × 2 = 30 | 4.3 h |
+| P: the split by profiling | Java (JFR): `s1 s2 s4 s4f`; Go (pprof of the profile build and of Beyla): `base a-mv a-mvf e-mv e-mvf` | 0, 1000 | Java 4 × 2 × 2 = 16, Go 5 × 2 × 2 = 20 | Java 2.3 h, Go 2.8 h |
+| **Total** | | | **Java 58, Go 68 = 126** | **17.7 h** plus 2 h preparation (JFR classifier, Go profile builds, `bpftool` check, smoke) |
+
+**Recommended (lean) option:** block B in full, block A at 0 and 1000 req/s only, block P in full: Java 12 + 20 + 16 = 48, Go 18 + 20 + 20 = 58, **106 runs, 14.8 h** plus 2 h. The no-scraper and fast-scrape differences then cross-check the profile fractions at the two ends of the rate range. Full option: all blocks, 126 runs, 17.7 h plus 2 h.
+
+**Harness changes (after the Go session).** `NOSCRAPE=1` in `run-one09b.sh` and `run-one09go.sh` (skip VMAgent; the scrape files are fetched once after the window, outside it); rate 0 in the matrix scripts (`RATE=0`, k6 holds 0 after the pre-warm) and in `analyze_low09.py` (no requests in the window: no latency, per-second numbers only); the variants `s4n s4f s7n s7f` and `a-mvn a-mvf e-mvn e-mvf`; JFR runs (`JFR=1` with the 1 ms sampling setting, in the Java run script) and the Go profile builds with `net/http/pprof` and Beyla's `profile_port` (profile fetched over the window by `curl`, outside the measured units); the analysis steps `scripts/analyze_jfr_split09.py` and `scripts/analyze_split09.py` (recording and serving per scenario, µs per request and µs per scrape, with the spread of the two repetitions) and a figure with the two blocks stacked. Smoke: every new variant at 0 and 1000 req/s (60 + 60 s).
+
+### 11.1 E3-mini: Java agent metrics only, 30 to 60 minutes of machine time (DONE 2026-10-18: Java 19:28 to 20:04, Go the same runs 20:11 to 20:46; results.md 2.11)
+
+*Asked by the user 2026-10-18: at most 1 hour; the proposal was agreed and put into the plan, to be started **at night** (the recommended 45-minute option, runs 1 to 7, unless the user chooses another). **Nothing is started or prepared until the user says go**; the preparation (below) is part of that go. Java only, the agent's metrics only, one repetition, short runs (120 s warm-up of which 60 s at 1000 req/s, 180 s window, about 5.5 min per run). Earliest possible time: after the E2 Go session has finished; needs approval.*
+
+| # | Run | Answers |
+|---|---|---|
+| 1 | `s1` clean, 0 req/s | the idle service (reference) |
+| 2 | `s4n` agent metrics, **no scraper**, 0 req/s | idle cost of the agent's metrics without any scraping (the recording infrastructure and the exporter threads) |
+| 3 | `s4` agent metrics, VMAgent scrapes every 30 s, 0 req/s | the cost of pure scraping at 30 s (item 6b); `s4 − s4n` is the serving |
+| 4 | `s4f` agent metrics, scrape every 5 s, 0 req/s | six times the scrapes: serving cost per scrape, linearity |
+| 5 | `s4` with **JFR** (1 ms samples), 1000 req/s | recording against serving **under load by profile** (item 6a), classified by stack |
+| 6 | `s1` clean, 1000 req/s | reference for the load pair |
+| 7 | `s4n` no scraper, 1000 req/s | recording by difference: `s4n − s1`; serving = the E2 value of `s4` minus `s4n` |
+| 8 to 10 | `s7`, `s7n`, `s7f` (Beyla metrics, 30 s / none / 5 s), 0 req/s | the same idle split for eBPF (the Beyla process) |
+
+- **30 minutes: runs 1 to 5** (5 runs, about 28 min): the idle scraping cost at 30 s and 5 s, and the profile split at 1000 req/s.
+- **45 minutes: runs 1 to 7** (about 39 min): adds the recording-by-difference at 1000 req/s.
+- **60 minutes: runs 1 to 10** (about 55 min): adds the idle split for eBPF.
+- **Preparation** (my work, no measurement, Java scripts only; about 40 min): the `NOSCRAPE=1` switch and rate 0 in the Java run script, the JFR setting, the small classifier `analyze_jfr_split09.py` and a short analysis script. The Go run script is not touched.
+- **Limits:** one repetition (no spread; the E2 repetitions agreed within 0.1 millicore at 0 to 10 req/s); the serving cost at 30 s may be below the resolution at 0 req/s, which is why run 4 uses 5 s; Go and the other scenarios are not covered.
+
+**Output.** A section "Recording against serving" and a section "The idle service" in `results.md` (Java and Go), the figures in the summary, and the answer to narrative 1 of task.md (agent metrics against agent traces from 0 to 10k req/s) with the 0 req/s point.
+
+Each run needs the user's explicit go; no run was started.

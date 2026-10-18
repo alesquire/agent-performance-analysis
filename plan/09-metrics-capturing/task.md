@@ -86,7 +86,7 @@ In answer (with graphs and diagrams) the following questions:
 
 Document should also contain major narratives. I see the following (needs to be verified):
 1. For agents if you collect traces-you can get metrics for free
-    * in range 1...10k rps metrics collection by agent costs almost the same as traces 
+    * in range 1...10k rps metrics collection by agent costs almost the same (~50% difference) as traces 
 2. Traces traffic is much higher than metrics traffic
 3. Collector (VMAgent) overhead is negligible compared to agent overhead, while otel-agent is ~4 times more expensive than VMAgent
 4. eBPF:

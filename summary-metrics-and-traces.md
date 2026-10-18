@@ -1,9 +1,9 @@
 ---
-title: Metrics and traces capturing, what it costs and what to use
-role: management summary of task 09 (metrics capturing) for a Java and a Go service; article form, figures for CPU, RAM, latency, traffic and collectors; links to the detailed reports
+title: "Metrics and traces capturing, what it costs and what to use"
+role: "management summary of task 09 (metrics capturing) for a Java and a Go service, article form: the story of the findings, architecture, CPU, RAM, latency, traffic, small rates, recording against serving, agent or eBPF, VMAgent or the OTel Collector, what is not measured"
 task: 09-metrics-capturing
-covers: [architecture extractors / collectors / storage, CPU RAM latency traffic of agent vs eBPF (Beyla) for traces and metrics, VMAgent vs OTel Collector, when eBPF pays, what is not measured yet]
-keywords: [OTel agent, Beyla, eBPF, VMAgent, OTel Collector, VictoriaMetrics, RED metrics, scrape, remote write, Java, Go]
+covers: [architecture extractors / collectors / storage, CPU RAM latency traffic of agent vs eBPF for traces and metrics, small request rates 1 to 1000 req/s, recording vs serving of the agent metrics, idle service, agent + eBPF together, VMAgent vs OTel Collector, what is not measured]
+keywords: [OTel agent, Beyla, eBPF, VMAgent, OTel Collector, VictoriaMetrics, RED metrics, scrape, small rates, recording, serving, Java, Go]
 related: [results/09-metrics-capturing/results.md, results/09-metrics-capturing/collectors.md, results/09-metrics-capturing/ebpf-positioning.md, summary.md]
 ---
 
@@ -11,9 +11,42 @@ related: [results/09-metrics-capturing/results.md, results/09-metrics-capturing/
 
 *2026-10-17. Details: [results.md](results/09-metrics-capturing/results.md) · [collectors.md](results/09-metrics-capturing/collectors.md) · [ebpf-positioning.md](results/09-metrics-capturing/ebpf-positioning.md).*
 
+## Contents
+
+- [Summary](#summary)
+- [What we learned: the story in one page](#what-we-learned-the-story-in-one-page)
+- [What we compared](#what-we-compared)
+- [CPU](#cpu)
+- [RAM](#ram)
+- [Latency](#latency)
+- [Traffic](#traffic)
+- [Small rates](#small-rates)
+- [Agent or eBPF, and when eBPF pays](#agent-or-ebpf-and-when-ebpf-pays)
+  - [Captured metrics and attributes, in detail](#captured-metrics-and-attributes-in-detail)
+- [VMAgent or the OTel Collector for metrics](#vmagent-or-the-otel-collector-for-metrics)
+- [Not measured yet](#not-measured-yet)
+
 ## Summary
 
-If the agent already sends traces, its metrics cost nothing extra: the same instrumentation does both. What costs is the volume of traces, which is tens of thousands of times the volume of metrics at the load we measured. eBPF gives the same request metrics from outside the service, but it costs 10% more CPU on Java and 34% on Go, and about 230 to 300 MB of memory per host. It pays back only where an agent cannot be installed, or for the few things only the kernel sees. For collecting metrics VMAgent is much lighter than the OTel Collector; the Collector stays for traces. Small request rates, where metrics may matter more, are not measured yet.
+If the agent already sends traces, its metrics cost nothing extra: the same instrumentation does both. What costs is the volume of traces, which is tens of thousands of times the volume of metrics at the load we measured. eBPF gives the same request metrics from outside the service, but it costs 10% more CPU on Java and 34% on Go, and about 230 to 300 MB of memory per host. It pays back only where an agent cannot be installed, or for the few things only the kernel sees. For collecting metrics VMAgent is much lighter than the OTel Collector; the Collector stays for traces. At small request rates (1 to 1000 req/s) the traces still dominate the bytes from the first request and cost 1 to 3 times the metrics in CPU; both are tiny (0.3 to 5 millicores at 1 req/s).
+
+## What we learned: the story in one page
+
+*Findings of 2026-10-17 and 2026-10-18, the last two days of task 09. Numbers: one Java and one Go service, scraping every 30 s, extra over the same service with nothing captured.*
+
+**Capturing metrics next to traces is nearly free in the agent, and it does not get relatively more expensive when the traffic falls.** At the 40% load of the first measurements the agent's metrics add nothing visible on top of its traces (−1 µs on Java, +1 µs on Go per request); alone they cost 8% (Java) and 6% (Go). We then went down to almost idle services, 1000, 100, 10 and 1 request per second, and expected the near-constant metrics to catch up with the shrinking traces. They do not. The traces are still 93% (Java) and 87% (Go) of the telemetry bytes at one request per second, and 99.9% at a hundred. The metrics are a constant 0.3 KB/s, so the two would be equal only at one request every 7 to 15 seconds. In CPU the traces cost 1.4 to 3 times the agent's metrics at every rate, never less, so the claim that the metrics cost about half of the traces holds as an order of magnitude, not as equality. At one request per second everything is small: 0.3 to 5 millicores, 0.03% to 0.5% of one core, against 0.7 to 2 millicores for the idle service itself.
+
+**Most of what the agent's metrics cost is the hooks, not the metrics.** The metrics collection has two blocks, recording the data by listening to the method calls and answering the scraper. Under load 86% (Java) to 89% (Go) of the agent's code is the instrumentation that listens to the calls (hooks, context and attribute lookups), recording the values in the SDK instruments is 4% to 8%, and answering the scraper is under 3%. Java even pays about 10% for spans that are created while the trace exporter is off. Answering the scraper is a fixed price per scrape and shows only at idle or with a fast scrape: 6 to 9 ms of CPU in the JVM, 1.1 ms in Go, so a 5 s scrape of a Java agent costs 1.2 millicores. The idle Java service uses 0.67 millicores, the agent's metrics add 0.24 without a scraper and 0.54 with a 30 s scrape, and VMAgent another 0.85: 207% of the idle service, about a millicore in absolute terms. The idle Go service uses 0.01 millicores and its agent adds almost nothing; the only visible idle cost is VMAgent's 0.22.
+
+**eBPF is expensive at every rate, and its cost is the probes and the Beyla process, not the signal.** On Go it costs 6 times the agent's metrics at one request per second (2.2 against 0.35 millicores, of which the Beyla process is 1.7 even when idle) and 5.8 times at a thousand (165 against 28), and capturing the traces as well hardly adds to it. It gives a view the agent cannot give, the process and the wire, and costs a fixed 230 to 300 MB per host. With an agent already in place it is justified by the client's view of latency under overload (a vendor claim we did not measure), by services that cannot take an agent, and by process and network metrics.
+
+**Running both on the same service costs the sum on Java and more than the sum on Go.** Agent and eBPF both capturing the metrics cost +70 µs on Java, equal to the sum of the two alone (32 and 38 µs). On Go the same combination costs 14 µs (20%) more than the sum: the agent's metrics cost 22 to 24 µs instead of 10 once Beyla's probes are on the service, an interaction we did not isolate, and it grows with the rate (+21% to +30% at 1000 req/s). The same histogram is then exported twice, and with that much extra CPU the Go service starts to queue (p95 +3 ms at 40% load).
+
+**For collecting, VMAgent is the lighter tool and the Collector stays for traces.** For 1,000 processes per instance VMAgent needs 3 to 8 times less CPU and 6 to 8 times less memory than the Collector, sends 1.65 to 2.8 times fewer bytes to the store and keeps data through a store outage by default. This was measured earlier and nothing of the last two days changed it: VMAgent costs a flat 0.2 (Go) to 0.8 (Java) millicores at every rate.
+
+**What to take from this.** Capture metrics and traces with the agent; the metrics add about half of the traces' CPU and almost none of their bytes, and that holds from one request per second to the busiest load we measured. Do not add eBPF for the metrics when an agent is in place unless one of its three unique reasons applies, because it costs more than the agent at every rate and, on Go, more than the sum when both run. A scrape interval of 30 s costs almost nothing; below about 5 s on a Java agent the answering of the scraper starts to show.
+
+**What we did not measure.** The recording / serving split for eBPF, the idle service for every scenario with repetitions (one repetition and agent only so far), the overload case behind the latency claim, and Java traces captured by eBPF. The runs of the last two days are single or double repetitions; differences below about 3 percentage points between sessions are not resolved. Memory differences of a few MB in the service are noise and are drawn as zero.
 
 ## What we compared
 
@@ -25,9 +58,12 @@ skinparam componentStyle rectangle
 skinparam defaultFontSize 11
 skinparam shadowing false
 package "1. Extractors" {
-  component "OTel agent / library" as ag #lightblue
-  component "eBPF (Beyla)" as eb #lightgreen
-  component "Micrometer (Java)" as mm #lightgray
+  rectangle "Microservice (one process)" #white {
+    component "Application" as app #white
+    component "OTel agent / library" as ag #lightblue
+    component "Micrometer (Java)" as mm #lightgray
+  }
+  component "eBPF (Beyla)\nseparate process, outside the service" as eb #lightgreen
 }
 package "2. Collectors" {
   component "VMAgent" as vm #plum
@@ -37,18 +73,25 @@ package "3. Storage" {
   database "Metrics: VictoriaMetrics" as vs
   database "Traces storage" as ts
 }
-ag -down-> vm : metrics (scrape)
-ag -down-> oc : metrics (scrape), traces (OTLP)
-eb -down-> vm : metrics (scrape)
-eb -down-> oc : metrics (scrape), Go traces (OTLP)
-mm -down-> vm : metrics (scrape)
-vm -down-> vs : remote write
-oc -down-> vs : remote write
-oc -down-> ts : traces
+ag -[hidden]right- mm
+eb .[#1baf7a,bold].> app : observes from outside\nthrough kernel probes
+vm -[hidden]right- oc
+ag -down-> vm
+ag -down-> oc
+mm -down-> vm
+eb -down-> vm
+eb -down-> oc
+vm -down-> vs
+oc -down-> vs
+oc -down-> ts
+legend right
+  Traces are always pushed to the collector.
+  Metrics are always pulled (scraped) by the collector.
+endlegend
 @enduml
 ```
 
-*Figure 1. The three layers. In each scenario some units are absent.*
+*Figure 1. The three layers. Arrows show where the data goes. Traces are always pushed to the collector, metrics are always pulled (scraped) by it. The OTel agent or library and Micrometer run inside the microservice's process; eBPF (Beyla) is a separate process outside it and observes the service through kernel probes. In each scenario some units are absent.*
 
 ## CPU
 
@@ -82,13 +125,27 @@ At 40% load the agent adds a few hundredths of a millisecond to the median and 0
 
 *Figure 5. Bytes per second a service sends: traces against metrics (metrics drawn at a minimum height).*
 
-Traces are one record per span: 8 to 13 MB/s from one service. The metrics are a near-constant 0.2 to 0.3 KB/s (scrape and remote write at 30 s), 30,000 to 50,000 times less. At this load the traces decide what the collector and the network have to carry, and the metrics are noise. For an almost idle service at 1 to 100 requests per second the traces shrink in proportion and the metrics do not; that case is not measured yet.
+Traces are one record per span: 8 to 13 MB/s from one service. The metrics are a near-constant 0.2 to 0.3 KB/s (scrape and remote write at 30 s), 30,000 to 50,000 times less. At this load the traces decide what the collector and the network have to carry, and the metrics are noise. For an almost idle service the traces shrink in proportion to the traffic and the metrics do not; that case is measured in the next section.
+
+## Small rates
+
+![Small rates](summary-pictures/metrics-small-rates.png)
+
+*Figure 6. At 1, 10, 100 and 1000 requests per second: the share of the traces in the telemetry bytes, and the CPU of the traces-only scenario against the metrics-only scenario.*
+
+Many services are almost idle. The traces shrink in proportion to the traffic and the metrics do not, so we measured one Java and one Go service down to 1 request per second. In bytes the traces still dominate from the first request: 93% (Java) and 87% (Go) of the telemetry at 1 req/s, 99.9% at 100. The metrics are a constant 0.3 KB/s; the two are equal at about one request every 7 to 15 seconds. In CPU the traces cost 1.4 to 3 times the agent's metrics at every rate, never less, and with eBPF both cost the same, because eBPF's cost is the probes and the Beyla process (1.7 to 2.9 millicores at 1 req/s), not the signal. In absolute terms everything is small at 1 req/s: 0.3 to 5 millicores, 0.03% to 0.5% of one core, against 0.9 to 2 millicores for the idle service itself. VMAgent costs a flat 0.2 (Go) to 0.8 (Java) millicores at every rate.
+
+![Recording against serving](summary-pictures/metrics-split.png)
+
+*Figure 7. Where the agent's metrics cost goes (one repetition, short runs). A: the agent's code at 1000 req/s by stack, from a JFR profile (Java) and a pprof profile (Go). B: the idle service, by scrape setting. C: CPU of the service per answered scrape.*
+
+The metrics collection has two blocks: recording the data by listening to the method calls, and answering the scraper. Under load almost all of the cost is the first block: the instrumentation hooks, context and attribute lookups are 86% (Java) to 89% (Go) of the agent's code, recording the values in the SDK instruments 4% to 8%, and answering the scraper less than 3%. Answering the scraper is a per-scrape cost that shows only at idle or with a fast scrape: about 6 to 9 ms of CPU per answered scrape in the JVM and 1.1 ms in Go. The idle Java service uses 0.67 millicores, the agent's metrics add 0.24 without a scraper and 0.54 with a 30 s scrape, VMAgent another 0.85, together 207% of the idle service; the idle Go service uses 0.01 millicores and the Go agent adds almost nothing.
 
 ## Agent or eBPF, and when eBPF pays
 
 ![Overlap of the agent and eBPF](summary-pictures/metrics-overlap.png)
 
-*Figure 6. What the agent and eBPF capture: metrics (left) and the attribute keys of those metrics (right).*
+*Figure 8. What the agent and eBPF capture: metrics (left) and the attribute keys of those metrics (right).*
 
 The two overlap on one metric only (every metric and attribute is listed in the tables at the end of this section): the request-duration histogram (Java 19 / 1 / 8 metrics, Go 11 / 1 / 7). The agent alone brings the JVM and Go runtime and the connection pool; eBPF alone brings process metrics and, in Go, SQL calls. The attributes tell the same story: the shared histogram carries the same four request attributes in Java (method, status, route, scheme) and only the method in Go, where the two sources use different semantic-convention versions for the rest. eBPF adds the identity of the process and the host (`process_pid`, `process_command`, `service_name`, `server_port`) and the SQL attributes; the agent adds runtime and pool attributes. On the shared histogram the two agree under normal load (Java within 2%; Go eBPF reads 16 to 22% higher, not explained).
 
@@ -100,7 +157,7 @@ Running both on the same service costs the sum of the two on Java (+18% of the s
 
 ![Agent and eBPF both capture the metrics](summary-pictures/metrics-both.png)
 
-*Figure 7. Both capturing the metrics: measured CPU (right bar, by area) against the sum of the single sources (grey), and the latency added.*
+*Figure 9. Both capturing the metrics: measured CPU (right bar, by area) against the sum of the single sources (grey), and the latency added.*
 
 ### Captured metrics and attributes, in detail
 
@@ -202,10 +259,10 @@ Running both on the same service costs the sum of the two on Java (+18% of the s
 
 ![Collectors](summary-pictures/metrics-collectors.png)
 
-*Figure 8. One instance for 1,000 processes (about 200,000 series): CPU, memory and bytes to the store.*
+*Figure 10. One instance for 1,000 processes (about 200,000 series): CPU, memory and bytes to the store.*
 
 Both scrape the same endpoint with the same interval, so they see the same samples. VMAgent needs 3 to 8 times less CPU, 6 to 8 times less memory and sends 1.65 to 2.8 times fewer bytes to the store (its own compressed protocol, and the Collector adds `otel_scope_*` labels). VMAgent also keeps data through a store outage by default; the Collector loses it unless the exporter is configured. Relabeling at the scrape costs the same in both. Pull and push cost the Collector the same CPU, but push moves twice the bytes. The Collector's strength is traces, which VMAgent cannot carry: the practical setup is VMAgent for metrics and the Collector for traces, side by side ([collectors.md](results/09-metrics-capturing/collectors.md)).
 
 ## Not measured yet
 
-Small request rates (1, 10, 100 per second, where metrics may weigh as much as traces) are planned, not run ([tests.md](results/09-metrics-capturing/tests.md), section 9).
+The idle cost and the recording / serving split were measured for the agent only (one repetition); the same for eBPF, and the full set of idle runs for all scenarios, are proposals ([tests.md](results/09-metrics-capturing/tests.md), section 11).

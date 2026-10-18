@@ -205,9 +205,8 @@ footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);font-fa
       <p>For 1,000 processes VMAgent needs <b>3 to 8× less CPU, 6 to 8× less memory</b> and sends <b>1.65 to 2.8×
       fewer bytes</b> to the store, and it keeps data through a store outage. The Collector stays for traces.</p></div></div>
     <div class="ans"><div class="q">Q4</div><div>
-      <h3>What if the service is almost idle?<span class="tag hot">Not measured yet</span></h3>
-      <p>At 1 to 100 requests per second the traces shrink in proportion and the metrics do not. The runs are planned;
-      the balance at small rates is open.</p></div></div>
+      <h3>What if the service is almost idle?<span class="tag ok">Traces still dominate</span></h3>
+      <p>Down to <b>1 request per second</b> the traces are 87 to 93 % of the bytes and cost <b>1 to 3 times</b> the metrics in CPU. Both are tiny: 0.3 to 5 millicores at 1 req/s.</p></div></div>
   </div>
 </div>
 
@@ -276,7 +275,25 @@ footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);font-fa
   </figure>
 </section>
 
-<!-- ===================== 03 ===================== -->
+<section id="small">
+  <div class="sec-head"><div class="sec-n">02b</div><h2>Almost idle services</h2></div>
+  <div class="prose"><p class="lede">The traces shrink with the traffic and the metrics do not. We measured one Java and one Go service
+  down to one request per second.</p></div>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · 1, 10, 100, 1000 req/s · 2 repetitions · every hop counted</span>
+      <span class="p-title">Traces against metrics: bytes and CPU</span></div></div>
+    <div class="p-body"><img class="shot" alt="Share of the traces in the telemetry bytes and CPU of traces-only against metrics-only per rate, Java and Go" src="metrics-small-rates.png"></div>
+    <figcaption><b>Bytes:</b> traces are 93 % (Java) and 87 % (Go) of the telemetry at 1 req/s and 99.9 % at 100; metrics are a constant 0.3 KB/s. <b>CPU:</b> traces cost 1.4 to 3 times the agent's metrics at every rate; with eBPF both cost the same (the probes and the Beyla process, 1.7 to 2.9 millicores at 1 req/s). VMAgent costs a flat 0.2 (Go) to 0.8 (Java) millicores.</figcaption>
+  </figure>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · E3-mini · one repetition, short runs · agent metrics only</span>
+      <span class="p-title">Recording against serving: where the agent's metrics cost goes</span></div></div>
+    <div class="p-body"><img class="shot" alt="Agent metrics cost by stack under load for Java and Go, the idle cost by scrape setting, and the CPU per answered scrape" src="metrics-split.png"></div>
+    <figcaption><b>Under load</b> 86 % (Java) to 89 % (Go) of the agent's code is the instrumentation that listens to the method calls; recording the values is 4 to 8 %, answering the scraper under 3 %. <b>Serving</b> is a per-scrape cost that shows at idle or with a fast scrape: about 6 to 9 ms of CPU per scrape in the JVM, 1.1 ms in Go. The idle Java service uses 0.67 millicores; the agent's metrics add 0.24 without a scraper, VMAgent 0.85 more. The idle Go service uses 0.01 millicores and its agent adds almost nothing.</figcaption>
+  </figure>
+</section>
+
+<!-- ===================== 03 =====================
 <section id="overlap">
   <div class="sec-head"><div class="sec-n">03</div><h2>Agent and eBPF capture almost different things</h2></div>
   <div class="prose"><p class="lede">They overlap on one metric, the request-duration histogram. Everything else is
@@ -392,7 +409,7 @@ footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);font-fa
     <b>VMAgent for metrics, the OTel Collector for traces</b>, side by side. Relabeling at the scrape costs the same in both; after the scrape VMAgent can relabel per destination, aggregate and cap series, which the Collector cannot.</div>
 </section>
 
-<footer>Not measured yet: small request rates (1, 10, 100 req/s) and overload (queue time).
+<footer>Not measured yet: the idle service for eBPF and for all scenarios, the recording / serving split for eBPF, and overload (queue time).
 Details: results.md, collectors.md, ebpf-positioning.md of task 09 · Java PetClinic and Go product-catalog on one WSL2 host.</footer>
 </div>
 
