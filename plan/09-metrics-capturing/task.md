@@ -98,3 +98,4 @@ Document should also contain major narratives. I see the following (needs to be 
    * eBPF enforces network connectivity detection (for example, to Kafka) even if it is missing in traces
    * RED metrics captured by eBPF are more precise when the host is overloaded (includes kernel time)
    * Enables trace head-sampling, as RED metrics are calculated by eBPF agent
+7. Most CPU during the metrics collection is spent on internal methods calls (80%). Scraping itself takes ~5% of time. So the scraping interval (almost) doesn't matter, while RPS matters the most.
