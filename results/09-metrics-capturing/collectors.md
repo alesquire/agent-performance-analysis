@@ -1,6 +1,45 @@
+---
+title: "Task 09 collectors: VMAgent against the OTel Collector"
+role: "comparison of VMAgent and the OTel Collector for metrics collection: conclusion for 1,000 processes per instance (hardware, features, operation), details, measured tests C1 to C10, explanations (remote-write protocol, scope labels), hypotheses"
+task: 09-metrics-capturing
+covers: [CPU, memory, bytes to the store, relabeling, outage behaviour, churn, scrape interval, push vs pull, features, sizing for 1,000 processes]
+keywords: [VMAgent, OTel Collector, remote write, relabeling, scrape, sizing, outage, churn]
+related: [results.md, tests.md, setup.md]
+---
+
 # Task 09 — collectors: VMAgent vs OTel Collector for metrics collection
 
 *VMAgent v1.154.0, OTel Collector 0.162.0 (slim build; contrib build where noted). Measured 2026-10-16 / 17: 86 collector runs, 78 + 9 application runs, 6 diagnostic runs. Cost of the application scenarios: [results.md](results.md). Environment: [setup.md](setup.md). Tests: [tests.md](tests.md). Scripts: `scripts/coll/`, raw data: `raw/coll/`.*
+
+## Contents
+
+- [1. Conclusion for the target infrastructure](#1-conclusion-for-the-target-infrastructure)
+  - [1.1 Hardware: what one instance needs for 1,000 processes (30 s scrape interval)](#11-hardware-what-one-instance-needs-for-1000-processes-30-s-scrape-interval)
+  - [1.2 One process or two](#12-one-process-or-two)
+  - [1.3 Features, with relabeling in front](#13-features-with-relabeling-in-front)
+  - [1.4 What each tool costs in operation, in one table](#14-what-each-tool-costs-in-operation-in-one-table)
+  - [1.5 Not measured, and what it would take](#15-not-measured-and-what-it-would-take)
+- [2. What was run](#2-what-was-run)
+- [3. Features (documented; what the tests showed is in the last column)](#3-features-documented-what-the-tests-showed-is-in-the-last-column)
+- [4. Method](#4-method)
+- [5. Results](#5-results)
+  - [C1. Series scale, scrape every 30 s](#c1-series-scale-scrape-every-30-s)
+  - [C11. Collector without processors](#c11-collector-without-processors)
+  - [C3. OTLP push vs scrape](#c3-otlp-push-vs-scrape)
+  - [C6. Store outage (20,000 series, 30 s; the store answers 503 from minute 5 to minute 10)](#c6-store-outage-20000-series-30-s-the-store-answers-503-from-minute-5-to-minute-10)
+  - [C2. Scrape interval (20,000 series)](#c2-scrape-interval-20000-series)
+  - [C7. Relabeling (20,000 series, scrape relabeling in both tools)](#c7-relabeling-20000-series-scrape-relabeling-in-both-tools)
+  - [C7z. Collector `filter` processor, anchored regex (drops half)](#c7z-collector-filter-processor-anchored-regex-drops-half)
+  - [C7x. Collector processors (filter / transform) instead of scrape relabeling](#c7x-collector-processors-filter--transform-instead-of-scrape-relabeling)
+  - [C5. Churn (20,000 series, 10 min)](#c5-churn-20000-series-10-min)
+  - [C4. Number of targets (200,000 series in total)](#c4-number-of-targets-200000-series-in-total)
+  - [C8. Protocol vs data (20,000 series)](#c8-protocol-vs-data-20000-series)
+  - [C10. Contention with traces (Go service at 40%, 15,600 req/s, 200,000 extra series, 3 repetitions)](#c10-contention-with-traces-go-service-at-40-15600-reqs-200000-extra-series-3-repetitions)
+- [6. Reading the results](#6-reading-the-results)
+  - [Why do VMAgent and the Collector send different amounts to the store? (question of task.md, diagnostic D1)](#why-do-vmagent-and-the-collector-send-different-amounts-to-the-store-question-of-taskmd-diagnostic-d1)
+- [7. Hypotheses](#7-hypotheses)
+- [8. Which tool when](#8-which-tool-when)
+- [9. Limits](#9-limits)
 
 ## 1. Conclusion for the target infrastructure
 

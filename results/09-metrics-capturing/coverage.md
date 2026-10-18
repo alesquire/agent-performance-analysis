@@ -1,3 +1,12 @@
+---
+title: "Task 09 coverage: task.md against what was done"
+role: "traceability of the requirements of task.md (tasks, scenarios, questions) to the tests, results and documents"
+task: 09-metrics-capturing
+covers: [task.md items, scenarios 1 to 18, additional questions, summary narratives]
+keywords: [coverage, traceability, task.md]
+related: [tests.md, results.md]
+---
+
 # Task 09 — coverage of the 15 scenarios (Java and Go)
 
 *Numbering of [task.md](../../plan/09-metrics-capturing/task.md). Status 2026-10-17: **every applicable scenario is measured at 40% load, all with metrics collected by scraping.***
@@ -21,6 +30,11 @@
 | 15 | eBPF → Collector | eBPF → Collector | – | M |
 
 M = measured, – = not applicable (task.md).
+
+## Contents
+
+- [Sources](#sources)
+- [Remaining limits](#remaining-limits)
 
 ## Sources
 

@@ -1,6 +1,41 @@
+---
+title: "Task 09 results: metrics capturing (agent, Micrometer, eBPF)"
+role: "measured results of task 09 for a Java and a Go service: the scenarios of task.md side by side (CPU, RAM, latency, traffic by area), what agent and eBPF capture (Euler circles, attribute keys), comparisons, push against pull, volumetrics, agent and eBPF together, small request rates"
+task: 09-metrics-capturing
+covers: [scenario table and main diagrams, Euler circles, VMAgent vs Collector, push vs pull, per-thread CPU, volumetrics, series per scrape, Micrometer, agent + eBPF both capturing, small rates 1 to 1000 req/s, caveats]
+keywords: [metrics, OTel agent, Beyla, eBPF, Micrometer, VMAgent, OTel Collector, CPU, RAM, latency p95, traffic, Java, Go, small rates]
+related: [collectors.md, ebpf-positioning.md, contracts.md, tests.md, setup.md, ../../summary-metrics-and-traces.md]
+---
+
 # Task 09 — results: metrics capturing (agent, Micrometer, eBPF)
 
 *Step 1 of the survey: clean applications. eBPF = Beyla v3.36.0 as an eBPF filter only (no Java agent); Java agent = OTel Java agent 2.31.1; Go agent = `otelc` v1.1.0. **Cost of every scenario of task.md, side by side: section 2 (10 Java scenarios) and section 3 (15 Go scenarios), 40% load.** This document holds what those two do not: the contracts and what agent and eBPF share, Micrometer, the agent and eBPF together, series volumetrics, storage, architecture. Setup: [setup.md](setup.md). Tests: [tests.md](tests.md). Contract tables: [contracts.md](contracts.md). eBPF in the industry: [ebpf-positioning.md](ebpf-positioning.md).*
+
+## Contents
+
+- [1. Answers](#1-answers)
+- [2. Java: the scenarios of task.md, side by side](#2-java-the-scenarios-of-taskmd-side-by-side)
+  - [2.1 Answer first: the scenarios side by side, split by area](#21-answer-first-the-scenarios-side-by-side-split-by-area)
+  - [2.2 What the agent and eBPF capture: only the agent, only eBPF, both](#22-what-the-agent-and-ebpf-capture-only-the-agent-only-ebpf-both)
+  - [2.3 Comparisons between scenarios (end-to-end CPU, µs per request)](#23-comparisons-between-scenarios-end-to-end-cpu-µs-per-request)
+  - [2.4 Push against pull of the Collector (task.md item 5, Java, metrics only)](#24-push-against-pull-of-the-collector-taskmd-item-5-java-metrics-only)
+  - [2.5 Where the CPU goes: threads of the service (Java 40%, one run per scenario with per-thread CPU)](#25-where-the-cpu-goes-threads-of-the-service-java-40-one-run-per-scenario-with-per-thread-cpu)
+  - [2.6 Volumetrics: what the sources produce](#26-volumetrics-what-the-sources-produce)
+  - [2.7 Series per scrape](#27-series-per-scrape)
+  - [2.8 In-process sources: Micrometer, agent, traces (campaign 2026-10-14)](#28-in-process-sources-micrometer-agent-traces-campaign-2026-10-14)
+  - [2.9 Agent and eBPF both capture the metrics (scenario 16, scrape, 40%, 3 repetitions)](#29-agent-and-ebpf-both-capture-the-metrics-scenario-16-scrape-40-3-repetitions)
+  - [2.10 Java: small rates, traces against metrics (task.md item 6)](#210-java-small-rates-traces-against-metrics-taskmd-item-6)
+  - [2.11 Caveats](#211-caveats)
+- [3. Go: the scenarios of task.md, side by side](#3-go-the-scenarios-of-taskmd-side-by-side)
+  - [3.1 Answer first: the scenarios side by side, split by area](#31-answer-first-the-scenarios-side-by-side-split-by-area)
+  - [3.2 What the agent and eBPF capture: only the agent, only eBPF, both](#32-what-the-agent-and-ebpf-capture-only-the-agent-only-ebpf-both)
+  - [3.3 Comparisons between scenarios (end-to-end CPU, µs per request)](#33-comparisons-between-scenarios-end-to-end-cpu-µs-per-request)
+  - [3.4 Volumetrics: what the sources produce](#34-volumetrics-what-the-sources-produce)
+  - [3.5 Agent and eBPF both capture the metrics (scenarios 16 to 18, scrape, 40%, 3 repetitions)](#35-agent-and-ebpf-both-capture-the-metrics-scenarios-16-to-18-scrape-40-3-repetitions)
+  - [3.6 Caveats](#36-caveats)
+- [4. Java and Go in one view (40% load, end to end, extra over the clean service)](#4-java-and-go-in-one-view-40-load-end-to-end-extra-over-the-clean-service)
+- [5. What this means for the architecture](#5-what-this-means-for-the-architecture)
+- [6. General caveats](#6-general-caveats)
 
 ## 1. Answers
 
@@ -17,6 +52,7 @@
 | **Push against pull of the Collector (item 5)** | Hardware is the same within the noise (agent +33.7 µs pull, +35.4 push; Beyla +38.1 pull, +37.4 push; at a 5 s interval +32.3 and +33.6); push moves the cost into the source (Beyla's process +9.6 against +6.7 µs per request). Network traffic: push moves about twice the bytes of pull over the whole path (agent 727 against 407 B/s, Beyla 956 against 488) and three to five times on the source hop (OTLP uncompressed 443 to 526 B/s against a gzip scrape of 105 to 131 B/s); a 5 s interval multiplies the traffic by six, not the CPU. Section 2.4. |
 | **eBPF beyond metrics, side effects** | Six roles (networking, network monitoring below the process, runtime security, service metrics, profiling, tracing) and the side effects (kernel time in the application's threads, kernel memory, privileges, kernel dependency, event loss, interference with other eBPF tools): [ebpf-positioning.md §9](ebpf-positioning.md). |
 | **Micrometer** | Costs the same as the agent for metrics (+6–8%); the **embedded** Micrometer that nothing exposes costs +4 to +5%. Section 2.8. |
+| **Small rates, Java (task.md item 6, 1 to 1000 req/s)** | **Bytes: traces dominate from 1 req/s on** (93% of the telemetry at 1 req/s, 99.9% at 100; metrics a constant 0.30 KB/s; traces 4.5 KB per request at 1 req/s, 2.4 KB at 1000; equal at about 0.07 req/s). **CPU: traces cost 1.6 to 2.6 times the metrics at every rate, not orders of magnitude**; at 1 req/s the capture costs 1.2 to 5.1 millicores (0.1 to 0.5% of a core, +60% to +250% of the idle service), mostly fixed costs (VMAgent 0.8, Beyla process 2.2); with the agent tracing, its metrics add only the scraper (+1 millicore). Section 2.10. |
 | **Agent and eBPF both capturing the metrics** | **Java (scenario 16): the sum**, +70.2 µs (18.2%) against 32.1 + 38.4 = 70.5; the HTTP histogram is exported twice, nothing skipped. **Go (16 to 18): more than the sum**, +82.1 / +86.6 / +92.7 µs (48 to 55%) against sums of 68.0 / 83.1 / 78.7: the agent's metrics cost +22 to +24 µs instead of +10 when Beyla's probes are attached (not explained); with 48 to 55% extra CPU the Go service queues (p95 +3.0 to +4.1 ms). Sections 2.9 and 3.5. |
 | **Volumetrics** | **Independent of load**, driven by routes and labels: agent 195 series, Micrometer 144, Beyla 236 per scrape; error traffic adds series (agent +26%). Section 2.7. Spans, attributes and bytes per second: sections 2.6 and 3.4. |
 | **Storage** | The remote-write stub is a fair stand-in for VictoriaMetrics (the real store is +2 pp at most). Section 2.8. |
@@ -350,7 +386,75 @@ This combination (agent metrics and eBPF metrics at the same time) is not a scen
 
 **Both cost the sum (+17%)**: they do not share work, although they overlap on one histogram. The agent costs user time in the request threads, eBPF costs kernel time in the same threads plus its own process. Mean over 20 / 40 / 60%: agent 25–29, eBPF 31–32, both 58–60 µs per request. Latency at 40%: p50 +0.058 / +0.060 ms for both (agent or eBPF alone +0.025–0.032); that campaign was analysed for the p99 only, the p95 of both capturing is in the scrape session above (+0.087 ms). Beyla's process costs less next to the agent (4.2–5.4 µs vs 9.4–10.6 µs with OTLP push); not explained.
 
-### 2.10 Caveats
+### 2.10 Java: small rates, traces against metrics (task.md item 6)
+
+Scenarios S2 agent traces; S4 agent metrics; S7 eBPF metrics; S9 agent metrics + traces; S11 eBPF metrics + agent traces, at 1, 10, 100 and 1000 req/s, 2 repetitions each, metrics scraped by VMAgent every 30 s, traces to the Collector; counting proxies on every hop. Window 300 s after a 180 s warm-up (the first 120 s at 1000 req/s so that the service is warm, then the target rate). Extra over the clean service of the same rate; 1 millicore = 1 ms of CPU per second. The CPU is the extra of the service plus the Beyla process, the Collector (over its idle in the clean run) and VMAgent; the counting proxies are not part of the overhead.
+
+**Extra CPU, millicores (spread of the two repetitions); in brackets the % of the clean service's CPU at that rate (clean: 1 req/s 1.8 mcores, 10 req/s 8.8 mcores, 100 req/s 52.9 mcores, 1000 req/s 419.4 mcores)**
+
+| Scenario | 1 req/s | 10 req/s | 100 req/s | 1000 req/s |
+|---|---|---|---|---|
+| S2 agent traces (`s2`) | 1.9 ± 0.3 (103%) | 7.1 ± 0.0 (81%) | 10.6 ± 0.6 (20%) | 57.8 ± 1.1 (14%) |
+| S4 agent metrics (`s4`) | 1.2 ± 0.0 (65%) | 2.8 ± 1.2 (31%) | 4.1 ± 0.8 (8%) | 30.7 ± 3.0 (7%) |
+| S7 eBPF metrics (`s7`) | 3.0 ± 0.1 (165%) | 4.0 ± 0.1 (45%) | 7.1 ± 0.2 (13%) | 40.1 ± 2.7 (10%) |
+| S9 agent metrics + traces (`s9`) | 3.0 ± 0.1 (163%) | 8.5 ± 0.2 (96%) | 12.0 ± 0.0 (23%) | 54.7 ± 1.6 (13%) |
+| S11 eBPF metrics + agent traces (`s11`) | 5.1 ± 0.1 (279%) | 11.2 ± 0.3 (126%) | 18.4 ± 0.1 (35%) | 97.7 ± 1.2 (23%) |
+
+**Where it sits, millicores at 1 req/s and at 1000 req/s: service / Beyla process / Collector / VMAgent; memory MB: service RSS / Beyla total / Collector + VMAgent**
+
+| Scenario | 1 req/s: CPU | 1000 req/s: CPU | memory at 1 req/s | memory at 1000 req/s |
+|---|---|---|---|---|
+| S2 agent traces | 1.36 / 0.00 / 0.53 / 0.00 | 44.71 / 0.00 / 13.12 / 0.00 | +76 / 0 / 6 | +60 / 0 / 9 |
+| S4 agent metrics | 0.36 / 0.00 / 0.00 / 0.81 | 29.92 / 0.00 / 0.00 / 0.79 | +57 / 0 / 8 | +49 / 0 / 9 |
+| S7 eBPF metrics | -0.03 / 2.23 / -0.00 / 0.80 | 30.77 / 8.47 / 0.01 / 0.81 | -1 / 249 / 10 | -10 / 220 / 10 |
+| S9 agent metrics + traces | 1.65 / 0.00 / 0.52 / 0.79 | 40.93 / 0.00 / 13.01 / 0.78 | +153 / 0 / 14 | +136 / 0 / 18 |
+| S11 eBPF metrics + agent traces | 1.41 / 2.28 / 0.57 / 0.84 | 74.91 / 8.65 / 13.39 / 0.80 | +62 / 220 / 16 | +53 / 219 / 19 |
+
+**Bytes per second on the wire (counting proxies): traces / metrics (scrape of every source + remote write) and the share of the traces**
+
+| Scenario | 1 req/s | 10 req/s | 100 req/s | 1000 req/s |
+|---|---|---|---|---|
+| S2 agent traces | 4.5 KB/s / – | 33.8 KB/s / – | 247.5 KB/s / – | 2.39 MB/s / – |
+| S4 agent metrics | – / 0.3 KB/s | – / 0.3 KB/s | – / 0.3 KB/s | – / 0.3 KB/s |
+| S7 eBPF metrics | – / 0.3 KB/s | – / 0.3 KB/s | – / 0.3 KB/s | – / 0.3 KB/s |
+| S9 agent metrics + traces | 4.6 KB/s / 0.3 KB/s (93.4%) | 33.9 KB/s / 0.3 KB/s (99.1%) | 248.2 KB/s / 0.3 KB/s (99.9%) | 2.39 MB/s / 0.3 KB/s (100.0%) |
+| S11 eBPF metrics + agent traces | 4.5 KB/s / 0.3 KB/s (93.6%) | 33.7 KB/s / 0.3 KB/s (99.1%) | 248.2 KB/s / 0.3 KB/s (99.9%) | 2.39 MB/s / 0.3 KB/s (100.0%) |
+
+![Java small rates cpu](images/results-low-java-cpu.png)
+
+*Figure 15. Extra CPU of capturing in millicores, by area, per rate (each panel has its own y axis, from 0).*
+
+![Java small rates cpurel](images/results-low-java-cpurel.png)
+
+*Figure 16. The same extra CPU in % of the clean service's CPU at that rate.*
+
+![Java small rates ram](images/results-low-java-ram.png)
+
+*Figure 17. Extra memory at 1 and 1000 req/s: it does not depend on the rate.*
+
+![Java small rates latency](images/results-low-java-latency.png)
+
+*Figure 18. Latency added, p50 and p95, per rate (about 300 requests in the window at 1 req/s: no conclusions below 100 req/s).*
+
+![Java small rates traffic](images/results-low-java-traffic.png)
+
+*Figure 19. Telemetry bytes per second: traces against metrics, per rate (own scale in each panel).*
+
+![Java small rates share](images/results-low-java-share.png)
+
+*Figure 20. Left: share of the traces in the bytes on the wire. Right: CPU of the traces-only against the metrics-only scenario.*
+
+**Reading (Java).**
+
+1. **In CPU the overhead is tiny in absolute terms and large relative to an idle service.** At 1 req/s every scenario costs 1.2 to 5.1 millicores (0.1 to 0.5% of one core); the clean service itself uses 2.0, so the capture is +60% to +250% of it. At 1000 req/s the same scenarios are +8% to +23% (31 to 98 millicores against 419). The percentages of the 40% campaign are the high-rate end of this curve.
+2. **Metrics have a fixed cost that does not depend on the rate; traces have a fixed part and a part per request.** VMAgent costs 0.77 to 0.84 millicores at every rate, the Beyla process 2.2 to 2.9 up to 100 req/s (8.5 at 1000), the agent's metrics 0.4 at 1 req/s. The agent's traces and the Collector cost 1.9 millicores at 1 req/s and grow with the rate: 7.1 at 10, 10.6 at 100, 57.8 at 1000. Per request the traces cost 1.9 ms of CPU at 1 req/s, 0.71 ms at 10, 0.11 ms at 100 and 0.06 ms at 1000: the cost per request is 33 times higher at 1 req/s than at 1000 (not isolated; the export threads and the Collector wake up for a few spans only).
+3. **Traces cost more CPU than metrics at every rate, but only by a factor of 1.6 to 2.6, not by orders of magnitude** (traces-only against metrics-only: S2 / S4 = 1.6 at 1 req/s, 2.6 at 10, 2.6 at 100, 1.9 at 1000). There is no CPU crossover in 1 to 1000 req/s. With the agent already tracing the metrics are almost free, at every rate: S9 − S2 = +1.1, +1.3, +1.4 and −3.1 millicores (noise at 1000), which is VMAgent's own scrape (0.8) and a little of the agent. eBPF metrics (S7) cost 3.0 millicores at 1 req/s against 1.2 for the agent's metrics (the Beyla process is 2.2 of it), 40 against 31 at 1000.
+4. **In bytes the traces dominate from the lowest rate.** The metrics are 0.30 KB/s at every rate (scrape 0.11 to 0.13 plus remote write 0.17 to 0.19). The traces are 4.5 KB/s at 1 req/s (4.5 KB per request: each 5 s batch carries its own resource attributes), 34 KB/s at 10 (3.4 KB per request), 248 KB/s at 100 (2.5 KB) and 2.39 MB/s at 1000 (2.4 KB). The traces are 93% of the telemetry bytes at 1 req/s, 99.1% at 10 and 99.9% at 100. Extrapolating, traces and metrics are equal in bytes at about 0.07 req/s (one request every 15 s).
+5. **Memory does not depend on the rate**: the agent +57 to +76 MB (traces or metrics) and +136 to +177 MB with both (spread of two runs), Beyla 220 to 249 MB, Collector +5 to +9 MB, VMAgent 9 to 10 MB.
+6. **Latency**: no effect that stands out of the noise (p95 +0.02 to +0.24 ms; about 300 requests per window at 1 req/s, 3,000 at 10). The clean service is itself slower at low rates (p50 1.22 ms at 1 req/s against 0.47 at 1000).
+7. **Answer to the question of the task.** "Metrics cost almost nothing next to traces" is true for the bytes from 1 req/s on (93% to 100% traces) and false as a statement about CPU: metrics are 39% to 63% of the traces' CPU at every rate, dominated by VMAgent and, for eBPF, the Beyla process. Both are small in absolute terms (1 to 5 millicores at 1 req/s), and with the agent already tracing the metrics add only the scraper's 1 millicore.
+
+### 2.11 Caveats
 
 - One application, one host (WSL2); 240 s warmup + 360 s measure; extra CPU is measured against the clean service of the same session; the collector is a `nop` sink for the traces and the metrics go to a remote-write stub, so the cost of a real trace backend or of VictoriaMetrics is not included.
 - Memory: the service's RSS (the clean service's RSS includes the pre-touched heap in Java), collector memory is the cgroup of the collector process(es) minus the idle collector of the clean-service runs, Beyla's memory is its cgroup (own memory plus the kernel memory of its BPF maps).
@@ -409,19 +513,19 @@ Clean service: 169 µs of CPU per request (91 user + 78 kernel), RSS 29 MB, late
 
 ![Go cpu](images/results-go-cpu.png)
 
-*Figure 15. CPU per request. Left: absolute, axis from 0: the clean service in grey, the agent in blue, eBPF in green (solid = probes in the service's threads; S3, S6, S7, S14, S15 have no agent; hatched = Beyla's process), the OTel Collector in orange and VMAgent in purple, both solid (hatching is used only for the eBPF process; a very small value, below about 1.3% of the axis, is drawn at that minimum height with its true value beside the bar: Collector on the right, VMAgent on the left). Where agent and eBPF are in the same service, the service part is split into the agent part (from the agent-only scenario with the same signal) and the eBPF probes part (from the eBPF-only scenario), scaled to the measured total; the table gives the residual. Right: the same extra CPU in percent of the clean service's CPU per request. Under each scenario: M = metrics captured by, → = metrics collected by (coll = OTel Collector, vma = VMAgent), T = traces captured by (traces always go to the Collector); numbers as in task.md.*
+*Figure 21. CPU per request. Left: absolute, axis from 0: the clean service in grey, the agent in blue, eBPF in green (solid = probes in the service's threads; S3, S6, S7, S14, S15 have no agent; hatched = Beyla's process), the OTel Collector in orange and VMAgent in purple, both solid (hatching is used only for the eBPF process; a very small value, below about 1.3% of the axis, is drawn at that minimum height with its true value beside the bar: Collector on the right, VMAgent on the left). Where agent and eBPF are in the same service, the service part is split into the agent part (from the agent-only scenario with the same signal) and the eBPF probes part (from the eBPF-only scenario), scaled to the measured total; the table gives the residual. Right: the same extra CPU in percent of the clean service's CPU per request. Under each scenario: M = metrics captured by, → = metrics collected by (coll = OTel Collector, vma = VMAgent), T = traces captured by (traces always go to the Collector); numbers as in task.md.*
 
 ![Go ram](images/results-go-ram.png)
 
-*Figure 16. Extra memory by area: the service's RSS (blue agent, green eBPF; a negative value, which is noise, goes below zero), Beyla's own memory (solid green) and the kernel memory of its BPF maps (green hatch), the collector and VMAgent (orange). Left: absolute MB; right: percent of the clean service's RSS (the Go service has 29 MB, so the percentages there are large).*
+*Figure 22. Extra memory by area: the service's RSS (blue agent, green eBPF; a negative value, which is noise, goes below zero), Beyla's own memory (solid green) and the kernel memory of its BPF maps (green hatch), the collector and VMAgent (orange). Left: absolute MB; right: percent of the clean service's RSS (the Go service has 29 MB, so the percentages there are large).*
 
 ![Go latency](images/results-go-latency.png)
 
-*Figure 17. Latency added by the capture. Left: absolute, axis from 0: the clean service's p50 and p95 (grey) with the added part on top (blue where an agent is in the path, green for eBPF only). Right: the added part in percent of the clean service's value, p50 (light) and p95 (full colour).*
+*Figure 23. Latency added by the capture. Left: absolute, axis from 0: the clean service's p50 and p95 (grey) with the added part on top (blue where an agent is in the path, green for eBPF only). Right: the added part in percent of the clean service's value, p50 (light) and p95 (full colour).*
 
 ![Go traffic](images/results-go-traffic.png)
 
-*Figure 18. Telemetry traffic, absolute. Left, data flow 1: what the traces source sends to the Collector over OTLP, MB per second (traces are one record per span, so they are the bulk of the telemetry; the Collector drops them, nop sink). Right, data flow 2: the metrics, bytes per second: solid = the scrape response (Prometheus text, gzip) that VMAgent or the Collector reads from the source (blue agent, green eBPF), pale = the same text before gzip, orange hatch = what the Collector or VMAgent forwards to the store by remote write. The scrape is the same for both tools; the remote write differs by protocol and labels ([collectors.md](collectors.md) section 6). The baseline produces no telemetry.*
+*Figure 24. Telemetry traffic, absolute. Left, data flow 1: what the traces source sends to the Collector over OTLP, MB per second (traces are one record per span, so they are the bulk of the telemetry; the Collector drops them, nop sink). Right, data flow 2: the metrics, bytes per second: solid = the scrape response (Prometheus text, gzip) that VMAgent or the Collector reads from the source (blue agent, green eBPF), pale = the same text before gzip, orange hatch = what the Collector or VMAgent forwards to the store by remote write. The scrape is the same for both tools; the remote write differs by protocol and labels ([collectors.md](collectors.md) section 6). The baseline produces no telemetry.*
 
 **Takeaways**
 
@@ -436,7 +540,7 @@ Same method as in section 2.2 (logical metrics of the scrapes of scenarios 4 and
 
 ![Euler diagram, Go](images/overlap-euler-go.png)
 
-*Figure 19. Logical metrics of the agent (blue) and of eBPF (green) for the Go service: 11 + 1 + 7 = 19.*
+*Figure 25. Logical metrics of the agent (blue) and of eBPF (green) for the Go service: 11 + 1 + 7 = 19.*
 
 | Region | Metrics | Series | What it is |
 |---|---|---|---|
@@ -488,7 +592,7 @@ The same pattern as for the metrics: eBPF follows the newer semconv names (`rpc.
 
 ![Noise](images/results-go-noise.png)
 
-*Figure 20. End-to-end extra CPU per request: one group per scenario, one bar per repetition (shades of blue), black line = mean.*
+*Figure 26. End-to-end extra CPU per request: one group per scenario, one bar per repetition (shades of blue), black line = mean.*
 
 ### 3.4 Volumetrics: what the sources produce
 
@@ -534,7 +638,7 @@ Task.md scenarios 16 to 18 on the Go service: the agent exports its metrics on `
 
 ![Agent and eBPF both capture the metrics](images/results-both-sum.png)
 
-*Figure 21. Agent and eBPF both capturing the metrics, 40% load, 3 repetitions. Left: end-to-end extra CPU measured (right bar, split by area) against the sum of the single-source scenarios (grey; Java 16 = S4 + S7, Go 16 = S4 + S7, Go 17 = S10 + (S8 − S2), Go 18 = S14 + S4); the difference is written on top, red when it exceeds the cross-session noise of about 8 µs. Right: latency added, p50 and p95, over the clean service of the same session.*
+*Figure 27. Agent and eBPF both capturing the metrics, 40% load, 3 repetitions. Left: end-to-end extra CPU measured (right bar, split by area) against the sum of the single-source scenarios (grey; Java 16 = S4 + S7, Go 16 = S4 + S7, Go 17 = S10 + (S8 − S2), Go 18 = S14 + S4); the difference is written on top, red when it exceeds the cross-session noise of about 8 µs. Right: latency added, p50 and p95, over the clean service of the same session.*
 
 **On Go the agent's metrics cost more when Beyla's probes are on the same service.** Plain sums miss by +14 µs (+21%, scenarios 16 and 18) and by +3.5 µs (17, within the noise). The agent's metrics alone cost +10.3 µs (S4); on top of eBPF traces +22.2 (S12 − S3) and on top of eBPF metrics +24.4 (S16 − S7); on top of agent traces and eBPF metrics only +4.8 (S17 − S10). The service part is the same in all three scenarios (+69.5 to +70.0), so the excess sits in the service's threads and appears whenever Beyla is attached and the agent records metrics; the cause is not isolated (cross-session reference, three repetitions, sd 0.4 to 1.6). Latency follows the CPU: with 48 to 55% extra CPU the service queues (p50 +0.5 to +0.8 ms on a clean 0.56 ms, p95 +3.0 to +4.1 ms), as in scenario 10 (+0.44 / +2.8).
 

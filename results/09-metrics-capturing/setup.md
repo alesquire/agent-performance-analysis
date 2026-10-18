@@ -1,7 +1,26 @@
+---
+title: "Task 09 setup: environment of the measurements"
+role: "the benchmark environment of task 09: host, WSL distros, CPU pinning, versions of the tools, the harness scripts and how the units are started"
+task: 09-metrics-capturing
+covers: [host, distros, pinning, tool versions, harness, scripts]
+keywords: [environment, WSL, pinning, versions, harness]
+related: [tests.md, results.md]
+---
+
 # Task 09 — setup: metrics capturing with VictoriaMetrics
 
 *2026-10-14. What is measured: what metrics the Java app exposes (Micrometer, OTel agent), how big they are, and what
 capturing them costs the app. Tests: [tests.md](tests.md). Status: set-up built and smoke-tested; no measurement yet.*
+
+## Contents
+
+- [1. Architecture](#1-architecture)
+- [2. Variant switches (`run-one09.sh`)](#2-variant-switches-run-one09sh)
+- [3. What a run writes](#3-what-a-run-writes)
+- [4. Smoke test (2026-10-13 23:25, `smoke-all`)](#4-smoke-test-2026-10-13-2325-smoke-all)
+- [5. Beyla / OBI in the metrics-capturing domain (measured with Beyla v3.36.0)](#5-beyla--obi-in-the-metrics-capturing-domain-measured-with-beyla-v3360)
+- [6. Campaign and what was checked (2026-10-14)](#6-campaign-and-what-was-checked-2026-10-14)
+- [7. Go campaign: traces + metrics (2026-10-15)](#7-go-campaign-traces--metrics-2026-10-15)
 
 ## 1. Architecture
 
