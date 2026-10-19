@@ -31,6 +31,7 @@ related: [results.md, setup.md, coverage.md]
 - [10. Agent and eBPF both capture the metrics (task.md scenarios 16 to 18), plan A: DONE 2026-10-17 (results: results.md §2.9 and §3.5)](#10-agent-and-ebpf-both-capture-the-metrics-taskmd-scenarios-16-to-18-plan-a-done-2026-10-17-results-resultsmd-29-and-35)
 - [11. E3: recording against serving, and the idle service (task.md item 6, subitems of 2026-10-18) — plan, NOT approved, NOT started](#11-e3-recording-against-serving-and-the-idle-service-taskmd-item-6-subitems-of-2026-10-18--plan-not-approved-not-started)
   - [11.1 E3-mini: Java agent metrics only, 30 to 60 minutes of machine time (DONE 2026-10-18: Java 19:28 to 20:04, Go the same runs 20:11 to 20:46; results.md 2.11)](#111-e3-mini-java-agent-metrics-only-30-to-60-minutes-of-machine-time-done-2026-10-18-java-1928-to-2004-go-the-same-runs-2011-to-2046-resultsmd-211)
+- [12. E4: Micrometer against the agent's metrics (task.md item 7) — done (option B)](#12-e4-micrometer-against-the-agents-metrics-taskmd-item-7--done-option-b)
 
 ## 1. Questions and the test that answers each
 
@@ -159,6 +160,7 @@ Java distro `Ubuntu-24.04`: `scripts/campaign-java-all09.sh` (matrix), `scripts/
 | E2 | **DONE 2026-10-18 (Java 00:18 to 06:52, 48 runs; Go 07:52 to 17:48, 72 runs; no failed run; results.md 2.10 and 3.6)** **Small rates, traces against metrics** (task.md item 6), plan v2: Java scenarios 1, 2, 4, 7, 9, 11 and Go 1, 2, 3, 4, 7, 9, 11, 12, 14 at 1, 10, 100, 1000 req/s, 2 repetitions, every hop measured (CPU, memory, bytes), scrape every 30 s | all earlier runs were at 3,440 / 15,600 req/s, where the near-constant metrics cost vanishes next to traces; plan in section 9 | 120 runs, about 18 h plus 1.5 h for smoke and calibration (Java 48 runs 7.2 h, Go 72 runs 10.8 h); **Java part approved 2026-10-17, Go part waits** |
 | E3 | **The two blocks of metrics collection and the cost at 0 req/s** (task.md item 6, two subitems added 2026-10-18): split the CPU of the metrics into *recording the primary data* and *answering `/metrics` for the scraper*, by differences (no-scraper and 5 s-scrape variants) and by profiling (JFR for Java, pprof for Go and for Beyla); measure the idle service (0 req/s) | task.md 2026-10-18 14:02; the E2 session has no 0 req/s and no split; plan in section 11 | lean: 106 runs, 14.8 h plus 2 h preparation (full: 126 runs, 17.7 h); **not approved** |
 | E3-mini | **E3 in a small form**: Java agent metrics only, 1 repetition, short runs; idle service (0 req/s) and the split recording / serving (no-scraper and 5 s-scrape variants, one JFR run); the full E3 above stays a proposal | task.md item 6 subitems; plan in section 11.1 | 7 runs, about 39 min (30 min: 5 runs; 60 min: 10 runs, adds eBPF), plus about 40 min of preparation; **agreed in the plan, to be started at night on the user's go** |
+| E4 | **Micrometer against the agent's metrics** (task.md item 7): scenario 4 with Micrometer instead of the agent at 0, 1, 10, 100, 1000 req/s, the overlay mode (agent bridging Micrometer), the captured-metrics table, **merged with the earlier Micrometer measurements** into one chapter | task.md 2026-10-18; plan in section 12 | **Done, option B** (user's go 2026-10-18 21:58): 42 runs, 22:36 to 03:52, 2026-10-18 to 19; results in [results.md §2.8](results.md) |
 
 ## 9. Small rates: traces against metrics (task.md item 6), plan v2: scope set by the user 2026-10-17 — Java part APPROVED 2026-10-17 (Go part waits), in progress
 
@@ -294,3 +296,53 @@ For Java a fourth, independent check: the per-thread CPU sampler of section 2.5 
 **Output.** A section "Recording against serving" and a section "The idle service" in `results.md` (Java and Go), the figures in the summary, and the answer to narrative 1 of task.md (agent metrics against agent traces from 0 to 10k req/s) with the 0 req/s point.
 
 Each run needs the user's explicit go; no run was started.
+
+## 12. E4: Micrometer against the agent's metrics (task.md item 7) — done (option B)
+
+*Done: option B was approved on 2026-10-18 21:58 and run 22:36 to 03:52 (42 runs, the smoke test of 6 short runs before it, no failed run). Run directories `raw/runs-java-mm`, analysis `raw/low-mm.json`, JFR split `raw/jfr-m4j.json` and `raw/jfr-moj.json` (JFR_DEPTH=24 for the overlay: the 62 MB recording at depth 48 exhausted the WSL service), captured metrics `raw/overlap-mm.json`; scripts `campaign-mm-java09.sh`, `analyze_low09.py`, `analyze_jfr_mm09.py`, `overlap_mm09.py`, `build_mm09.py`. The plan below is kept as it was approved.*
+
+**Task (item 7).** Scenario 4 with Micrometer instead of the agent at 0, 1, 10, 100 and 1000 req/s; compare (a) the hardware, Micrometer against the agent, and (b) the captured metrics and attributes in a table of three columns: the metric (attribute), captured by the agent, captured by Micrometer. Also the new narrative 7 of task.md: most of the CPU of the metrics collection is spent on internal method calls (80%), scraping is about 5%, so the scrape interval hardly matters and the request rate matters most.
+
+**What exists already.** Micrometer was measured once at 40% load in the first campaign (2026-10-14, two to three repetitions, an older session, [results.md §2.8](results.md)): Micrometer with the Prometheus endpoint `mm` +7.6% against the agent's metrics `otelm` +7.0% (the same within the spread), the embedded Micrometer that nothing exposes `legacy` +5.1%, and the **bridge** `mm+otelm` +16.5% (about the sum of both). All the Micrometer cost was in the request threads (the per-thread run), scraping under 1 µs per request. The contract (76 Micrometer metric names, 144 series) is in [contracts.md](contracts.md). Not measured: Micrometer at the small rates and at 0 req/s, and the comparison in one consistent scrape-mode session.
+
+**The overlay mode (agent on top of Micrometer).** The OTel Java agent has an opt-in Micrometer bridge, `-Dotel.instrumentation.micrometer.enabled=true` (off by default; the harness has it as `MM=1 OTEL=1`): it registers an OpenTelemetry registry in Micrometer's global registry, so every Micrometer meter (Spring Boot's `http.server.requests`, `jvm.*`, Tomcat, Hikari, logback and others) is also recorded in the agent's SDK and exported by the agent's exporter (here the Prometheus endpoint on :9464), next to the agent's own instrumentation. Consequences to measure: the cost of both recordings (about the sum at 40%), and **duplicated metrics** (for example `http.server.requests` from Micrometer and `http.server.request.duration` from the agent, the JVM metrics twice) in the captured-metrics table. A newer experimental option for JVM metric ownership exists in the agent's repository (pull request 20346; its status in a release is unverified). Which further agent options make sense (naming mode, histogram handling) is checked against the agent's documentation before the run; only the enable flag was verified.
+
+**Existing Micrometer measurements, to be merged into the same chapter (user, 2026-10-18).** The final result is one chapter "Micrometer against the agent" in `results.md` that replaces §2.8 and takes the Micrometer parts of §2.2, §2.6 and §2.7; the older numbers stay, marked as an older session, next to the new rates:
+
+| Existing | Where it is now | Content | Used in the merged chapter |
+|---|---|---|---|
+| CPU at 20 / 40 / 60% | §2.8 table, `raw/cost/stats.md` | `legacy` (embedded, nothing exposed) +5.1%, `mm` +7.6%, `otelm` +7.0%, `tr` +11.5%, the bridge `mm+otelm` +16.5% (two to three repetitions, 2026-10-14) | the high-rate end of the hardware comparison (40% = 3,440 req/s), next to the new 1 to 1000 req/s |
+| User and kernel time | §2.8 table, Figure 11 | all variants cost user time only (+19 to +42 µs per request) | kept as is; the new runs add user / kernel at each rate |
+| Cost by thread group | §2.8 table, Figure 12 | all the Micrometer and agent metrics cost sits in the Tomcat request threads (+20 to +26 µs); scraping under 1 µs per request | evidence for narrative 7 (hooks 80%, scraping 5%); extended by the JFR runs |
+| Storage off / on | §2.8, Figure 13 | the bridge with the stub +17.5% / +15.5%, with VictoriaMetrics +20.7% / +17.4%; remote write 522 B/s in both | kept |
+| Series and bytes per scrape | §2.7 table | Micrometer 144 series, 20 KB, 185 B/s to the store; the bridge 510 series, 112 KB, 522 B/s; agent 195 series, 53 KB | the volume rows of the comparison |
+| Contract differences | §2.2 reading, `contracts.md` | the agent follows semconv, Micrometer has its own naming (76 names); errors: `error_type` against exception class and `outcome`; histograms: agent buckets against none, the bridge turns summaries into more series | the first rows and the notes of the three-column table |
+| Volumetrics | §2.6 | independent of load, driven by routes and labels | cross-reference |
+
+The raw data are in `raw/cost/all`, `raw/runs-first-matrix`, `raw/contracts` and `raw/parts`; the fragment is `scripts/gen/results_micrometer.md` (generated by `scripts/build_doc09.py` and the older campaign scripts); the merge rewrites that fragment so that one table per question (captured metrics; series and bytes; CPU by rate; thread groups; storage) has the old and the new rows, each row labelled with its session (2026-10-14 older, scrape-mode session of 2026-10-17 and later).
+
+**Variants (Java; the clean jar for `s1`, the Micrometer jar `app09` for the others; all scraped by VMAgent every 30 s).**
+
+| Variant | What it is |
+|---|---|
+| `s1` | clean service (no Micrometer, no agent): the baseline |
+| `s4` | agent metrics, scenario 4 (exists: E2 at 1, 10, 100, 1000 req/s, E3-mini at 0 req/s) |
+| `m4` | **Micrometer instead of the agent**: the Micrometer jar with the Prometheus endpoint `/actuator/prometheus`, no agent, VMAgent scrapes it |
+| `m4n` | Micrometer, nobody scrapes it (recording without serving; the cost of the embedded Micrometer) |
+| `mo` | **overlay**: the Micrometer jar with the agent and the bridge; VMAgent scrapes the agent's endpoint only (new switch `MM_SCRAPE=0` for the Micrometer endpoint) |
+
+**Run options** (8.5 min per run with the E2 protocol: 180 s warm-up, the first 120 s of it at 1000 req/s, 300 s window, counting proxies; 0 req/s and short runs 5.2 min as in E3-mini).
+
+| Option | Content | Runs | Time |
+|---|---|---|---|
+| **A (recommended): the E2 protocol, E2 baseline reused** | `m4` and `mo` at 1, 10, 100, 1000 req/s, 2 repetitions (16 runs); at 0 req/s one short run each (2); `m4n` at 0 and 1000 req/s, one run each (2); JFR runs of `m4` and `mo` at 1000 req/s (2) | 22 | about 3.1 h |
+| B: one consistent session | A plus `s1` and `s4` at all rates in the same session (2 repetitions, 20 more runs) | 42 | about 5.6 h |
+| C: the minimum of item 7 | `m4` only, at 0, 1, 10, 100, 1000 req/s, 2 repetitions (the agent from E2 and E3-mini) | 10 | about 1.4 h |
+
+A reuses `s1` and `s4` of E2 (same protocol, same harness; differences between sessions below about 3 percentage points are not resolved, and at the low rates the absolute numbers are a few millicores, so the cross-session error does not matter there). B removes that doubt at the cost of 2.5 h.
+
+**What is produced.** (1) The **captured-metrics table** (three columns: metric (attribute), agent, Micrometer; a fourth column for the overlay where it differs), built from the scrapes. The Micrometer scrapes of the first campaign already exist (`raw/contracts`, the `mm` runs) and so does the agent's scrape of `s4`, so a script `scripts/overlap_mm09.py` (like `overlap_attrs09.py`: logical metrics and attribute keys per source, with the Euler circles as for eBPF) can be written and run on existing data without any run. (2) The **hardware comparison** per rate: CPU in millicores and as percent of the clean service, memory, bytes, `s4` against `m4` against `mo`; figures with the layout of the small-rates figures. (3) **Recording against serving for Micrometer** by the no-scraper difference (`m4n`) and by the JFR classifier extended with `io.micrometer` (recording) and the actuator endpoint / `PrometheusMeterRegistry.scrape` (serving), to check narrative 7 (internal calls about 80%, scraping about 5%). Our E3-mini result for the agent is 86% to 89% hooks and under 3% serving at 1000 req/s, with the qualification that serving is a per-scrape cost (6 to 9 ms in the JVM) that shows at idle and with fast scrapes.
+
+**Preparation (part of the approval).** In `run-one09b.sh`: `MM_SCRAPE=0` (do not scrape the Micrometer endpoint in the overlay variant); the variants in a new campaign script `campaign-mm-java09.sh`; smoke of `m4`, `m4n`, `mo` at 1 and 1000 req/s (60 + 60 s, about 15 min); the classifier extension; `analyze_low09.py` already takes extra run directories. About 1 h of work before the first run.
+
+**Risks.** The Micrometer jar differs from the clean jar by more than Micrometer (the actuator and the classpath; [results.md §2.8](results.md) notes the jar counts), so the extra of `m4` over `s1` includes that; `m4n` (the embedded Micrometer with nothing scraped) shows how much of it is the always-on recording. The bridge may double metrics and cost; this is a result, not a defect.

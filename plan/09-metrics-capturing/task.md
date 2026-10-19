@@ -28,8 +28,16 @@ For all our measurements and comparisons we assume that Beyla doesn't inject its
 4. We need to compare all means of metrics capturing in terms of HW as we did for tracing
 5. We need to perform a dedicated HW (and network traffic) comparison of scraping mode with otel-collector: push and pull mode. It should be tested on java with metrics-only mode.
 6. In all our previous experiments there was a huge rate of requests, so huge traces flow- 15k RPS. So metrics amount is negligible. So we got a results that metrics cost almost nothing compared to traces. While in some cases there are almost idle services that serve 1, 10, 100 rps. Traces traffic is a function of traffic, while metrics traffic is near-constant. We should compare traces and metrics balance for such small traffic values. 
-   * For metrics there are two logical blocks during collection - collect primary data by listening method calls and responding /metrics API called by scraper. We need to split CPU time by these categories 
+   * For metrics there are two logical blocks during collection - collect primary data by the listening method calls and responding /metrics API called by scraper. We need to split CPU time by these categories 
    * For the metrics it is useful to collect data also at 0 rps to understand what the impact from pure scraping is
+7. We should compare agent mode for metrics with Micrometer. Scenario 4, but Micrometer instead on agent on 0,1,10,100,1000 rps. We should compare:
+    * HW: Micrometer to Agent
+    * Captured metrics and attributes. Three columns in a table: 
+      * metric (attribute) 
+      * if is captured by the agent 
+      * if is captured by Micrometer
+    * Finally-total value of overlap
+8. The same for GoLang-we should take the most common in a Go metrics framework and compare it against agent. 
 
 Finally, in terms of performance and captured data, we need to compare the following scenarios (note that if there is only eBPF in scenario-no agent should be injected. In all modes metrics should be captured by vmagent and otel-collector by scraping mode. Microservice shouldn't push metrics to collector :
 

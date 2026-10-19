@@ -293,6 +293,23 @@ footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);font-fa
   </figure>
 </section>
 
+<section id="micrometer">
+  <div class="sec-head"><div class="sec-n">02c</div><h2>Micrometer, the agent, or both</h2></div>
+  <div class="prose"><p class="lede">A Spring service often has Micrometer already. We measured it instead of the agent, and under the agent.</p></div>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · Java scenario 4 · 0, 1, 10, 100, 1000 req/s · same session · scrape every 30 s</span>
+      <span class="p-title">Extra CPU: agent metrics, Micrometer, both</span></div></div>
+    <div class="p-body"><img class="shot" alt="Extra CPU in millicores and in percent of the clean service for the agent's metrics, Micrometer and the overlay, per request rate" src="metrics-micrometer.png"></div>
+    <figcaption><b>The same cost:</b> at 1000 req/s Micrometer adds 33 ± 4 millicores and the agent's metrics 30 ± 1 (7.9 % and 7.0 %); at 1 to 100 req/s they differ by less than a millicore, and most of that is VMAgent. <b>Both together cost the sum:</b> 65 millicores (15 %). <b>The cost is the recording</b> (at least 97 %); answering the scraper is 0 to 3 %, 0.02 % of the profile samples.</figcaption>
+  </figure>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · scrapes at 1000 req/s</span>
+      <span class="p-title">What each of them captures</span></div></div>
+    <div class="p-body"><img class="shot" alt="Metric names captured by the agent and by Micrometer: the same name, the same thing under another name, and names per area" src="metrics-micrometer-captured.png"></div>
+    <figcaption>The agent exposes 20 metric names (semantic conventions, <code>http_route</code>, <code>http_response_status_code</code>), Micrometer 74 (own naming, <code>uri</code>, <code>status</code>, <code>outcome</code>); only 2 names are identical, but every agent metric has a counterpart under another name (20 agent names match 33 of Micrometer's 74). Micrometer also covers executor, Tomcat, Spring Data, Logback and disk. With the agent on top of Micrometer the store gets 92 names and 365 series, the memory metric under two sets of attributes. Micrometer adds 5 to 15 MB, the agent 57 to 83 MB; Micrometer sends 3 times more bytes (its endpoint is not compressed).</figcaption>
+  </figure>
+</section>
+
 <!-- ===================== 03 =====================
 <section id="overlap">
   <div class="sec-head"><div class="sec-n">03</div><h2>Agent and eBPF capture almost different things</h2></div>
