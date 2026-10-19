@@ -22,6 +22,9 @@ const MEASURE = parseInt(__ENV.MEASURE || '60');
 const WINDOW = Math.min(parseInt(__ENV.WINDOW || '60'), MEASURE);
 const MODE = __ENV.MODE || 'open';
 const VUS = parseInt(__ENV.VUS || '64');
+// Task 09 small rates: WARMRATE (req/s) held until WARMHI seconds, then RATE (0 = idle) for the rest; unset = the profile below.
+const WARMRATE = parseInt(__ENV.WARMRATE || '0');
+const WARMHI = parseInt(__ENV.WARMHI || '0');
 
 // Read-only mix: writes would grow the H2 database during a 30 min run and make runs drift.
 const MIX = [
@@ -45,7 +48,7 @@ function pick() {
 // VU pool: at ~1 ms latency the steady state needs < 50 VUs. The cap keeps a stalled app from making k6 open
 // thousands of connections (WSL mirrored networking allows only 4096 ephemeral ports per source address);
 // if the app cannot keep up, k6 drops iterations instead, which shows as a request shortfall per window.
-const PRE_VUS = Math.max(50, Math.ceil(RATE / 20));
+const PRE_VUS = Math.max(50, Math.ceil(Math.max(RATE, WARMRATE) / 20));
 const MAX_VUS = 1000;
 // Ramp: half the warmup, at most 120 s (JIT settles within ~60 s; the rest of the warmup runs at full RATE).
 const RAMP = Math.max(1, Math.min(120, Math.floor(WARMUP / 2)));
@@ -54,12 +57,19 @@ const load = MODE === 'closed'
   ? { executor: 'constant-vus', vus: VUS, duration: `${WARMUP + MEASURE}s` }
   : {
       executor: 'ramping-arrival-rate',
-      startRate: Math.max(1, Math.floor(RATE / 10)),
+      startRate: Math.max(1, Math.floor((WARMRATE > 0 ? WARMRATE : RATE) / 10)),
       timeUnit: '1s',
-      stages: [
-        { target: RATE, duration: `${RAMP}s` },
-        { target: RATE, duration: `${WARMUP - RAMP + MEASURE}s` },
-      ],
+      stages: WARMRATE > 0 && WARMHI > 30
+        ? [
+            { target: WARMRATE, duration: '30s' },
+            { target: WARMRATE, duration: `${WARMHI - 30}s` },
+            { target: RATE, duration: '1s' },
+            { target: RATE, duration: `${WARMUP + MEASURE - WARMHI - 1}s` },
+          ]
+        : [
+            { target: RATE, duration: `${RAMP}s` },
+            { target: RATE, duration: `${WARMUP - RAMP + MEASURE}s` },
+          ],
       preAllocatedVUs: PRE_VUS,
       maxVUs: MAX_VUS,
     };

@@ -1,0 +1,563 @@
+<title>The Price of a Metric</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column with full-width figure panels, the same family as "The Price of a Span":
+   agent blue, eBPF green, OTel Collector amber, VMAgent violet. */
+:root{
+  color-scheme: light;
+  --ground:#eef1f5; --surface:#fbfcfd; --surface-2:#f4f6f9;
+  --ink:#0e1319; --ink-2:#4d5766; --muted:#7e8998;
+  --grid:#e3e7ee; --rule:#c8cfda; --hair:rgba(14,19,25,.10);
+  --agent:#2a78d6; --ebpf:#1baf7a; --coll:#eda100; --vma:#6250d6; --base:#b3b2ad;
+  --critical:#d03b3b; --good:#0ca30c; --warning:#c98900;
+  --band-hot:rgba(208,59,59,.085); --band-ok:rgba(12,163,12,.065);
+  --shadow:0 1px 2px rgba(14,19,25,.05), 0 6px 20px -12px rgba(14,19,25,.18);
+  --display:"Archivo","Archivo Narrow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Source Serif 4","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#090c11; --surface:#151a22; --surface-2:#1b2230;
+    --ink:#f3f6fa; --ink-2:#a9b4c3; --muted:#7c8796;
+    --grid:#242b36; --rule:#333c4a; --hair:rgba(243,246,250,.11);
+    --agent:#3987e5; --ebpf:#199e70; --coll:#f0ab1a; --vma:#8a7cf0; --base:#6d6c68;
+    --critical:#e05b5b; --good:#2fbf4a; --warning:#fab219;
+    --band-hot:rgba(224,91,91,.11); --band-ok:rgba(12,163,12,.08);
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -14px rgba(0,0,0,.8);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#090c11; --surface:#151a22; --surface-2:#1b2230;
+  --ink:#f3f6fa; --ink-2:#a9b4c3; --muted:#7c8796;
+  --grid:#242b36; --rule:#333c4a; --hair:rgba(243,246,250,.11);
+  --agent:#3987e5; --ebpf:#199e70; --coll:#f0ab1a; --vma:#8a7cf0; --base:#6d6c68;
+  --critical:#e05b5b; --good:#2fbf4a; --warning:#fab219;
+  --band-hot:rgba(224,91,91,.11); --band-ok:rgba(12,163,12,.08);
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -14px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1140px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 96px}
+@media (min-width:700px){.wrap{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}}
+
+header.mast{padding-block:56px 30px;border-bottom:1px solid var(--rule)}
+.eyebrow{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(2.35rem,6vw,4.1rem);line-height:.98;letter-spacing:-.025em;margin:.28em 0 0;text-wrap:balance;max-width:20ch}
+.standfirst{font-size:1.2rem;line-height:1.55;color:var(--ink-2);max-width:64ch;margin:20px 0 0}
+.standfirst b{color:var(--ink);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));margin:34px 0 0;border-top:1px solid var(--hair)}
+.fact{padding:14px 18px 14px 0;border-right:1px solid var(--hair);min-width:0}
+.fact:last-child{border-right:0}
+.fact dt{font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:0 0 5px}
+.fact dd{margin:0;font-family:var(--mono);font-size:13.5px;color:var(--ink);line-height:1.45}
+.fact dd .sub{color:var(--ink-2)}
+
+.verdict{margin:44px 0 0;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:34px;align-items:start}
+@media (max-width:860px){.verdict{grid-template-columns:1fr;gap:26px}}
+.hero{background:var(--surface);border:1px solid var(--hair);border-radius:3px;padding:26px 24px 22px;box-shadow:var(--shadow);border-top:3px solid var(--agent)}
+.hero .h-lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);line-height:1.5}
+.hero .h-num{font-family:var(--display);font-weight:700;font-size:4.4rem;line-height:.92;letter-spacing:-.035em;margin:10px 0 6px;color:var(--agent)}
+.hero .h-sub{font-size:.95rem;line-height:1.5;color:var(--ink-2);margin:0}
+.hero .h-sub b{color:var(--ink);font-weight:600}
+.answers{display:flex;flex-direction:column}
+.ans{display:grid;grid-template-columns:30px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--hair)}
+.ans:first-child{padding-top:0}
+.ans:last-child{border-bottom:0}
+.ans .q{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);padding-top:5px}
+.ans h3{font-family:var(--display);font-weight:600;font-size:1.12rem;letter-spacing:-.012em;margin:0 0 5px}
+.ans p{margin:0;font-size:1rem;line-height:1.55;color:var(--ink-2)}
+.ans p b{color:var(--ink);font-weight:600}
+.tag{display:inline-flex;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:2px 7px;border-radius:2px;vertical-align:2px;margin-left:8px}
+.tag.ok{background:var(--band-ok);color:var(--good);border:1px solid var(--good)}
+.tag.hot{background:var(--band-hot);color:var(--critical);border:1px solid var(--critical)}
+
+section{padding-top:60px}
+.sec-head{display:grid;grid-template-columns:30px minmax(0,1fr);gap:16px;margin-bottom:8px}
+.sec-n{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);padding-top:9px}
+h2{font-family:var(--display);font-weight:700;font-size:clamp(1.5rem,3.1vw,2.05rem);letter-spacing:-.022em;line-height:1.12;margin:0;text-wrap:balance;max-width:28ch}
+.prose{max-width:66ch;margin-left:46px}
+@media (max-width:640px){.prose{margin-left:0}.sec-head{grid-template-columns:1fr}.sec-n{display:none}}
+.prose p{margin:14px 0}
+.prose b{font-weight:600}
+.lede{font-size:1.1rem;color:var(--ink-2)}
+code{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:.1em .35em;border-radius:2px;border:1px solid var(--hair)}
+
+figure.panel{margin:26px 0 0;background:var(--surface);border:1px solid var(--hair);border-radius:3px;box-shadow:var(--shadow);overflow:hidden}
+.p-head{padding:16px 20px 12px;border-bottom:1px solid var(--hair);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between}
+.p-head > div{min-width:0}
+.p-src{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.p-title{font-family:var(--display);font-weight:600;font-size:1.06rem;letter-spacing:-.012em;display:block;color:var(--ink)}
+.p-body{padding:16px 20px 6px;position:relative}
+.p-plot{position:relative;overflow-x:auto}
+.p-plot svg{display:block;width:100%;height:auto;min-width:560px}
+figcaption{padding:2px 20px 18px;font-size:.93rem;line-height:1.52;color:var(--ink-2);max-width:80ch}
+figcaption b{color:var(--ink);font-weight:600}
+.shot{display:block;width:100%;height:auto;border-radius:2px;background:#fcfcfa}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 20px 0;align-items:center}
+.lg{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;color:var(--ink-2);white-space:nowrap}
+.lg svg{flex:none}
+.ctrls{display:flex;flex-wrap:wrap;gap:6px}
+.tbtn{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--hair);border-radius:2px;padding:5px 10px;cursor:pointer}
+.tbtn:hover{color:var(--ink);border-color:var(--rule)}
+.tbtn[aria-pressed="true"]{color:var(--surface);background:var(--ink);border-color:var(--ink)}
+.tbtn:focus-visible{outline:2px solid var(--agent);outline-offset:2px}
+.tview{padding:2px 20px 18px}
+table.dt{border-collapse:collapse;font-family:var(--mono);font-size:11px;width:100%;font-variant-numeric:tabular-nums}
+table.dt th,table.dt td{padding:5px 8px 5px 0;text-align:right;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
+table.dt th:first-child,table.dt td:first-child{text-align:left}
+table.dt thead th{color:var(--muted);font-weight:500;letter-spacing:.05em;text-transform:uppercase;font-size:10px;border-bottom:1px solid var(--rule)}
+table.dt td{color:var(--ink-2)}
+table.dt td:first-child{color:var(--ink)}
+
+.tip{position:absolute;pointer-events:none;opacity:0;transition:opacity .09s;z-index:5;background:var(--surface);border:1px solid var(--rule);border-radius:3px;box-shadow:0 4px 16px -6px rgba(0,0,0,.35);padding:8px 10px;min-width:190px;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--ink-2)}
+.tip.on{opacity:1}
+.tip .t-x{color:var(--ink);font-weight:600;margin-bottom:5px;display:block;border-bottom:1px solid var(--hair);padding-bottom:4px}
+.tip .t-r{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.tip .t-r i{width:9px;height:9px;border-radius:2px;flex:none;display:inline-block;margin-right:6px}
+.tip .t-r b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--hair);border:1px solid var(--hair);border-radius:3px;overflow:hidden;margin:26px 0 0}
+.st{background:var(--surface);padding:15px 16px;min-width:0}
+.st .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px;line-height:1.45}
+.st .v{font-family:var(--display);font-weight:600;font-size:1.72rem;letter-spacing:-.02em;line-height:1;color:var(--ink)}
+.st .v.bad{color:var(--critical)}
+.st .n{font-size:.86rem;color:var(--ink-2);display:block;margin-top:6px;line-height:1.4}
+
+.note{margin:26px 0 0;padding:16px 18px;background:var(--surface);border:1px solid var(--hair);border-left:3px solid var(--agent);border-radius:0 3px 3px 0;font-size:.97rem;line-height:1.56;color:var(--ink-2);max-width:78ch;box-shadow:var(--shadow)}
+.note b{color:var(--ink);font-weight:600}
+.note.warn{border-left-color:var(--warning)}
+.note .nh{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:7px}
+
+ol.recs{list-style:none;padding:0;margin:26px 0 0;counter-reset:r}
+ol.recs li{counter-increment:r;display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--hair)}
+ol.recs li:last-child{border-bottom:0}
+ol.recs li::before{content:counter(r,decimal-leading-zero);font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);padding-top:4px}
+ol.recs h4{font-family:var(--display);font-weight:600;font-size:1.04rem;margin:0 0 4px;letter-spacing:-.01em}
+ol.recs p{margin:0;font-size:.98rem;line-height:1.55;color:var(--ink-2)}
+ol.recs p b{color:var(--ink);font-weight:600}
+
+.wide{overflow-x:auto;margin:22px 0 0;border:1px solid var(--hair);border-radius:3px;background:var(--surface);box-shadow:var(--shadow)}
+table.ref{border-collapse:collapse;width:100%;font-size:.92rem;table-layout:auto}
+table.ref th,table.ref td{padding:9px 12px;overflow-wrap:anywhere;text-align:left;border-bottom:1px solid var(--hair);vertical-align:top}
+table.ref thead th{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
+table.ref tbody tr:last-child td{border-bottom:0}
+table.ref td:first-child{font-family:var(--mono);font-size:.8rem;color:var(--ink);overflow-wrap:anywhere}
+table.ref td{color:var(--ink-2)}
+table.ref td b{color:var(--ink);font-weight:600}
+table.num td{font-family:var(--mono);font-size:.84rem;font-variant-numeric:tabular-nums}
+table.num td.hot{color:var(--critical);font-weight:600}
+table.ref td.y{color:var(--good);font-weight:600;text-align:center;width:4.5rem}
+table.ref td.n{color:var(--muted);text-align:center;width:4.5rem}
+table.ref th.c{text-align:center}
+
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:22px}
+@media (max-width:1000px){.duo{grid-template-columns:1fr}}
+.duo .wide{margin-top:0}
+details.more{margin:18px 0 0}
+details.more summary{cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+details.more summary:focus-visible{outline:2px solid var(--agent);outline-offset:2px}
+
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.7}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <div class="eyebrow">OpenTelemetry metrics · hardware overhead · task 09</div>
+  <h1>The Price of a Metric</h1>
+  <p class="standfirst">What it costs in CPU, memory, latency and bytes to capture <b>metrics</b> next to traces, with the
+  <b>OTel agent</b>, with <b>eBPF</b> (Grafana Beyla, from outside the process), and what the next hop costs:
+  <b>VMAgent</b> against the <b>OTel Collector</b>. One Java and one Go service at 40 % load, metrics always scraped.
+  The numbers are extra cost over the same service with nothing captured.</p>
+  <dl class="facts">
+    <div class="fact"><dt>Services</dt><dd>PetClinic (Java)<br><span class="sub">product-catalog (Go, gRPC + SQL)</span></dd></div>
+    <div class="fact"><dt>Load</dt><dd>40 % of capacity<br><span class="sub">3,440 and 15,600 req/s</span></dd></div>
+    <div class="fact"><dt>Runs</dt><dd>3 repetitions<br><span class="sub">interleaved, scraped every 30 s</span></dd></div>
+    <div class="fact"><dt>Versions</dt><dd>Agent 2.31.1 · Beyla 3.36.0<br><span class="sub">VMAgent 1.154 · Collector 0.162</span></dd></div>
+    <div class="fact"><dt>Store</dt><dd>VictoriaMetrics<br><span class="sub">remote write, Prometheus protocol</span></dd></div>
+  </dl>
+</header>
+
+<div class="verdict">
+  <div class="hero">
+    <span class="h-lab">Agent metrics on top of agent traces<br>Java · Go, extra CPU per request</span>
+    <div class="h-num">≈ 0</div>
+    <p class="h-sub">With the agent already tracing, its metrics add <b>−1.0 µs (Java) and +1.3 µs (Go)</b> per
+    request: the same instrumentation does both. Metrics alone cost +8 % and +6 %.</p>
+  </div>
+  <div class="answers">
+    <div class="ans"><div class="q">Q1</div><div>
+      <h3>Are metrics expensive next to traces?<span class="tag ok">No</span></h3>
+      <p>Traces are <b>8 to 13 MB/s</b> from one service; the metrics are <b>0.2 to 0.3 KB/s</b>, 30,000 to 50,000
+      times less. At this load the traces decide what the collector and the network carry.</p></div></div>
+    <div class="ans"><div class="q">Q2</div><div>
+      <h3>eBPF for the same metrics?<span class="tag hot">+10 % Java · +34 % Go</span></h3>
+      <p>The same request metrics from outside the service, but the probes run in the service's own threads. Memory is
+      a fixed <b>230 MB (Java) to 300 MB (Go)</b> per host. It pays back for services that cannot take an agent, and
+      for the few things only the kernel sees.</p></div></div>
+    <div class="ans"><div class="q">Q3</div><div>
+      <h3>VMAgent or the OTel Collector?<span class="tag ok">VMAgent for metrics</span></h3>
+      <p>For 1,000 processes VMAgent needs <b>3 to 8× less CPU, 6 to 8× less memory</b> and sends <b>1.65 to 2.8×
+      fewer bytes</b> to the store, and it keeps data through a store outage. The Collector stays for traces.</p></div></div>
+    <div class="ans"><div class="q">Q4</div><div>
+      <h3>What if the service is almost idle?<span class="tag ok">Traces still dominate</span></h3>
+      <p>Down to <b>1 request per second</b> the traces are 87 to 93 % of the bytes and cost <b>1 to 3 times</b> the metrics in CPU. Both are tiny: 0.3 to 5 millicores at 1 req/s.</p></div></div>
+  </div>
+</div>
+
+<!-- ===================== 01 ===================== -->
+<section id="cost">
+  <div class="sec-head"><div class="sec-n">01</div><h2>What capturing costs, by who captures it</h2></div>
+  <div class="prose"><p class="lede">Six ways to capture, per language. Pick the measure and the service; hover a bar for
+  the split. CPU is per request over the clean service (Java 381 µs, Go 169 µs).</p></div>
+
+  <figure class="panel" id="figCost">
+    <div class="p-head">
+      <div><span class="p-src">task 09 · 40 % load · variant − clean baseline · 3 repetitions</span>
+        <span class="p-title" id="costTitle">Extra CPU per request, % of the clean service</span></div>
+      <div class="ctrls" role="group" aria-label="Measure" id="ctrlM">
+        <button class="tbtn" data-m="cpu_pct" aria-pressed="true">CPU %</button>
+        <button class="tbtn" data-m="cpu_us" aria-pressed="false">CPU µs</button>
+        <button class="tbtn" data-m="ram" aria-pressed="false">RAM MB</button>
+        <button class="tbtn" data-m="lat" aria-pressed="false">Latency ms</button>
+      </div>
+      <div class="ctrls" role="group" aria-label="Service" id="ctrlL">
+        <button class="tbtn" data-l="java" aria-pressed="true">Java</button>
+        <button class="tbtn" data-l="go" aria-pressed="false">Go</button>
+        <button class="tbtn" id="btnTable" aria-pressed="false">Table</button>
+      </div>
+    </div>
+    <div class="legend" id="lgCost"></div>
+    <div class="p-body"><div class="p-plot" id="plotCost"></div></div>
+    <figcaption id="capCost"></figcaption>
+    <div class="tview" id="tCost" hidden></div>
+  </figure>
+
+  <ol class="recs">
+    <li><div><h4>Metrics ride on the traces</h4><p>Agent traces cost <b>14.5 % (Java) and 12.6 % (Go)</b>. Adding agent
+    metrics gives 14.3 % and 13.4 %: no visible difference. Agent metrics alone: 8 % and 6 %.</p></div></li>
+    <li><div><h4>eBPF costs the most where the service is cheapest</h4><p>For the same metrics: <b>10 % on Java, 34 % on Go</b>;
+    for Go traces 39 % against the agent's 13 %. Nearly all of it is kernel time inside the service's own threads.
+    The Beyla process itself adds a little.</p></div></li>
+    <li><div><h4>The collector step is invisible in CPU</h4><p>VMAgent costs <b>0.2 µs</b> per request and the Collector
+    0.5 µs for metrics. The Collector's work for traces is bigger: 4 to 11 µs per request.</p></div></li>
+    <li><div><h4>Memory is per process for the agent, per host for eBPF</h4><p>Agent: <b>66 to 76 MB</b> per JVM, 7 to 12 MB
+    per Go service. Beyla: a fixed amount per host, shared by every service on it.</p></div></li>
+    <li><div><h4>Latency follows CPU</h4><p>At 40 % load the agent adds a few hundredths of a millisecond to the median.
+    On Go the p95 grows with the CPU taken: +0.4 ms for agent traces, +2.8 ms for agent traces plus eBPF metrics, where
+    capturing takes 48 % more CPU and requests queue.</p></div></li>
+  </ol>
+</section>
+
+<!-- ===================== 02 ===================== -->
+<section id="traffic">
+  <div class="sec-head"><div class="sec-n">02</div><h2>Traces are the traffic, metrics are the noise</h2></div>
+  <div class="prose"><p class="lede">A trace is one record per span and grows with the request rate. A metric is a fixed
+  set of series scraped every 30 s. At 3,440 and 15,600 requests per second the first is megabytes, the second a quarter
+  of a kilobyte.</p></div>
+
+  <figure class="panel" id="figTraffic">
+    <div class="p-head"><div><span class="p-src">task 09 · bytes on the wire per second · one service at 40 % load</span>
+      <span class="p-title">Traces against metrics, MB per second (linear axis)</span></div>
+      <div class="ctrls" role="group" aria-label="Service" id="ctrlT">
+        <button class="tbtn" data-l="java" aria-pressed="true">Java</button>
+        <button class="tbtn" data-l="go" aria-pressed="false">Go</button>
+      </div></div>
+    <div class="p-body"><div class="p-plot" id="plotTraffic"></div></div>
+    <figcaption>Metrics are scrape response (gzip) plus remote write to the store, drawn at a minimum height with the
+    true value above. <b>The ratio is 30,000 to 50,000 to 1.</b> For an almost idle service (1 to 100 req/s) the traces
+    shrink in proportion and the metrics do not; that balance is not measured yet.</figcaption>
+  </figure>
+</section>
+
+<section id="small">
+  <div class="sec-head"><div class="sec-n">02b</div><h2>Almost idle services</h2></div>
+  <div class="prose"><p class="lede">The traces shrink with the traffic and the metrics do not. We measured one Java and one Go service
+  down to one request per second.</p></div>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · 1, 10, 100, 1000 req/s · 2 repetitions · every hop counted</span>
+      <span class="p-title">Traces against metrics: bytes and CPU</span></div></div>
+    <div class="p-body"><img class="shot" alt="Share of the traces in the telemetry bytes and CPU of traces-only against metrics-only per rate, Java and Go" src="metrics-small-rates.png"></div>
+    <figcaption><b>Bytes:</b> traces are 93 % (Java) and 87 % (Go) of the telemetry at 1 req/s and 99.9 % at 100; metrics are a constant 0.3 KB/s. <b>CPU:</b> traces cost 1.4 to 3 times the agent's metrics at every rate; with eBPF both cost the same (the probes and the Beyla process, 1.7 to 2.9 millicores at 1 req/s). VMAgent costs a flat 0.2 (Go) to 0.8 (Java) millicores.</figcaption>
+  </figure>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · E3-mini · one repetition, short runs · agent metrics only</span>
+      <span class="p-title">Recording against serving: where the agent's metrics cost goes</span></div></div>
+    <div class="p-body"><img class="shot" alt="Agent metrics cost by stack under load for Java and Go, the idle cost by scrape setting, and the CPU per answered scrape" src="metrics-split.png"></div>
+    <figcaption><b>Under load</b> 86 % (Java) to 89 % (Go) of the agent's code is the instrumentation that listens to the method calls; recording the values is 4 to 8 %, answering the scraper under 3 %. <b>Serving</b> is a per-scrape cost that shows at idle or with a fast scrape: about 6 to 9 ms of CPU per scrape in the JVM, 1.1 ms in Go. The idle Java service uses 0.67 millicores; the agent's metrics add 0.24 without a scraper, VMAgent 0.85 more. The idle Go service uses 0.01 millicores and its agent adds almost nothing.</figcaption>
+  </figure>
+</section>
+
+<section id="micrometer">
+  <div class="sec-head"><div class="sec-n">02c</div><h2>Micrometer, the agent, or both</h2></div>
+  <div class="prose"><p class="lede">A Spring service often has Micrometer already. We measured it instead of the agent, and under the agent.</p></div>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · Java scenario 4 · 0, 1, 10, 100, 1000 req/s · same session · scrape every 30 s</span>
+      <span class="p-title">Extra CPU: agent metrics, Micrometer, both</span></div></div>
+    <div class="p-body"><img class="shot" alt="Extra CPU in millicores and in percent of the clean service for the agent's metrics, Micrometer and the overlay, per request rate" src="metrics-micrometer.png"></div>
+    <figcaption><b>The same cost:</b> at 1000 req/s Micrometer adds 33 ± 4 millicores and the agent's metrics 30 ± 1 (7.9 % and 7.0 %); at 1 to 100 req/s they differ by less than a millicore, and most of that is VMAgent. <b>Both together cost the sum:</b> 65 millicores (15 %). <b>The cost is the recording</b> (at least 97 %); answering the scraper is 0 to 3 %, 0.02 % of the profile samples.</figcaption>
+  </figure>
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · scrapes at 1000 req/s</span>
+      <span class="p-title">What each of them captures</span></div></div>
+    <div class="p-body"><img class="shot" alt="Metric names captured by the agent and by Micrometer: the same name, the same thing under another name, and names per area" src="metrics-micrometer-captured.png"></div>
+    <figcaption>The agent exposes 20 metric names (semantic conventions, <code>http_route</code>, <code>http_response_status_code</code>), Micrometer 74 (own naming, <code>uri</code>, <code>status</code>, <code>outcome</code>); only 2 names are identical, but every agent metric has a counterpart under another name (20 agent names match 33 of Micrometer's 74). Micrometer also covers executor, Tomcat, Spring Data, Logback and disk. With the agent on top of Micrometer the store gets 92 names and 365 series, the memory metric under two sets of attributes. Micrometer adds 5 to 15 MB, the agent 57 to 83 MB; Micrometer sends 3 times more bytes (its endpoint is not compressed).</figcaption>
+  </figure>
+</section>
+
+<!-- ===================== 03 =====================
+<section id="overlap">
+  <div class="sec-head"><div class="sec-n">03</div><h2>Agent and eBPF capture almost different things</h2></div>
+  <div class="prose"><p class="lede">They overlap on one metric, the request-duration histogram. Everything else is
+  specific to the source: the agent sees inside the runtime, eBPF sees the process and the wire.</p></div>
+
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · scrapes of scenario 4 (agent) and 7 (eBPF)</span>
+      <span class="p-title">Metrics and attribute keys: agent only, both, eBPF only</span></div></div>
+    <div class="p-body"><img class="shot" alt="Euler circles of the metrics and attribute keys captured by the agent, by eBPF and by both, for Java and Go" src="metrics-overlap.png"></div>
+    <figcaption>Blue: OTel agent or library. Green: eBPF (Beyla, no injected agent). Area is proportional to the count.
+    Java: 19 / 1 / 8 metrics, 12 / 4 / 14 attribute keys. Go: 11 / 1 / 7 metrics, 7 / 1 / 21 keys.
+    <b>On the shared histogram the two agree under normal load</b>: Java within 2 %, Go eBPF reads 16 to 22 % higher
+    (not explained).</figcaption>
+  </figure>
+
+  <div class="duo">
+    <div class="wide"><table class="ref">
+      <thead><tr><th>Java metric</th><th class="c">Agent</th><th class="c">eBPF</th></tr></thead>
+      <tbody>
+        <tr><td>http_server_request_duration</td><td class="y">✔</td><td class="y">✔</td></tr>
+        <tr><td>jvm_* (memory, GC, threads, classes, CPU)</td><td class="y">✔</td><td class="n">–</td></tr>
+        <tr><td>db_client_connections_* (pool)</td><td class="y">✔</td><td class="n">–</td></tr>
+        <tr><td>process_* (CPU, memory, disk, network)</td><td class="n">–</td><td class="y">✔</td></tr>
+        <tr><td>http_server_request / response_body_size</td><td class="n">–</td><td class="y">✔</td></tr>
+      </tbody></table></div>
+    <div class="wide"><table class="ref">
+      <thead><tr><th>Go metric</th><th class="c">Agent</th><th class="c">eBPF</th></tr></thead>
+      <tbody>
+        <tr><td>rpc_server_duration (eBPF: rpc_server_call_duration)</td><td class="y">✔</td><td class="y">✔</td></tr>
+        <tr><td>go_* (goroutines, memory, GC goal)</td><td class="y">✔</td><td class="n">–</td></tr>
+        <tr><td>rpc_server_request / response_size, per_rpc</td><td class="y">✔</td><td class="n">–</td></tr>
+        <tr><td>db_client_operation_duration (SQL calls)</td><td class="n">–</td><td class="y">✔</td></tr>
+        <tr><td>process_* (CPU, memory, disk, network)</td><td class="n">–</td><td class="y">✔</td></tr>
+      </tbody></table></div>
+  </div>
+  <details class="more"><summary>Attribute keys, in detail</summary>
+    <div class="duo">
+      <div class="wide"><table class="ref">
+        <thead><tr><th>Java attribute</th><th class="c">Agent</th><th class="c">eBPF</th></tr></thead>
+        <tbody>
+          <tr><td>http_request_method, http_response_status_code, http_route, url_scheme</td><td class="y">✔</td><td class="y">✔</td></tr>
+          <tr><td>network_protocol_version</td><td class="y">✔</td><td class="n">–</td></tr>
+          <tr><td>jvm_gc_name, jvm_memory_type, jvm_thread_state, pool_name</td><td class="y">✔</td><td class="n">–</td></tr>
+          <tr><td>otel_scope_name / _version / _schema_url</td><td class="y">✔</td><td class="n">–</td></tr>
+          <tr><td>process_pid, process_command, process_owner, host_name</td><td class="n">–</td><td class="y">✔</td></tr>
+          <tr><td>service_name, server_address, server_port, job, instance</td><td class="n">–</td><td class="y">✔</td></tr>
+        </tbody></table></div>
+      <div class="wide"><table class="ref">
+        <thead><tr><th>Go attribute</th><th class="c">Agent</th><th class="c">eBPF</th></tr></thead>
+        <tbody>
+          <tr><td>rpc_method</td><td class="y">✔</td><td class="y">✔</td></tr>
+          <tr><td>rpc_system, rpc_service, rpc_grpc_status_code</td><td class="y">✔</td><td class="n">–</td></tr>
+          <tr><td>rpc_system_name, rpc_response_status_code</td><td class="n">–</td><td class="y">✔</td></tr>
+          <tr><td>db_system_name, db_namespace, db_operation_name, error_type</td><td class="n">–</td><td class="y">✔</td></tr>
+          <tr><td>process_pid, process_command, service_name, server_port</td><td class="n">–</td><td class="y">✔</td></tr>
+          <tr><td>go_memory_type, otel_scope_*</td><td class="y">✔</td><td class="n">–</td></tr>
+        </tbody></table></div>
+    </div>
+  </details>
+</section>
+
+<!-- ===================== 04 ===================== -->
+<section id="whenebpf">
+  <div class="sec-head"><div class="sec-n">04</div><h2>With an agent in place, what does eBPF add?</h2></div>
+  <div class="prose"><p class="lede">The agent times a request inside the process, eBPF from the socket. So eBPF also
+  counts the time a request waits in the thread-pool queue before the handler. Under overload the agent's latency stays
+  flat while eBPF's rises. That claim comes from Grafana's demonstration; our load never queued, so it is not measured here.</p></div>
+
+  <ol class="recs">
+    <li><div><h4>Client-view latency under overload</h4><p>The one thing the agent cannot show. It matters only near saturation.</p></div></li>
+    <li><div><h4>Services that cannot take an agent</h4><p>Vendor binaries, unsupported libraries, other teams' services: the only no-code source of request metrics. This is the reason to have eBPF at all.</p></div></li>
+    <li><div><h4>Process and network metrics</h4><p><code>process_*</code> with pid, command and owner, network flows, and in Go the SQL calls. Cheaper sources exist for the host metrics (node exporter, cAdvisor).</p></div></li>
+    <li><div><h4>Both at once costs the sum, or more</h4><p>Java: <b>+18 %</b>, the sum of the agent (+8 %) and eBPF (+10 %). Go: <b>+48 %</b> against +6 % and +34 % alone, because the agent's metrics cost 22 to 24 µs instead of 10 once Beyla's probes are on the service. The same histogram is then exported twice.</p></div></li>
+    <li><div><h4>Service graph without trace sampling</h4><p>eBPF produces it for every request. With 100 % of the traces kept, spans already give it.</p></div></li>
+  </ol>
+
+  <figure class="panel">
+    <div class="p-head"><div><span class="p-src">task 09 · scenarios 16 to 18 · 40 % load · 3 repetitions</span>
+      <span class="p-title">Both capturing the metrics: measured against the sum of the single sources</span></div></div>
+    <div class="p-body"><img class="shot" alt="Measured end-to-end CPU of agent plus eBPF metrics against the sum of the single sources for Java and Go, and the latency added" src="metrics-both.png"></div>
+    <figcaption>Grey: the sum of the single-source scenarios. Right bar: measured, by area. <b>Java costs the sum</b> (70.2 against 70.5 µs). <b>Go costs 14 µs more</b> in scenarios 16 and 18 (+21 %, +18 %), about the sum with agent traces (+4 %). With 48 to 55 % extra CPU the Go service queues: p95 +3.0 to +4.1 ms.</figcaption>
+  </figure>
+
+  <div class="note"><span class="nh">What the vendors do</span>
+    <b>Grafana and OpenTelemetry</b> recommend eBPF next to the SDK for baseline request metrics and service graphs (OpenTelemetry calls it a 2026 goal).
+    <b>Datadog</b> adds eBPF for services that have no tracer and for network and security; the two produce separate metric families.
+    <b>Dynatrace</b> uses it for discovery and network, not for application metrics. With an agent in place nobody uses eBPF to measure the same request again.</div>
+</section>
+
+<!-- ===================== 05 ===================== -->
+<section id="collectors">
+  <div class="sec-head"><div class="sec-n">05</div><h2>VMAgent against the OTel Collector</h2></div>
+  <div class="prose"><p class="lede">Same endpoint, same interval, same samples. The difference is what each tool does
+  with them on the way to the store. Sized for one instance with 1,000 processes (about 200,000 series, 30 s scrape).</p></div>
+
+  <div class="stats">
+    <div class="st"><span class="k">CPU, VMAgent / Collector</span><div class="v">0.01 / 0.04</div><span class="n">cores, 3 to 8× less</span></div>
+    <div class="st"><span class="k">Memory</span><div class="v">42–145 MB</div><span class="n">Collector 340–870 MB</span></div>
+    <div class="st"><span class="k">Remote write per day</span><div class="v">12–14 GB</div><span class="n">Collector 22–30 GB</span></div>
+    <div class="st"><span class="k">5 min store outage</span><div class="v">no loss</div><span class="n">Collector loses it by default</span></div>
+  </div>
+
+  <figure class="panel" id="figColl">
+    <div class="p-head"><div><span class="p-src">task 09 · collectors.md · 1,000 processes per instance</span>
+      <span class="p-title">One instance: CPU, memory, bytes to the store (range, low to high)</span></div></div>
+    <div class="p-body"><div class="p-plot" id="plotColl"></div></div>
+    <figcaption>Light bar: high end of the measured range; solid bar: low end. VMAgent sends its own compressed protocol
+    (1.5 to 1.9× smaller) and the Collector adds <code>otel_scope_*</code> labels. <b>Pull and push cost the Collector the same
+    CPU</b>, but push moves twice the bytes.</figcaption>
+  </figure>
+
+  <div class="note"><span class="nh">Recommendation</span>
+    <b>VMAgent for metrics, the OTel Collector for traces</b>, side by side. Relabeling at the scrape costs the same in both; after the scrape VMAgent can relabel per destination, aggregate and cap series, which the Collector cannot.</div>
+</section>
+
+<footer>Not measured yet: the idle service for eBPF and for all scenarios, the recording / serving split for eBPF, and overload (queue time).
+Details: results.md, collectors.md, ebpf-positioning.md of task 09 · Java PetClinic and Go product-catalog on one WSL2 host.</footer>
+</div>
+
+<script>
+const DATA = {"java":{"base":{"cpu":380.7353,"p50":0.4443,"p95":0.6336,"rss":1373.2946},"sc":{"2":{"svc_agent":44.08,"svc_ebpf":0,"beyla":0.0,"col":11.2022,"vma":0.0,"e2e":55.2822,"rss":76.4584,"beyla_mem":0.0,"beyla_anon":0.0,"col_mem":17.09,"p50":0.0315,"p95":0.0587,"rw":0.0,"traces_bps":8441373.9302,"metrics_bps":null,"pct":14.5198},"4":{"svc_agent":31.8996,"svc_ebpf":0,"beyla":0.0,"col":-0.0011,"vma":0.2399,"e2e":32.1384,"rss":65.82,"beyla_mem":0.0,"beyla_anon":0.0,"col_mem":9.548,"p50":0.0238,"p95":0.0402,"rw":156.1117,"traces_bps":null,"metrics_bps":109.7333,"pct":8.4411},"7":{"svc_agent":0,"svc_ebpf":31.4595,"beyla":6.6914,"col":-0.0021,"vma":0.2366,"e2e":38.3854,"rss":12.5365,"beyla_mem":227.7722,"beyla_anon":49.9822,"col_mem":10.2206,"p50":0.0359,"p95":0.0419,"rw":141.628,"traces_bps":null,"metrics_bps":95.0333,"pct":10.0819},"8":{"svc_agent":42.5759,"svc_ebpf":0,"beyla":0.0,"col":11.6961,"vma":0.0,"e2e":54.272,"rss":148.0891,"beyla_mem":0.0,"beyla_anon":0.0,"col_mem":18.959,"p50":0.0292,"p95":0.0516,"rw":269.6471,"traces_bps":8441373.9302,"metrics_bps":116.4667,"pct":14.2545},"10":{"svc_agent":41.7885,"svc_ebpf":29.2641,"beyla":6.7894,"col":12.3476,"vma":0.0,"e2e":90.1896,"rss":81.0227,"beyla_mem":228.4712,"beyla_anon":50.7564,"col_mem":18.424,"p50":0.0629,"p95":0.0904,"rw":458.8509,"traces_bps":8441373.9302,"metrics_bps":110.7,"pct":23.6883}}},"go":{"base":{"cpu":168.5503,"p50":0.5377,"p95":0.9561,"rss":28.6887},"sc":{"2":{"svc_agent":17.4033,"svc_ebpf":0,"beyla":0.0,"col":3.9136,"vma":0.0,"e2e":21.3169,"rss":10.6844,"beyla_mem":0.0,"beyla_anon":0.0,"col_mem":11.5477,"p50":0.0281,"p95":0.4124,"rw":0.0,"traces_bps":11503079.9347,"metrics_bps":null,"pct":12.6472},"3":{"svc_agent":0,"svc_ebpf":46.3515,"beyla":15.8866,"col":3.1166,"vma":0.0,"e2e":65.3547,"rss":0.9941,"beyla_mem":304.9396,"beyla_anon":58.4142,"col_mem":23.6134,"p50":0.0749,"p95":0.7393,"rw":0.0,"traces_bps":12772627.2108,"metrics_bps":null,"pct":38.7746},"4":{"svc_agent":10.29,"svc_ebpf":0,"beyla":0.0,"col":-0.0,"vma":0.0161,"e2e":10.3061,"rss":7.0796,"beyla_mem":0.0,"beyla_anon":0.0,"col_mem":6.057,"p50":0.0165,"p95":0.1747,"rw":134.1533,"traces_bps":null,"metrics_bps":95.5667,"pct":6.1113},"7":{"svc_agent":0,"svc_ebpf":45.8282,"beyla":11.8384,"col":0.0007,"vma":0.0162,"e2e":57.6835,"rss":0.9877,"beyla_mem":300.3834,"beyla_anon":53.7107,"col_mem":5.3169,"p50":0.0717,"p95":0.6919,"rw":94.1745,"traces_bps":null,"metrics_bps":63.3333,"pct":34.2054},"8":{"svc_agent":18.6732,"svc_ebpf":0,"beyla":0.0,"col":3.9048,"vma":0.0,"e2e":22.5779,"rss":11.7643,"beyla_mem":0.0,"beyla_anon":0.0,"col_mem":14.8429,"p50":0.0303,"p95":0.4457,"rw":285.8552,"traces_bps":11503079.9347,"metrics_bps":95.2,"pct":13.3909},"10":{"svc_agent":18.0875,"svc_ebpf":47.4301,"beyla":12.2817,"col":3.9702,"vma":0.0,"e2e":81.7696,"rss":12.4675,"beyla_mem":300.7348,"beyla_anon":53.8097,"col_mem":15.0959,"p50":0.4396,"p95":2.7838,"rw":242.5501,"traces_bps":11503079.9347,"metrics_bps":79.7,"pct":48.4973}}}};
+const CATS = [["2","Traces\nagent"],["3","Traces\neBPF"],["4","Metrics\nagent"],["7","Metrics\neBPF"],["8","Agent traces\n+ agent metrics"],["10","Agent traces\n+ eBPF metrics"]];
+const AG = new Set(["2","4","8","10"]);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const fmt = (v,d) => (d==null ? (Math.abs(v)>=10 ? v.toFixed(0) : v.toFixed(1)) : v.toFixed(d));
+function niceMax(v){const e=Math.pow(10,Math.floor(Math.log10(v)));const f=v/e;const n=f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10;return n*e}
+let state = {m:"cpu_pct", l:"java", tbl:false, tl:"java"};
+
+function segsFor(l, key, m){
+  const d = DATA[l], s = d.sc[key], base = d.base.cpu, k = m==="cpu_pct" ? 100/base : 1;
+  if (m==="cpu_pct" || m==="cpu_us")
+    return [["agent (in the service)","--agent",s.svc_agent*k,0],["eBPF probes (in the service)","--ebpf",s.svc_ebpf*k,0],["Beyla process","--ebpf",s.beyla*k,1],["OTel Collector","--coll",s.col*k,0],["VMAgent","--vma",s.vma*k,0]];
+  if (m==="ram")
+    return [[AG.has(key)?"service RSS, agent":"service RSS, eBPF probes",AG.has(key)?"--agent":"--ebpf",Math.max(s.rss,0),0],["Beyla (process + BPF maps)","--ebpf",s.beyla_mem,1],["collector or VMAgent","--coll",Math.max(s.col_mem,0),0]];
+  return [];
+}
+function legendFor(m){
+  const items = m==="lat" ? [["p50 added","--agent",0,.45],["p95 added","--agent",0,1]] :
+    m==="ram" ? [["service RSS (agent)","--agent",0,1],["service RSS (eBPF)","--ebpf",0,1],["Beyla incl. kernel BPF maps","--ebpf",1,1],["collector or VMAgent","--coll",0,1]] :
+    [["agent (in the service)","--agent",0,1],["eBPF probes (in the service)","--ebpf",0,1],["Beyla process","--ebpf",1,1],["OTel Collector","--coll",0,1],["VMAgent","--vma",0,1]];
+  return items.map(([t,c,h,o])=>`<span class="lg"><svg width="14" height="14"><rect width="14" height="14" rx="2" fill="${h?'url(#hatchL)':css(c)}" fill-opacity="${o}" stroke="${css(c)}"/></svg>${t}</span>`).join("");
+}
+function build(){
+  const l = state.l, m = state.m, d = DATA[l];
+  const cats = CATS.filter(([k])=>d.sc[k]);
+  const W=980,H=430,L=62,R=14,T=26,B=78, pw=W-L-R, ph=H-T-B;
+  let rows = cats.map(([k,lab])=>{
+    if (m==="lat") return {k,lab,segs:[["p50 added","--agent",d.sc[k].p50,0,.45],["p95 added","--agent",d.sc[k].p95,0,1]],total:null};
+    const segs = segsFor(l,k,m); return {k,lab,segs,total:segs.reduce((a,x)=>a+x[2],0)};
+  });
+  const maxv = m==="lat" ? Math.max(...rows.map(r=>Math.max(...r.segs.map(s=>s[2])))) : Math.max(...rows.map(r=>r.total));
+  const ymax = niceMax(maxv*1.12);
+  const y = v => T + ph - v/ymax*ph;
+  const bw = pw/rows.length;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart of ${esc(m)} for ${l}">
+    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${css('--surface')}"/><line x1="0" y1="0" x2="0" y2="6" stroke="${css('--ebpf')}" stroke-width="2.2"/></pattern></defs>`;
+  const ticks = 5;
+  for(let i=0;i<=ticks;i++){const v=ymax*i/ticks, yy=y(v);
+    svg += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="${css('--grid')}"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-family="IBM Plex Mono,monospace" font-size="11" fill="${css('--muted')}">${fmt(v, ymax<10?1:null)}</text>`;}
+  svg += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="${css('--rule')}"/>`;
+  const unit = {cpu_pct:"extra CPU, % of the clean service",cpu_us:"extra CPU, µs per request",ram:"extra memory, MB",lat:"added latency, ms"}[m];
+  svg += `<text transform="translate(14 ${T+ph/2}) rotate(-90)" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="${css('--muted')}">${unit}</text>`;
+  rows.forEach((r,i)=>{
+    const cx = L + bw*i + bw/2;
+    if (m==="lat"){
+      r.segs.forEach((s,j)=>{const w=bw*.26, x=cx+(j?2:-w-2), h=Math.max(s[2],0)/ymax*ph;
+        svg += `<rect x="${x}" y="${y(Math.max(s[2],0))}" width="${w}" height="${h}" fill="${css(s[1])}" fill-opacity="${s[4]}" rx="1.5"/><text x="${x+w/2}" y="${y(Math.max(s[2],0))-5}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="${css('--ink')}">${s[2]>=0?'+':''}${s[2].toFixed(2)}</text>`;});
+    } else {
+      const w = Math.min(bw*.56,74); let up = 0; const minh = ymax*.012;
+      r.segs.forEach(s=>{ if (s[2]<=1e-9) return; const h=Math.max(s[2],minh); const hatch=s[3];
+        svg += `<rect x="${cx-w/2}" y="${y(up+h)}" width="${w}" height="${h/ymax*ph}" fill="${hatch?'url(#hatch)':css(s[1])}" stroke="${hatch?css(s[1]):css('--surface')}" stroke-width="${hatch?1.2:1}"/>`;
+        if (h/ymax*ph>16) svg += `<text x="${cx}" y="${y(up+h/2)+4}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="${hatch||s[1]==='--coll'?css('--ink'):'#fff'}">${fmt(s[2], m==='cpu_pct'||m==='cpu_us'?(s[2]<10?1:null):null)}${m==='cpu_pct'?'%':''}</text>`;
+        up += h;});
+      svg += `<text x="${cx}" y="${y(up)-6}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="600" fill="${css('--ink')}">${m==='cpu_pct'?r.total.toFixed(0)+'%':m==='ram'?r.total.toFixed(0)+' MB':'+'+r.total.toFixed(0)+' µs'}</text>`;
+    }
+    r.lab.split("\n").forEach((t,j)=>{svg += `<text x="${cx}" y="${H-B+20+j*15}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11.5" fill="${css('--ink-2')}">${esc(t)}</text>`;});
+    svg += `<rect class="hit" data-i="${i}" x="${L+bw*i}" y="${T}" width="${bw}" height="${ph+B-10}" fill="transparent"/>`;
+  });
+  svg += `</svg>`;
+  return {svg, rows, d, l, m};
+}
+function render(){
+  const b = build(), box = document.getElementById("plotCost");
+  box.innerHTML = b.svg + '<div class="tip" id="tipCost"></div>';
+  document.getElementById("lgCost").innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="hatchL" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${css('--surface')}"/><line x1="0" y1="0" x2="0" y2="5" stroke="${css('--ebpf')}" stroke-width="2"/></pattern></defs></svg>` + legendFor(state.m);
+  const name = {cpu_pct:"Extra CPU per request, % of the clean service",cpu_us:"Extra CPU per request, µs",ram:"Extra memory, MB",lat:"Latency added to the median (p50) and to the p95, ms"}[state.m];
+  document.getElementById("costTitle").textContent = (state.l==="java"?"Java: ":"Go: ") + name;
+  const base = b.d.base;
+  document.getElementById("capCost").innerHTML = state.m==="lat"
+    ? `Clean service: p50 <b>${base.p50.toFixed(2)} ms</b>, p95 <b>${base.p95.toFixed(2)} ms</b>. Latency follows the CPU the capturing takes; near capacity the same extra CPU makes requests queue and the tail grows.`
+    : state.m==="ram" ? `Hatched: Beyla's own process and the kernel memory of its BPF maps, a fixed amount per host. The agent's memory is per process and sits in the service's RSS.`
+    : `Clean service: <b>${base.cpu.toFixed(0)} µs</b> of CPU per request. Hatched green is the Beyla process; the eBPF probes run in the service's own threads. A very small value (the collector, VMAgent) is drawn at a minimum height.`;
+  const tip = document.getElementById("tipCost");
+  box.querySelectorAll(".hit").forEach(h=>{
+    h.addEventListener("mousemove",e=>{
+      const r = b.rows[+h.dataset.i], pr = box.getBoundingClientRect();
+      tip.innerHTML = `<span class="t-x">${esc(r.lab.replace("\n"," "))}</span>` + r.segs.map(s=>`<div class="t-r"><span><i style="background:${css(s[1])};opacity:${s[4]||1}"></i>${esc(s[0])}</span><b>${state.m==='cpu_pct'?s[2].toFixed(1)+'%':state.m==='cpu_us'?s[2].toFixed(1)+' µs':state.m==='ram'?s[2].toFixed(0)+' MB':s[2].toFixed(3)+' ms'}</b></div>`).join("");
+      tip.style.left = Math.min(e.clientX-pr.left+14, pr.width-210+box.scrollLeft)+"px"; tip.style.top = Math.max(e.clientY-pr.top-20,0)+"px"; tip.classList.add("on");});
+    h.addEventListener("mouseleave",()=>tip.classList.remove("on"));
+  });
+  const tv = document.getElementById("tCost");
+  tv.hidden = !state.tbl;
+  if (state.tbl){
+    const D = DATA[state.l].sc;
+    tv.innerHTML = `<table class="dt"><thead><tr><th>Scenario</th><th>CPU µs</th><th>CPU %</th><th>RAM MB</th><th>p50 ms</th><th>p95 ms</th></tr></thead><tbody>` +
+      CATS.filter(([k])=>D[k]).map(([k,lab])=>`<tr><td>${esc(lab.replace("\n"," "))}</td><td>+${D[k].e2e.toFixed(1)}</td><td>${D[k].pct.toFixed(1)}</td><td>${(D[k].rss+D[k].beyla_mem+D[k].col_mem).toFixed(0)}</td><td>+${D[k].p50.toFixed(3)}</td><td>+${D[k].p95.toFixed(3)}</td></tr>`).join("") + `</tbody></table>`;
+  }
+  document.querySelectorAll("#ctrlM .tbtn").forEach(x=>x.setAttribute("aria-pressed", x.dataset.m===state.m));
+  document.querySelectorAll("#ctrlL .tbtn[data-l]").forEach(x=>x.setAttribute("aria-pressed", x.dataset.l===state.l));
+  document.getElementById("btnTable").setAttribute("aria-pressed", state.tbl);
+}
+document.querySelectorAll("#ctrlM .tbtn").forEach(x=>x.addEventListener("click",()=>{state.m=x.dataset.m;render()}));
+document.querySelectorAll("#ctrlL .tbtn[data-l]").forEach(x=>x.addEventListener("click",()=>{state.l=x.dataset.l;render()}));
+document.getElementById("btnTable").addEventListener("click",()=>{state.tbl=!state.tbl;render()});
+
+/* traffic: traces against metrics */
+function renderTraffic(){
+  const sc = DATA[state.tl].sc, W=980,H=330,L=62,R=14,T=26,B=60,pw=W-L-R,ph=H-T-B;
+  const bars=[["Traces\nagent",sc["2"].traces_bps/1e6,"--agent"]];
+  if(sc["3"]) bars.push(["Traces\neBPF",sc["3"].traces_bps/1e6,"--ebpf"]);
+  bars.push(["Metrics\nagent",(sc["4"].metrics_bps+sc["4"].rw)/1e6,"--agent"],["Metrics\neBPF",(sc["7"].metrics_bps+sc["7"].rw)/1e6,"--ebpf"]);
+  const ymax=niceMax(Math.max(...bars.map(b=>b[1]))*1.15), y=v=>T+ph-v/ymax*ph, bw=pw/bars.length;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Traces against metrics traffic">`;
+  for(let i=0;i<=4;i++){const v=ymax*i/4;svg+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${css('--grid')}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-family="IBM Plex Mono,monospace" font-size="11" fill="${css('--muted')}">${v.toFixed(v<10?1:0)}</text>`;}
+  svg+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="${css('--rule')}"/><text transform="translate(14 ${T+ph/2}) rotate(-90)" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="${css('--muted')}">MB per second</text>`;
+  bars.forEach((b,i)=>{const cx=L+bw*i+bw/2,w=Math.min(bw*.5,110),h=Math.max(b[1],ymax*.012),lab=b[1]>=.1?b[1].toFixed(1)+" MB/s":(b[1]*1e3).toFixed(2)+" KB/s";
+    svg+=`<rect x="${cx-w/2}" y="${y(h)}" width="${w}" height="${h/ymax*ph}" fill="${css(b[2])}" rx="1.5"/><text x="${cx}" y="${y(h)-7}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="${css('--ink')}">${lab}</text>`;
+    b[0].split("\n").forEach((t,j)=>{svg+=`<text x="${cx}" y="${H-B+20+j*15}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11.5" fill="${css('--ink-2')}">${t}</text>`;});});
+  document.getElementById("plotTraffic").innerHTML=svg+"</svg>";
+  document.querySelectorAll("#ctrlT .tbtn").forEach(x=>x.setAttribute("aria-pressed",x.dataset.l===state.tl));
+}
+document.querySelectorAll("#ctrlT .tbtn").forEach(x=>x.addEventListener("click",()=>{state.tl=x.dataset.l;renderTraffic()}));
+
+/* collectors: ranges */
+function renderColl(){
+  const W=980,H=300,panels=[["CPU, cores",[.006,.014],[.03,.04],3],["Memory, MB",[42,145],[340,870],0],["Remote write, GB per day",[12.3,13.5],[22.3,30],1]];
+  const pw=W/3; let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="VMAgent against the OTel Collector">`;
+  panels.forEach((p,i)=>{const x0=i*pw+40,w=pw-60,T=44,ph=H-T-50,ymax=niceMax(p[2][1]*1.12),y=v=>T+ph-v/ymax*ph;
+    svg+=`<text x="${x0}" y="22" font-family="Archivo,sans-serif" font-weight="600" font-size="14" fill="${css('--ink')}">${p[0]}</text><line x1="${x0}" x2="${x0+w}" y1="${y(0)}" y2="${y(0)}" stroke="${css('--rule')}"/>`;
+    [[p[1],"--vma","VMAgent"],[p[2],"--coll","OTel Collector"]].forEach((r,j)=>{const cx=x0+w*(j?.74:.26),bw=w*.34,f=v=>v.toFixed(p[3]);
+      svg+=`<rect x="${cx-bw/2}" y="${y(r[0][1])}" width="${bw}" height="${(y(0)-y(r[0][1]))}" fill="${css(r[1])}" fill-opacity=".35"/><rect x="${cx-bw/2}" y="${y(r[0][0])}" width="${bw}" height="${(y(0)-y(r[0][0]))}" fill="${css(r[1])}"/><text x="${cx}" y="${y(r[0][1])-7}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="600" fill="${css('--ink')}">${f(r[0][0])} to ${f(r[0][1])}</text><text x="${cx}" y="${H-24}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11.5" fill="${css('--ink-2')}">${r[2]}</text>`;});});
+  document.getElementById("plotColl").innerHTML=svg+"</svg>";
+}
+function all(){render();renderTraffic();renderColl()}
+all();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",all);
+new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+</script>
