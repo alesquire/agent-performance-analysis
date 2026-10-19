@@ -7,4 +7,5 @@
 * [Done] [06-golang-ebpf](06-golang-ebpf)
 * [Done] [07-collector](07-collector)
 * [Done] [08-datadog](08-datadog)
-* [In Progress] [09-metrics-capturing](09-metrics-capturing)
+* [Done] [09-metrics-capturing](09-metrics-capturing)
+* [Not Started] [10-victoriametrics](10-victoriametrics)

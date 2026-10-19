@@ -1,0 +1,24 @@
+### Context
+We should make a deeper dive on VictoriaMetrics to understand its performance concerns. VictoriaMetrics is used to store metric we captured earlier in [09-metrics-capturing](../09-metrics-capturing), so the general data profile will be identical.
+During the task I'll add questions sequentially, and we'll make a test of VM (short name of VictoriaMetrics we'll use during the task) instance. The goal is to find the best practices for how to deal with attributes, metrics and indexes. 
+We should prepare a harness that will contain:
+* VictoriaMetrics
+* load generator
+* measurement tools to measure CPU, RAM and Latency and storage space usage. Note that we should measure not only physical space on disk, but also internal consumed storage, captured via API.
+
+One of the main data characteristics:
+* cardinality, so during giving a task (question), I'll give a data cardinality estimation.
+* metric retention time - how long a metric will be stored after it is discontinued
+
+Prior to doing the measurement, you should read documentation. Maybe the answer is already given
+
+Check if you need a new WSL instance to be created, or you'll reuse Java one.
+
+Volumetrics:
+* assume we have 10Gb metrics DB-generate such value
+* use Micrometer profile of metrics (number of metrics and attributes)
+* target number of services - 10k (but you should align this value to target DB size)
+
+
+### Questions
+1. I have a metric with attribute A. Now I add attribute B with value strictly equal to A (alias attribute). How it will influence the storage and CPU/Latency on read? Assume this attribute is moderate cardinality. Measure 0.1%, 1%, 10% cardinality 
