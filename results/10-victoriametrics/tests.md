@@ -18,6 +18,7 @@ Q1: a metric has attribute A; we add attribute B whose value is always equal to 
 - [4. Metrics per run](#4-metrics-per-run)
 
 ## 1. Variants and runs
+
 | Name | Labels | Runs |
 |---|---|---|
 | `q1-rN-a-C` | A only, C = 0.001 / 0.01 / 0.1 | rep 1, 2 |
@@ -29,6 +30,7 @@ Q1: a metric has attribute A; we add attribute B whose value is always equal to 
 Total 18 runs, about 13.5 min each. The incremental cost of B is "A+B minus A only" at the same C.
 
 ## 2. Run procedure
+
 | Phase | What | Duration |
 |---|---|---|
 | Start | kill stale VM, wipe data dir, start VM on CPUs 0-7 | seconds |
@@ -43,6 +45,7 @@ Analysis window for CPU and RAM: the whole phase (backfill; live 5 min = the bes
 
 ## 3. Query set
 All with explicit `start`/`end` (the series and labels APIs default to the current UTC day), cache disabled, end = end of the backfilled data, ranges ending at that time.
+
 | Name | Query | Window |
 |---|---|---|
 | `fleet_rate_status` | `sum by (status) (rate(http_server_requests_seconds_count[5m]))` | 6 h, step 5 m |
@@ -55,6 +58,7 @@ All with explicit `start`/`end` (the series and labels APIs default to the curre
 | `group_range_attr_{a,b}` | `sum by (attr_x) (rate(http_server_requests_seconds_count[5m]))` | 1 h |
 | `api_series_attr_{a,b}` | `/api/v1/series` with `{attr_x="vK"}` | 24 h |
 | `api_values_attr_{a,b}` | `/api/v1/label/attr_x/values` | 24 h |
+
 B queries run only in A+B variants; the values vK are chosen randomly with a fixed seed.
 
 ## 4. Metrics per run

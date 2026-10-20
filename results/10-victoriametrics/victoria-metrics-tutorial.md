@@ -30,6 +30,7 @@ VM stores each time series as `metric name + label set`. Two physically separate
 - [Open points to confirm in the harness](#open-points-to-confirm-in-the-harness)
 
 ## 1. Data model
+
 | Item | Fact |
 |---|---|
 | Series | metric name (`__name__` label) + label set; unique combination = one series |
@@ -44,6 +45,7 @@ VM stores each time series as `metric name + label set`. Two physically separate
 A Prometheus histogram is N+2 series per label set (`_bucket{le=..}`, `_sum`, `_count`); this is what makes Micrometer timers expensive in series count.
 
 ## 2. Ingestion
+
 | Protocol | Endpoint (single-node, port 8428) |
 |---|---|
 | Prometheus remote write | `/api/v1/write` [unverified path in this read; standard] |
@@ -128,6 +130,7 @@ Implication: **cost of a label = bytes of `name=value` in MetricName->TSID, + on
 - `-futureRetention` (min 2d) allows future timestamps.
 
 ## 7. Cardinality control
+
 | Mechanism | Detail |
 |---|---|
 | `-storage.maxHourlySeries` / `-storage.maxDailySeries` | cap *new* series per hour/day; excess dropped and logged; `-1` = track without enforcing (v1.140.0+); overshoot usually <1% |
@@ -162,6 +165,7 @@ Implication: **cost of a label = bytes of `name=value` in MetricName->TSID, + on
 10. Query limits silently truncate or fail (maxSeries, maxUniqueTimeseries); check responses for errors in the harness, not only latency.
 
 ## 10. Observability of VM itself (what the harness reads)
+
 | Quantity | Source |
 |---|---|
 | CPU, RSS | `/proc` of the VM process (cgroup), `process_cpu_seconds_total`, `process_resident_memory_bytes` |
@@ -184,6 +188,7 @@ Alias label `B == A`, V distinct values = 0.1/1/10 % of S series.
 | Ingest CPU | small increase per new series (more index entries); steady-state ~unchanged if cache hit | CPU per 100K samples/s |
 | Read by A vs by B | equal posting-list size; no difference expected for selectors; slightly larger result names | latency of `sum by (A)` vs `sum by (B)`, `/api/v1/series`, label values |
 | Dependence on V | grows with V (more keys, shorter posting lists) | 0.1 / 1 / 10 % |
+
 Decision for the real test: also vary per-day index on/off, since it multiplies the index cost per label by the number of days.
 
 ## Open points to confirm in the harness

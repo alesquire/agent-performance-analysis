@@ -22,6 +22,7 @@ related: [setup.md, tests.md, victoria-metrics-tutorial.md, ../../plan/10-victor
 - [8. Recommendations](#8-recommendations)
 
 ## 1. Answer
+
 | Question | Answer (mean of 2 repetitions; 1.44 M series, 2 days, 30 s) |
 |---|---|
 | Series count | unchanged (1 440 000) |
@@ -36,6 +37,7 @@ related: [setup.md, tests.md, victoria-metrics-tutorial.md, ../../plan/10-victor
 Absolute and percent figures: [index](images/q1-index-size.png), [index %](images/q1-index-size-pct.png).
 
 ## 2. Storage
+
 | Variant | Index MB (rep 1 / rep 2) | Sample data GB | Index B/series |
 |---|---|---|---|
 | no A, no B (reference) | 189 | 10.82 | 131 |
@@ -60,6 +62,7 @@ Takeaways:
 ![Sample data](images/q1-sample-size.png)
 
 ## 3. CPU and RAM
+
 | Variant | Backfill CPU s (rep mean) | Peak RSS MB | Live cores |
 |---|---|---|---|
 | no A, no B | 1 815 | 1 162 | 0.066 |
@@ -80,6 +83,7 @@ Takeaways:
 
 ## 4. Read latency
 Median of 60 sequential repetitions, cache off, mean of 2 repetitions of the campaign (A+B variants; B and A are queried in the same VM).
+
 | Query | by A, 0.1 / 1 / 10 % | by B, 0.1 / 1 / 10 % |
 |---|---|---|
 | instant `sum by (X) (jvm_threads_live_threads)`, ms | 9.3 / 15.4 / 18.7 | 9.3 / 15.2 / 18.0 |
@@ -108,6 +112,7 @@ Takeaways:
 The mixed 4-client load (random query out of the set, 2 min) is **not comparable between "A only" and "A+B"**: A+B variants have twice as many A/B queries in the mix, so p50/p95 and CPU differ by construction (raw values in `raw/summary.json`).
 
 ## 5. Extras: per-day index and long history
+
 | Run (C = 1 %) | Series | History | Index MB (A / A+B) | B cost | Samples GB |
 |---|---|---|---|---|---|
 | per-day index on (main) | 1.44 M | 2 days | 267 / 325 | +58 MB (+22 %) | 10.9 |

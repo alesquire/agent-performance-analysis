@@ -20,6 +20,7 @@ One VictoriaMetrics single-node process (v1.154.0) on the Java WSL distro, pinne
 - [6. Caveats](#6-caveats)
 
 ## 1. Environment
+
 | Item | Value |
 |---|---|
 | Host / VM | WSL2 `Ubuntu-24.04` (Java distro, reused), 16 vCPU, 32 GB, NAT, kernel 6.6.87.2 |
@@ -47,6 +48,7 @@ orch ..> vm : /proc CPU + RSS
 ```
 
 ## 3. Data profile
+
 | Item | Value |
 |---|---|
 | Source | `results/09-metrics-capturing/raw/contracts/mm/scrape-micrometer.txt`: 144 series, 76 names, 14 label keys of Spring PetClinic |
@@ -61,6 +63,7 @@ orch ..> vm : /proc CPU + RSS
 Choice of A scope: A and B are on **all** series (not on one metric), so the effect is large enough to be measured; per-series cost can be scaled to a smaller metric.
 
 ## 4. Measurement tools
+
 | What | How |
 |---|---|
 | CPU | `/proc/<pid>/stat` of VM per phase and every 5 s (`samples.csv`) |

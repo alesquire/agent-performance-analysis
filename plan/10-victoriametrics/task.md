@@ -21,4 +21,9 @@ Volumetrics:
 
 
 ### Questions
-1. I have a metric with attribute A. Now I add attribute B with value strictly equal to A (alias attribute). How it will influence the storage and CPU/Latency on read? Assume this attribute is moderate cardinality. Measure 0.1%, 1%, 10% cardinality 
+1. I have a metric with attribute A. Now I add attribute B with value strictly equal to A (alias attribute). How will it influence the storage and CPU/Latency on read? Assume this attribute is moderate cardinality. Measure 0.1%, 1%, 10% cardinality 
+2. Need a formula to calculate storage increase (storage itself and index) when I add a new attribute X to metric. Check if this formula could be prepared at all. Use the following input values:
+    * Number of metrics per day
+    * Retention period (how long metrics are stored)
+    * Attribute X size in bytes
+    * Number of unique values of attribute X per day

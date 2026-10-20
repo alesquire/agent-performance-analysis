@@ -6,7 +6,7 @@ related: plan/09-metrics-capturing, results/09-metrics-capturing
 # Task 10: VictoriaMetrics - status
 
 ## Summary
-Not yet started on tests. Interview with the user is in progress (started 2026-10-19). No runs approved.
+Q1 done (results/10-victoriametrics/results.md). Q2 (formula for adding attribute X) in progress: analysis from existing data and VM source; no new runs approved.
 
 ## Log (GMT+4)
 | Time | Event |
@@ -23,6 +23,10 @@ Not yet started on tests. Interview with the user is in progress (started 2026-1
 | 2026-10-19 13:06 | Main Q1 matrix done: 13 runs (rep 1 and 2 of 6 variants + reference), all ok. Early reading: B adds +54/+61/+71 MB index (+21/+23/+25 %) at 0.1/1/10 %, sample data unchanged, backfill CPU about +1 %, peak RSS +10..14 %, read latency by B = by A. Extras running (per-day index off; 1000 services x 20 days), about 1 h. results.md next. |
 | 2026-10-19 14:00 | Campaign done: 18 runs (13 main + 4 extras + none-reference counted in 13), all rc=0. Per-day index off: index 267 -> 92 MB; B costs +19..23 % of index in all setups. |
 | 2026-10-19 14:20 | results.md, setup.md, tests.md written, 15 charts in results/10-victoriametrics/images. Scratch data dirs removed from the VM. Q1 answered; waiting for the next question from the user. |
+
+| 2026-10-20 | User asked to answer Q2 (formula for storage/index increase of a new attribute X). Fitting from Q1 data and VM source first; any calibration runs need approval. |
+| 2026-10-20 | results/10-victoriametrics/results-q2.md written (draft formula: samples + index, source-derived entry families, fit on Q1, 2 charts). Per-day coefficient inconsistent (12.8 vs 3.9 B/series/day) -> calibration series (35 runs, ~2 h) proposed, awaiting approval. |
+| 2026-10-20 | User approved the Q2 calibration series ("go ahead with the tests") and asked for LaTeX formulas. vmgen extended (-step, -xmode dep/rot/indep, -xlen, -xkeylen, -xnames, -xm, -xsplit); smoke ok (72k series). Campaign scripts/campaign_q2.sh `main` (about 50 runs, index-only runs at 4 samples/series/day + E6 with real samples) started; validation batch (3 points) after the fit. |
 
 **Q1 status: done.** Answer: B adds +51/+58/+70 MB index (+20..25 %), no series/sample change, CPU ±1 %, RSS +8..15 %, read latency by B = by A.
 
