@@ -201,14 +201,46 @@ S --> I : cards with its labels\n(again on every new day)
 
 Adding the label `env` therefore changes the catalogue, not the ledger.
 
-### 11.2 Why not one card "env=prod" listing all series?
-That is what you would expect from a good catalogue, and VictoriaMetrics does have such cards: "env=prod -> series 1, 2, 3 ... 100 002". But a card for the **series itself** must also say what the series is, and answers must be fast for three different questions:
+### 11.2 Where the label text lives
+The index is the "metaspace" for labels, and a new label grows it. But it is not a dictionary "value -> short ID" in which each value is written once. The index is a single sorted list of rows, and the label text is written **inside rows of three kinds**, because VictoriaMetrics must answer three questions quickly:
 
-- show me the series with this ID (the full name, with all labels, is on that card);
-- find series by one label (`env=prod`);
-- find series by metric name plus one label (a separate, combined card, to make this common query fast).
+| Question | Row kind | What the row holds |
+|---|---|---|
+| What is series number 42? | series card | the full metric name with **all** labels, for this one series |
+| Which series have `pod=pod-17`? | label list | `pod=pod-17` followed by the numbers of all series that have it |
+| Which series of this metric have `pod=pod-17`? | combined list | metric name + `pod=pod-17` followed by the same kind of number list |
 
-So for one series the label text appears on **3 kinds of cards**, and each card is one more row in a sorted list. The 3 distinct values do not matter: 3 values or 50 000 values, every series still writes its own 3 cards.
+Samples refer to a series only by its number. The pod name is not in a sample block, which is why the sample space does not change.
+
+```plantuml
+@startuml
+skinparam shadowing false
+rectangle "Series number 42" as N
+rectangle "Series card
+http_requests{..., pod=pod-17}
+one per series" as C
+rectangle "Label list
+pod=pod-17 -> 42, 977
+one per value" as L
+rectangle "Combined list
+http_requests + pod=pod-17 -> 42, 977
+one per value" as M
+database "Samples
+numbers under series 42
+no label text" as S
+N --> C
+N --> L
+N --> M
+N --> S
+@enduml
+```
+
+What is written once and what is repeated depends on how many series share a value:
+
+- **Few values, many series** (environment: 3 values, 33 334 series each). The text `env=prod` is written once per list, which is nothing. The cost is the **series numbers** inside the lists: every series adds one number to the label list and one to the combined list. The series card also gets longer by key and value (about 11 bytes).
+- **Many values, few series each** (pod: 50 000 values, 2 series each). Each list holds two numbers, so the list is mostly overhead plus the 30-byte text, and the text is written in three places (card, label list, combined list). This is the most expensive case.
+
+So "the label text is stored once and rows refer to it" is true only for the lists, and only to the extent that series share a value. The series card always carries its own full copy, and the cards are never shared between series.
 
 ### 11.3 Why it repeats every day
 VictoriaMetrics keeps these cards twice: once for the whole month (the global catalogue) and **once per day** (the per-day catalogue). The daily one makes queries for "the last hour" fast, because they look only at today's cards and ignore a year of history. The price: a series that lives 15 days has its cards written 15 times.
@@ -251,7 +283,7 @@ The bytes of the value itself are a small part: 5 bytes of text on a card of a f
 ### 11.5 What about the samples?
 The ledger of a series is cut into **blocks** of up to 8192 numbers. A block holds time and number pairs and a small header with the series ID. A label does not appear there. A new label cannot make a number take more space.
 
-Why then did the sample space differ by +12 to +23 MB (and by -6 MB in the 1-year run)? Because the ledger is written in pieces. Incoming data goes into small files (**parts**), and in the background VictoriaMetrics **merges** them into bigger files; a merge joins the pages of the same series into full blocks. If a run stops with a few parts more or less merged, the same numbers sit in more, smaller blocks, each with its own header. That changes the size by about a percent, in either direction, whatever the labels are.
+Why then did the sample space of different runs differ by up to about 20 MB (1 %)? Because the ledger is written in pieces. Incoming data goes into small files (**parts**), and in the background VictoriaMetrics **merges** them into bigger files; a merge joins the pages of the same series into full blocks. If a run stops with a few parts more or less merged, the same numbers sit in more, smaller blocks, each with its own header. That changes the size by about a percent, in either direction, whatever the labels are.
 
 ```plantuml
 @startuml
@@ -270,11 +302,12 @@ end note
 @enduml
 ```
 
-This explanation follows from how the storage code is built. It is not yet proven for these runs, because the number of blocks was not recorded; the repeat runs record it (`parts.json`). Until then the safe statement is: **a label adds nothing to the sample space, and differences of about 1 % between runs are layout noise.**
+This is confirmed by two runs that recorded the number of blocks: one ended with 1 083 979 blocks in 8 parts, the other with 1 125 018 blocks in 9 parts, and the second used 4.1 MB more sample space, about 100 bytes per extra block. So: **a label adds nothing to the sample space, and differences of about 1 % between runs are layout noise.**
 
 ### 11.6 What to remember
 - A label costs **per series and per day**, not per distinct value: cost is about (series) x (days) x (a few bytes).
-- The length of the value matters little; the number of different values matters more, because every value gets its own group of cards.
+- The length of the value matters little; the number of different values matters more, because every value gets its own lists and every series card carries its own copy of the text.
+- The index (the label "metaspace") is the only place that grows when you add a label; the samples do not.
 - The sample space does not grow with a label.
 - The daily catalogue is the multiplier: with `-disablePerDayIndex` the same label costs 7 to 40 times less (Q2), at the price of slower queries over short time ranges.
 
