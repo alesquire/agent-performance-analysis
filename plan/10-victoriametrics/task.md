@@ -27,3 +27,7 @@ Volumetrics:
     * Retention period (how long metrics are stored)
     * Attribute X size in bytes
     * Number of unique values of attribute X per day
+3. Compute the following examples of added attribute B has the same value as A). An all scenarios there are two cases. Retention time 15 days with 30 seconds interval and retention time 1 year with interval 5 minutes:
+   1. OTEL attribute `deployment.environment.name`. Three fixed values that don't change during the retention period. Value length - 5 bytes. 100k metrics per day in timeseries
+   2. `k8s.pod.name`. 50k unique values per day. Value length - 30 bytes. 100k metrics per day in timeseries
+   3. `k8s.deployment.name` 1000 unique attributes per day. Length 15 bytes. 100k metrics per day in timeseries

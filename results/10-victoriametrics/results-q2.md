@@ -1,112 +1,127 @@
 ---
-title: "Task 10 results: Q2, formula for the storage and index growth of a new attribute X"
-role: "draft formula for the growth of VictoriaMetrics samples and indexdb when a label X is added to a metric, from documentation, the VM source and the Q1 data; list of what is still to be calibrated"
+title: "Task 10 results: Q2, how much storage does a new attribute X cost"
+role: "regression formulas with fixed coefficients for the growth of the VictoriaMetrics index and samples when a label X is added to a metric; calibration, validation and limits"
 task: 10-victoriametrics
-covers: [answer to Q2, formula, inputs and assumptions, index entry families, fit on Q1 data, open points, calibration plan]
-keywords: [VictoriaMetrics, formula, indexdb, per-day index, retention, attribute size, unique values, series multiplication, calibration]
+covers: [answer to Q2, formula, worked example, accuracy and validation, where the terms come from, rotating values, independent X, caveats, calibration runs]
+keywords: [VictoriaMetrics, formula, regression, indexdb, per-day index, retention, attribute size, unique values, cardinality, one metric]
 related: [results.md, victoria-metrics-tutorial.md, setup.md, ../../plan/10-victoriametrics/task.md]
-status: DRAFT - structure is derived, coefficients are fitted on Q1 only; calibration runs wait for approval
 ---
-# Task 10 - results: Q2, formula for adding attribute X
+# Task 10 - results: Q2, storage cost of a new attribute X
 
 ## Summary
-**Answer.** A formula can be written, but only in two parts, and the coefficients must be measured.
-1. **Samples** need one extra input that is not in your list: *what X does to the series count*. If X is a function of existing labels (alias, Q1 case) the series count is unchanged and the sample storage is unchanged (measured ±0.2 %). If X is independent and splits or multiplies series, the sample storage follows the series count: `samples = series x samples per series x bytes per sample`.
-2. **Index** is linear in the series count and the distinct values, and grows with retention: `dIndex = partitions x global(S, L, V) + days x perday(S, L, U)`. Our Q1 data fit a global part of about 15 B/series and a per-day part of 4-13 B/series/day for a 6-byte key and a 6-byte value, plus about 40 B per distinct value and index copy. The per-day part is **not constant** (12.8 B in the 2-day run, 3.9 B in the 20-day run), so a fixed per-day coefficient is wrong; this has to be calibrated against the number of days before the formula is trusted.
+**Answer.** Yes, such a formula exists. It is linear, all coefficients are fixed numbers, and you only enter your four values. For a label X that is a function of existing labels (series count does not change), with the default per-day index, the growth of the **index** is
 
-Against your four inputs: *metrics per day* and *unique values per day* are enough for the index; *retention* enters as days and as the number of monthly partitions; *size of X* enters linearly (not yet measured, only one size tested). The series multiplier is the missing fifth input.
+$$\Delta I \;=\; S\,\bigl(5.9 + 7.0\,D + 0.48\,L + 0.62\,L\,D\bigr) \;+\; 61.7\,U\,D \qquad [\text{bytes}]$$
+
+with $S$ the series of the metric that gets X ("metrics per day"), $D$ the retention in days, $L$ the size of the value of X in bytes, $U$ the distinct values of X per day. The **samples do not grow**: $\Delta_{samples}=0$ (measured: +-0.2 %).
+
+With `-disablePerDayIndex` the retention matters only through the monthly partitions:
+
+$$\Delta I_{off} \;=\; S\,\bigl(10.0 + 1.01\,L\bigr)\,\Bigl(1+\frac{D}{30}\Bigr) \qquad [\text{bytes}]$$
+
+Example: $S = 500\,000$, $D = 30$, $L = 16$, $U = 10\,000$ gives $\Delta I = 280$ MB (per-day index off: 26 MB). Accuracy: 2.9 % mean and 9 % maximum error on the 14 calibration runs; on three independent runs (new sizes, 60 days over 3 partitions) the error was +1 %, +7 % and -18 % (-2 % with the real partition count). The formula holds for the Micrometer profile of this task, VictoriaMetrics v1.154.0 single-node, one metric with X.
 
 ## Contents
-- [1. Inputs and assumptions](#1-inputs-and-assumptions)
-- [2. Formula](#2-formula)
+- [1. Formula and inputs](#1-formula-and-inputs)
+- [2. Accuracy](#2-accuracy)
 - [3. Where the terms come from](#3-where-the-terms-come-from)
-- [4. Fit on Q1 data](#4-fit-on-q1-data)
-- [5. What is not known yet](#5-what-is-not-known-yet)
-- [6. Calibration plan (needs approval)](#6-calibration-plan-needs-approval)
+- [4. Calibration charts](#4-calibration-charts)
+- [5. Other cases](#5-other-cases)
+- [6. Caveats](#6-caveats)
+- [7. Runs](#7-runs)
 
-## 1. Inputs and assumptions
+## 1. Formula and inputs
+Your inputs and how they map:
+- *Number of metrics per day* is $S$, the number of series (metric name plus label set) that get X.
+- *Retention period* is $D$, in days.
+- *Attribute X size* is $L$, bytes of the value (the key name has a weak effect: 3 to 24 bytes change the result by under 15 %, so it is ignored).
+- *Number of unique values per day* is $U$.
 
-| Symbol | Meaning | Note |
-|---|---|---|
-| N | active series per day before X ("metrics per day") | series = name + label set; not samples |
-| T | samples per series per day | 86 400 / scrape interval |
-| D | retention in days | partitions P = months touched by the retained window, about D/30 + 1 |
-| k, L | bytes of key name and of value of X | Q1 measured only k = 6, L = 5-7 |
-| U | distinct values of X per day | for a stable fleet U_ret = U, for values that rotate daily U_ret = U x D |
-| m | series multiplier: new series per old series (1 = X depends on existing labels) | **extra input**; 1 <= m <= U |
-| b | bytes per compressed sample | 1.3 B in our synthetic data; take it from your own data |
+Default per-day index (the VictoriaMetrics default):
 
-## 2. Formula
-$$S_{new} = N\,m,\qquad \Delta_{samples} = (S_{new}-N)\,T\,D\,b \quad(=0 \text{ for } m=1)$$
+$$\Delta I \;=\; S\,\bigl(5.9 + 7.0\,D + 0.48\,L + 0.62\,L\,D\bigr) \;+\; 61.7\,U\,D$$
 
-$$\Delta_{index} = \underbrace{P\,\bigl(S_{new}\,g(k,L) + U_{ret}\,v\bigr)}_{\text{global index, once per partition}} + \underbrace{D\,\bigl(S_{new}\,p(k,L) + U\,v\bigr)}_{\text{per-day index, once per day}}$$
-`g`, `p`, `v` are bytes per series (global), per series per day, per distinct value and index copy. They grow roughly linearly with `k + L`. With `-disablePerDayIndex` the second line is zero.
+Per-day index off:
 
-Draft constants from Q1 (k + L about 12 B, compressed): `g` about 15, `p` 4-13, `v` about 40. Example: 10 000 services x 144 series, X with 1 % cardinality, 30 days, one partition: `dIndex` about 1.44 M x (15 + 30 x 4..13) = 0.2-0.6 GB. The spread of this range is the open point of section 5.
+$$\Delta I_{off} \;=\; S\,\bigl(10.0 + 1.01\,L\bigr)\,\Bigl(1+\frac{D}{30}\Bigr)$$
+
+Samples, when X is a function of existing labels:
+
+$$\Delta_{samples} = 0$$
+
+Reading the numbers (one metric, 600 k series):
+- Without the value the label still costs $7.0\,D$ bytes per series: one copy of the label in the per-day index for every retained day, plus 5.9 bytes once.
+- Each byte of the value costs $0.48 + 0.62\,D$ bytes per series: about 0.6 bytes per day, so a 16-byte value costs 10 bytes per series per day.
+- Each distinct value per day costs about 62 bytes per retained day (the per-value rows in the per-day index).
+- Per-day index off: cost grows only with the number of monthly partitions, $1 + D/30$ on average (use the real number of months your retention window touches if you know it).
+
+Worked example, $S = 500\,000$, $D = 30$, $L = 16$, $U = 10\,000$:
+
+$$\Delta I = 500\,000\,(5.9 + 210 + 7.7 + 300) + 61.7 \cdot 10\,000 \cdot 30 = 261\ \text{MB} + 19\ \text{MB} = 280\ \text{MB}$$
+
+## 2. Accuracy
+Three independent runs, X on one other metric each, predictions written down before the runs ([`raw/q2-validation2-predictions.json`](raw/q2-validation2-predictions.json)):
+
+| Case | Predicted, MB | Measured, MB | Error |
+|---|---|---|---|
+| W1: 12 days, L = 20, 320 k series | 86.9 | 85.7 | +1 % |
+| W2: 60 days (3 partitions), L = 60, 480 k series | 1306 | 1220 | +7 % |
+| W3: 20 days, L = 16, per-day index off | 20.9 | 25.5 | -18 % |
+
+W3 touched 2 monthly partitions, the formula uses the average 1.67; with 2 the prediction is 25.1 MB (-1.5 %). W2 is outside the calibration range (28 days): the formula extrapolates well.
+
+![Validation](images/q2f-validation.png)
+
+![Model against measurement](images/q2f-model.png)
+
+![Model error](images/q2f-model-error.png)
 
 ## 3. Where the terms come from
-VM source `lib/storage/index_db.go`; the keys are `prefix + [date] + ...`.
+The cost is in the **index**, in VictoriaMetrics' `indexdb` (rows of the sorted key-value store, source `lib/storage/index_db.go`). Per series with X:
+- Once per partition (global index): the name of the series with X inside it, the posting row of the value with the series ID, and a composite row keyed by metric name and X.
+- Once per day (per-day index): the name with X inside it again, the posting row and the composite row again, one copy for every day the series receives a sample.
+- Once per distinct value and day: the key row of the value (this is the $U$ term).
 
-| Family | Written | Contains X |
-|---|---|---|
-| 3 `MetricID -> MetricName` | once per series | key and value of X in the name (k + L + separators) |
-| 2 `MetricID -> TSID` | once per series | no |
-| 1 `Tag -> MetricIDs` | once per series | row `(X, v)` + 8 B ID, and a composite row `(metric name, X) + v` + 8 B ID |
-| 7 `(date, MetricName) -> TSID` | per series and day | X again, inside the name |
-| 5 `(date, MetricID)` | per series and day | no |
-| 6 `(date, Tag) -> MetricIDs` | per series and day | the same rows as family 1 per date |
-| 0 `MetricName -> TSID` | once, only with `-disablePerDayIndex` | X in the name |
+So: the value size multiplies with the number of copies (that is $L\,D$), the label itself multiplies with the retention ($D$), the distinct values add rows ($U\,D$). Samples are stored per series ID and do not contain labels.
 
-Consequences:
-- X is paid in the **name** (families 3 and 7) and in the **posting lists** (families 1 and 6, 8 B per ID before compression) for every series, and as a **key row** once per distinct value and index copy.
-- The composite row is keyed by metric name, so the distinct value count that matters for the key rows is distinct `(metric name, value)` pairs, up to 76 times larger than V for the Micrometer profile when every name carries X.
-- Per-day families are paid for every day a series receives a sample, a churned series pays one global and as many per-day sets as it lives days.
-- Global rows are per monthly partition: retention crossing a month boundary pays the global part again.
+The composite row is keyed by metric name: $U$ is counted per metric, not per label. If X is put on several metrics, count distinct pairs (metric, value).
 
-## 4. Fit on Q1 data
-Index growth of one label over 1.44 M series, 2 days, per-day index on, fitted as `a + b x V`:
+## 4. Calibration charts
+Calibration set: one metric, 600 k series, 14 runs with the per-day index on, 3 with it off, 8 references (section 7).
 
-| Label | Fixed part a | Per distinct value b |
-|---|---|---|
-| A over the reference without A and B | 50 MB = 35 B/series | 114 B |
-| B over A | 37 MB = 26 B/series | 119 B |
+![Retention](images/q2f-days.png)
 
-![Fit](images/q2-fit-values.png)
+![Value size](images/q2f-size.png)
 
-Split of B at 1 % cardinality with `-disablePerDayIndex` and the 20-day run:
+![Distinct values](images/q2f-values.png)
 
-| Part | MB | B/series (per day) |
-|---|---|---|
-| global (pdi off run) | 21.4 | 14.9 |
-| per-day, 2-day run | 36.9 | 12.8 |
-| per-day, 20-day run (288 k series) | 22.3 | 3.9 |
+Takeaways:
+- Index growth is linear in the retention: 14 MB after 1 day, 226 MB after 28 days (L = 8, 1 % distinct values).
+- A 128-byte value makes the label 7 times more expensive than an 8-byte one (146 MB against 21 MB at 2 days).
+- Distinct values matter less than size and retention: 100 times more values (0.1 % to 10 %) cost +29 % at 2 days and +66 % at 8 days.
 
-![Per-day part](images/q2-fit-perday.png)
+## 5. Other cases
+- **X on all metrics of the service** (not one): the cost per series is 1.5 to 1.7 times higher than in the formula (52.7 against 34.3 bytes per series at 2 days, L = 8). Measured on 1.44 M series; use the factor as an estimate.
+- **X rotates daily** (new value every day, so new series every day): every day adds $S$ new series at about 80 bytes of index each (75 to 86 in 3 runs). Add $80\,S\,(D-1)$ bytes to the formula.
+- **X splits or multiplies series** ($m$ new series per old one): every new series costs the index of a normal series, about $40 + 31\,D$ bytes for the Micrometer profile (measured 139 to 151 bytes at 3 days for $m$ = 2 to 100). Samples: replicating gives $\Delta_{samples} = (m-1)\,S\,T\,D\,b$ with $T$ samples per series per day and $b \approx 1.3$ bytes (measured 2.00 and 9.97 times for $m$ = 2 and 10). If the same samples are split over more series the sample data grows about 150 bytes per extra series per day (120 to 215).
 
-Reading: per distinct value the cost is the same for A and B (114-119 B for three index copies: global + 2 days, so about 40 B per copy). Per series the fixed part of A is bigger than B because A also creates the first key, the composite key and the encoding of its position in the name.
+![Rotating X](images/q2-churn.png)
 
-## 5. What is not known yet
+![Independent X](images/q2-indep.png)
 
-| Open point | Why it matters |
-|---|---|
-| Per-day coefficient 12.8 vs 3.9 B/series/day | 3x difference between 2 and 20 days: probably consecutive days compress against each other in merged parts, or the 288 k fleet has denser IDs. The formula cannot use a constant until this is measured over D = 1..28 |
-| Dependence on k + L | only one size tested; names and rows are compressed, so the slope can be below 1 B per byte |
-| Rotating values (U_ret = U x D) | different from stable values; was not run |
-| Multi-month retention | the global part per partition and the merge of partitions are not measured |
-| Independent X (m > 1) | sample storage per series changes with shorter series (block overhead), series-ID cache and slow inserts grow; not measured |
-| Number of metric names carrying X | composite rows scale with it |
+## 6. Caveats
+- Coefficients are for the Micrometer profile of this task (names, labels, 14 label keys of Spring PetClinic), v1.154.0, one node. A different label profile shifts the constant parts ($5.9$ and $7.0\,D$), the value-size terms should transfer.
+- Index runs were done with 4 samples per series and day; the sample count does not change the index (the same labels at 2 880 samples per day gave the same sizes within 3 %: reference 190 against 189 MB, A 271 against 267, A+B 332 against 325 in the Q1 runs).
+- $U$ term: only 3 values of $U$ per retention were measured (0.1, 1, 10 % of the series); it is the least certain part.
+- The history was loaded in one go; index size does not depend on the speed of ingestion (checked on repeats and a variant with one line per tick).
+- Partitions: monthly. For per-day index on the partition count is absorbed in the coefficients; for off use $1 + D/30$ or the exact number of months.
+- Index sizes are VictoriaMetrics' own (`vm_data_size_bytes{type=indexdb/*}`) after merges settle; absolute disk usage also includes samples and cached files.
+- One run per point (the spread of the repeated points is below 3 %).
 
-## 6. Calibration plan (needs approval)
-Small fleets, index-focused, one fresh VM per run, about 2-4 min each (the index does not depend on the sample count, so 1-4 samples per series and day suffice for index runs). Estimate: 35 runs, about 2 h, output: coefficients g, p, v with spread, a validation of the formula on 3 independent points, a chart per series.
-
-| Series | Variation | Runs |
-|---|---|---|
-| E1 value size | L = 4, 8, 16, 32, 64, 128 B at k = 6, V = 1 %, D = 2 | 6 |
-| E2 days | D = 1, 2, 4, 8, 16, 28 for stable series, B and A, per-day index on and off | 12 |
-| E3 rotating values | U_ret = U x D, D = 2, 8, 28 | 3 |
-| E4 multi-month | 45 days across a month boundary | 2 |
-| E5 key size and names | k = 3, 12, 24 B; X on 1, 10, 76 metric names | 6 |
-| E6 independent X | m = 2, 10, 100, with real samples; split (same total samples) and replicate | 6 |
-| Validation | 3 random points not used in the fit | 3 |
-
-No run was started. Reply "go" (or change the list) to start the series.
+## 7. Runs
+Raw data: `raw/q2-*` (one directory per run), table in [`raw/q2-table.md`](raw/q2-table.md), fits in `raw/q2-final.json`, scripts in `scripts/` (`q2_final.py` fits the formula, `campaign_q2.sh` runs the campaigns).
+- Calibration (formula): 25 runs on a fleet of one metric (`q2-e7-*`): retention 1 to 28 days, value size 8, 32, 128 bytes, distinct values 0.1, 1, 10 %, per-day index on and off.
+- Validation: 6 runs (`q2-w1..w3`), predictions in `raw/q2-validation2-predictions.json`.
+- Whole service fleet (1.44 M series, 49 runs, `q2-ref-*`, `q2-e0..e6`): value size 8 to 256 bytes, retention 1 to 75 days, key size, subset of metrics, rotating values, independent X with real samples; basis of section 5. Its first validation (X on subsets of a different fleet) was off by -11 %, +33 %, -20 % and led to the one-metric calibration.
+- Repeats and controls (`q2-rep2-*`, `q2-ctl-*`), extras for value size by retention.
+- A measurement flaw found on the way: a history end that is not a multiple of the 6-hour tick covers one calendar date more or less. The runs of the formula use an end at UTC midnight (`--end-align 86400`), so that $D$ days are $D$ dates.

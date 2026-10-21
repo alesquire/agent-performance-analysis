@@ -6,7 +6,7 @@ related: plan/09-metrics-capturing, results/09-metrics-capturing
 # Task 10: VictoriaMetrics - status
 
 ## Summary
-Q1 done (results/10-victoriametrics/results.md). Q2 (formula for adding attribute X) in progress: analysis from existing data and VM source; no new runs approved.
+Q1 done (results/10-victoriametrics/results.md). Q2 done (results/10-victoriametrics/results-q2.md). Q3 done (results-q3.md, computed from the Q2 formula, no runs). Next question awaited.
 
 ## Log (GMT+4)
 | Time | Event |
@@ -27,6 +27,13 @@ Q1 done (results/10-victoriametrics/results.md). Q2 (formula for adding attribut
 | 2026-10-20 | User asked to answer Q2 (formula for storage/index increase of a new attribute X). Fitting from Q1 data and VM source first; any calibration runs need approval. |
 | 2026-10-20 | results/10-victoriametrics/results-q2.md written (draft formula: samples + index, source-derived entry families, fit on Q1, 2 charts). Per-day coefficient inconsistent (12.8 vs 3.9 B/series/day) -> calibration series (35 runs, ~2 h) proposed, awaiting approval. |
 | 2026-10-20 | User approved the Q2 calibration series ("go ahead with the tests") and asked for LaTeX formulas. vmgen extended (-step, -xmode dep/rot/indep, -xlen, -xkeylen, -xnames, -xm, -xsplit); smoke ok (72k series). Campaign scripts/campaign_q2.sh `main` (about 50 runs, index-only runs at 4 samples/series/day + E6 with real samples) started; validation batch (3 points) after the fit. |
+| 2026-10-20 09:07-10:25 | Q2 calibration main batch: 49 runs ok (vmgen index-only runs at 4 samples/series/day, 1.44 M series; E0 control, E1 value size, E2 days 1-28 pdi on/off, E3 rotating values, E4 45/75 days, E5 key/names/values, E6 independent X with real samples). |
+| 2026-10-20 10:30-10:55 | Found: runs whose history end was hour-aligned covered 3 calendar dates instead of 2 (floor of the tick index) - explains the 25-30 % offset between the main batch, the repeats and Q1. Fixed with --end-align 86400 (D days = D dates); extra runs redone. Validation V1-V3 (predictions recorded in raw/q2-validation-predictions.json before the runs): errors -11 / +33 / -20 % -> model too narrow (X on all series only). |
+| 2026-10-20 10:58 | Started E7: X on ONE metric (fleet of http_server_requests_seconds_count only, 600 k series), D 1-28, L 8-128, U 0.1-10 %, pdi on/off, 27 runs; then refit + validation on one-metric cases. |
+| 2026-10-20 11:26 | E7 done (25 runs, one-metric fleet 600 k series). Regression on E7: dI = S(5.9+7.0D+0.48L+0.62LD)+61.7UD (14 runs, 2.9 % mean, 9 % max); pdi off: S(10.0+1.01L)(1+D/30). |
+| 2026-10-20 11:36 | Validation 2 (W1-W3, predictions recorded before): +1 / +7 / -18 % (-2 % with the real partition count). results-q2.md rewritten (LaTeX, fixed coefficients, bullets instead of the broken table); charts q2f-*.png. Q2 answered; waiting for the next question. Archive plan (archive-plan.md) starts next, at the user's request. |
+| 2026-10-21 | User added Q3 (three OTEL attributes, 15 days/30 s and 1 year/5 min). Computed from the Q2 formula, no runs: results-q3.md, scripts/q3_calc.py, 2 charts. 1-year column is an extrapolation (calibrated to 28 days). |
+| 2026-10-21 | User asked to measure Q3 ("go ahead"). Campaign `campaign_q2.sh q3`: 10 runs, one metric 100 002 series, real intervals (15 d/30 s, 365 d/300 s), ref + env/pod/deployment per case, pod case + ref repeated. First start failed (WSL default user is now al, data dir root-owned): restarted with -u root. |
 
 **Q1 status: done.** Answer: B adds +51/+58/+70 MB index (+20..25 %), no series/sample change, CPU ±1 %, RSS +8..15 %, read latency by B = by A.
 
