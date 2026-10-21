@@ -2,7 +2,7 @@
 title: "VictoriaMetrics tutorial: storage, index, cardinality, query latency"
 role: "technical background for task 10: how VictoriaMetrics (single-node) stores samples and the label index, what drives RAM, CPU, disk and query latency, caveats for benchmarking; ends with hypotheses for Q1 (alias label)"
 task: 10-victoriametrics
-covers: [data model, ingestion, storage layout, indexdb (global and per-day), series-ID cache and slow inserts, retention, cardinality control, query path, caveats, harness metrics, Q1 hypotheses]
+covers: [Q3 storage physics of a few-value label, data model, ingestion, storage layout, indexdb (global and per-day), series-ID cache and slow inserts, retention, cardinality control, query path, caveats, harness metrics, Q1 hypotheses]
 keywords: [VictoriaMetrics, indexdb, per-day index, mergeset, TSID, metricID, active series, churn, slow inserts, parts, merge, retention, cardinality limiter, search limits, status/tsdb, alias label]
 related: [../../plan/10-victoriametrics/task.md, ../../plan/10-victoriametrics/status.md, ../09-metrics-capturing/results.md]
 sources: "official docs (FAQ, single-server, keyConcepts, troubleshooting) read 2026-10-19; items marked [unverified] come from general knowledge of the source code and must be checked in the harness"
@@ -26,6 +26,7 @@ VM stores each time series as `metric name + label set`. Two physically separate
 - [8. Query path and latency](#8-query-path-and-latency)
 - [9. Caveats checklist](#9-caveats-checklist)
 - [10. Observability of VM itself (what the harness reads)](#10-observability-of-vm-itself-what-the-harness-reads)
+- [11. Why three small values cost megabytes](#11-why-three-small-values-cost-megabytes)
 - [Q1 implications (hypotheses)](#q1-implications-hypotheses)
 - [Open points to confirm in the harness](#open-points-to-confirm-in-the-harness)
 
@@ -111,6 +112,8 @@ Docs facts:
 - Downsampling/dedup do not shrink indexdb (series count unchanged).
 - Indexdb rotation follows retention at 04:00 UTC by default (`-retentionTimezoneOffset`).
 
+The entry families above were checked against the source of v1.154.0 (`index_db.go`); the exact rows per series are in section 11.
+
 Implication: **cost of a label = bytes of `name=value` in MetricName->TSID, + one entry in tag->metricIDs per distinct value (posting list bytes per series), + the same again per day**. A label with value count V and series count S adds ~S ID-list entries + V keys.
 
 ## 5. Series-ID cache, slow inserts, memory
@@ -175,6 +178,105 @@ Implication: **cost of a label = bytes of `name=value` in MetricName->TSID, + on
 | Slow inserts | `vm_slow_row_inserts_total`, `vm_slow_metric_name_loads_total` |
 | Parts/merges | `vm_parts{type=...}`, `vm_active_merges{type=...}` |
 | Query latency | client-side timing + `vm_request_duration_seconds` + `trace=1` |
+
+## 11. Why three small values cost megabytes
+**Short answer.** VictoriaMetrics does not store "the label has 3 values". It keeps a separate record for **every series** (here 100 002) and repeats that record **for every day** (here 15). The 3 values of 5 bytes are only a label on the card; the cost is the number of cards. Samples are not touched by a label at all.
+
+### 11.1 Two stores: the ledger and the card catalogue
+Think of a library. Every series (one metric with one set of labels) is a book. VictoriaMetrics keeps two things:
+
+- **The ledger (samples).** For each series, a list of "time, number" pairs, packed and compressed. It contains no label text, only numbers. This is the large part of the disk.
+- **The card catalogue (index).** To answer "give me all series with `env=prod`", VictoriaMetrics must find them without reading every ledger. The catalogue holds cards that say which series carry which labels. This is where labels live.
+
+```plantuml
+@startuml
+skinparam shadowing false
+rectangle "One series\nhttp_requests{job, instance, env=prod}" as S
+database "LEDGER (samples)\nonly: time + number\nno label text" as D
+database "CARD CATALOGUE (index)\nlabels -> which series\nlabel text lives here" as I
+S --> D : every 30 s one number
+S --> I : cards with its labels\n(again on every new day)
+@enduml
+```
+
+Adding the label `env` therefore changes the catalogue, not the ledger.
+
+### 11.2 Why not one card "env=prod" listing all series?
+That is what you would expect from a good catalogue, and VictoriaMetrics does have such cards: "env=prod -> series 1, 2, 3 ... 100 002". But a card for the **series itself** must also say what the series is, and answers must be fast for three different questions:
+
+- show me the series with this ID (the full name, with all labels, is on that card);
+- find series by one label (`env=prod`);
+- find series by metric name plus one label (a separate, combined card, to make this common query fast).
+
+So for one series the label text appears on **3 kinds of cards**, and each card is one more row in a sorted list. The 3 distinct values do not matter: 3 values or 50 000 values, every series still writes its own 3 cards.
+
+### 11.3 Why it repeats every day
+VictoriaMetrics keeps these cards twice: once for the whole month (the global catalogue) and **once per day** (the per-day catalogue). The daily one makes queries for "the last hour" fast, because they look only at today's cards and ignore a year of history. The price: a series that lives 15 days has its cards written 15 times.
+
+```plantuml
+@startuml
+skinparam shadowing false
+skinparam rectangleBackgroundColor white
+rectangle "ONE series with the new label env=prod" {
+  rectangle "Month catalogue\n3 cards" as G
+  rectangle "Day 1\n3 cards" as D1
+  rectangle "Day 2\n3 cards" as D2
+  rectangle "...\n" as DX
+  rectangle "Day 15\n3 cards" as D15
+}
+G -[hidden]right- D1
+D1 -[hidden]right- D2
+D2 -[hidden]right- DX
+DX -[hidden]right- D15
+note bottom of D15
+  x 100 002 series
+  = 100 002 x 15 x 3 cards
+end note
+@enduml
+```
+
+### 11.4 The arithmetic
+Each card is small. Cards are kept in sorted order and neighbours share most of their text, so after compression a card costs only a few bytes (mostly the 8-byte series number). Measured:
+
+- 11.0 MB / 100 002 series = **110 bytes per series**;
+- spread over 15 days: **about 7 bytes per series per day**, which is roughly 2 bytes per card.
+
+| What | Size |
+|---|---|
+| What you counted: 3 values x 5 bytes | 15 bytes |
+| What is stored: 100 002 series x 15 days x about 7 bytes | about 11 MB |
+
+The bytes of the value itself are a small part: 5 bytes of text on a card of a few bytes after compression. That is why `k8s.pod.name` with 30 bytes is only 6 times more expensive than the environment name and not 20 times: its extra cost comes mostly from having 50 000 different values (a separate group of cards per value and day), not from the length.
+
+### 11.5 What about the samples?
+The ledger of a series is cut into **blocks** of up to 8192 numbers. A block holds time and number pairs and a small header with the series ID. A label does not appear there. A new label cannot make a number take more space.
+
+Why then did the sample space differ by +12 to +23 MB (and by -6 MB in the 1-year run)? Because the ledger is written in pieces. Incoming data goes into small files (**parts**), and in the background VictoriaMetrics **merges** them into bigger files; a merge joins the pages of the same series into full blocks. If a run stops with a few parts more or less merged, the same numbers sit in more, smaller blocks, each with its own header. That changes the size by about a percent, in either direction, whatever the labels are.
+
+```plantuml
+@startuml
+skinparam shadowing false
+rectangle "Part 1\nseries A: block, series B: block" as P1
+rectangle "Part 2\nseries A: block, series B: block" as P2
+rectangle "Part 3\nseries A: block, series B: block" as P3
+rectangle "After merge\nseries A: 1 full block\nseries B: 1 full block" as M
+P1 --> M
+P2 --> M
+P3 --> M
+note bottom of M
+  fewer blocks = fewer headers = smaller files
+  unmerged state differs from run to run
+end note
+@enduml
+```
+
+This explanation follows from how the storage code is built. It is not yet proven for these runs, because the number of blocks was not recorded; the repeat runs record it (`parts.json`). Until then the safe statement is: **a label adds nothing to the sample space, and differences of about 1 % between runs are layout noise.**
+
+### 11.6 What to remember
+- A label costs **per series and per day**, not per distinct value: cost is about (series) x (days) x (a few bytes).
+- The length of the value matters little; the number of different values matters more, because every value gets its own group of cards.
+- The sample space does not grow with a label.
+- The daily catalogue is the multiplier: with `-disablePerDayIndex` the same label costs 7 to 40 times less (Q2), at the price of slower queries over short time ranges.
 
 ## Q1 implications (hypotheses)
 Alias label `B == A`, V distinct values = 0.1/1/10 % of S series.

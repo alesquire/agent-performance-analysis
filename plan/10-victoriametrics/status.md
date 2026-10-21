@@ -6,7 +6,7 @@ related: plan/09-metrics-capturing, results/09-metrics-capturing
 # Task 10: VictoriaMetrics - status
 
 ## Summary
-Q1 done (results/10-victoriametrics/results.md). Q2 done (results/10-victoriametrics/results-q2.md). Q3 done (results-q3.md, computed from the Q2 formula, no runs). Next question awaited.
+Q1 done (results/10-victoriametrics/results.md). Q2 done (results/10-victoriametrics/results-q2.md). Q3: 15 days measured (results-q3.md), 1 year running. Next question awaited.
 
 ## Log (GMT+4)
 | Time | Event |
@@ -34,6 +34,8 @@ Q1 done (results/10-victoriametrics/results.md). Q2 done (results/10-victoriamet
 | 2026-10-20 11:36 | Validation 2 (W1-W3, predictions recorded before): +1 / +7 / -18 % (-2 % with the real partition count). results-q2.md rewritten (LaTeX, fixed coefficients, bullets instead of the broken table); charts q2f-*.png. Q2 answered; waiting for the next question. Archive plan (archive-plan.md) starts next, at the user's request. |
 | 2026-10-21 | User added Q3 (three OTEL attributes, 15 days/30 s and 1 year/5 min). Computed from the Q2 formula, no runs: results-q3.md, scripts/q3_calc.py, 2 charts. 1-year column is an extrapolation (calibrated to 28 days). |
 | 2026-10-21 | User asked to measure Q3 ("go ahead"). Campaign `campaign_q2.sh q3`: 10 runs, one metric 100 002 series, real intervals (15 d/30 s, 365 d/300 s), ref + env/pod/deployment per case, pod case + ref repeated. First start failed (WSL default user is now al, data dir root-owned): restarted with -u root. |
+| 2026-10-21 09:21 | Q3 15-day runs done (4 runs, ok). Measured data growth +0.6..1.1 %, not 0 (user pointed out). 365-day runs were invalid (VM -retentionPeriod=3M dropped history older than 90 days); run10.py got --retention, d365 runs restarted with 14M. results-q3.md rewritten for 15 days with measured data and index; 1-year pending. |
+| 2026-10-21 10:00 | User asked why a 3-value label costs +16.6 MB of sample space and demanded a verified explanation, not a guess. Read v1.154.0 source (cloned to scratchpad): block header 81 B, no label text in blocks, merge rules, index rows per series and day. Tutorial section 11 rewritten with [source] / [measured] / not-established parts. run10.py now saves parts.json (BlocksCount per part) for the next runs. Sample-space cause still to be confirmed by the d15 repeats. |
 
 **Q1 status: done.** Answer: B adds +51/+58/+70 MB index (+20..25 %), no series/sample change, CPU ±1 %, RSS +8..15 %, read latency by B = by A.
 
