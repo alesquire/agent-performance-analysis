@@ -1,0 +1,484 @@
+{
+  "status": "complete",
+  "date": "2026-10-23",
+  "period": "Past 1 Week",
+  "source": "Datadog Metrics Summary, search jvm",
+  "verified_metrics": 28,
+  "unique_tag_keys": [
+    "cluster_name",
+    "env",
+    "host",
+    "instance",
+    "jmx_domain",
+    "kube_cluster_name",
+    "name",
+    "runtime-id",
+    "service",
+    "type",
+    "version"
+  ],
+  "metrics": [
+    {
+      "metric": "jvm.buffer_pool.direct.capacity",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.buffer_pool.direct.count",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.buffer_pool.direct.used",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.buffer_pool.mapped.capacity",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.buffer_pool.mapped.count",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.buffer_pool.mapped.used",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.cpu_load.process",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.cpu_load.system",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.eden_size",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.major_collection_count",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.major_collection_time",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.metaspace_size",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.minor_collection_count",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.minor_collection_time",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.old_gen_size",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.gc.survivor_size",
+      "tag_count": 11,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.heap_memory",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.heap_memory_committed",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.heap_memory_init",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.heap_memory_max",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.loaded_classes",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.non_heap_memory",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.non_heap_memory_committed",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.non_heap_memory_init",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.non_heap_memory_max",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.os.open_file_descriptors",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.thread_count",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    },
+    {
+      "metric": "jvm.unloaded_classes",
+      "tag_count": 10,
+      "tag_keys": [
+        "cluster_name",
+        "env",
+        "host",
+        "instance",
+        "jmx_domain",
+        "kube_cluster_name",
+        "runtime-id",
+        "service",
+        "type",
+        "version"
+      ]
+    }
+  ]
+}
