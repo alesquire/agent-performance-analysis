@@ -59,3 +59,12 @@ Q1 done (results/10-victoriametrics/results.md). Q2 done (results/10-victoriamet
 4. Q1 matrix.
 
 No runs started; each series needs explicit user approval.
+| 2026-10-21T10:22:40+04:00 | Q3 campaign finished (all 10 runs). 1y pod repeat: index 3561.1 MB (+1861.1). results-q3.md and tutorial 11.2 updated |
+| 2026-10-25T13:32:00+04:00 | Q4 started on user approval: env vs deployment_environment_name (values prod/dev/test), 100 002 series, 15 d and 1 y, ref + 2 reps each, with force_merge. 10 runs, ~1.3 h. Scripts: campaign_q2.sh q4, vmgen -envkey, run10.py --force-merge |
+| 2026-10-25T14:58:00+04:00 | Q4 finished (10 runs). 1y: long key +75.6 MB index vs env (+3.9 %), 15 d: +2.2 MB (noise); samples equal. results-q4.md, q4_calc.py, raw/q4.json written |
+| 2026-10-25T16:40:00+04:00 | Tutorial cut from 308 to 105 lines: structure moved to two pictures (index-map.png, index-map-alias.png); exact-bytes example moved to results-q3.md section 6; pictures assume one global index (INDEX_PARTS=1) |
+| 2026-10-25T19:29:00+04:00 | Tutorial intro restored (two stores, series identity, IndexDB row tables, PlantUML diagrams) before the pictures; sections renumbered 1-8 (189 lines) |
+| 2026-10-25T19:50:00+04:00 | Tutorial section 3: added byte layout of every item kind and a sorted listing of the rows of series A and B (checked in index_db.go, metric_name.go) |
+| 2026-10-25T20:20:00+04:00 | Theory check against Q1-Q4 written: results-theory-check.md (partitioning ON in all runs, 13 partitions at 1 year; rows within 0.2-1.6 % of the layout; disk bytes 2-12x below logical) |
+| 2026-10-25T22:37:00+04:00 | Offline encoder estimate started (approved "go"): real mergeset tables fed with the real index rows, no VictoriaMetrics process; 15-day reference 49.1 MB against measured 67.7 MB; year variants running (scripts/idxenc_test.go, start_idxenc.sh) |
+| 2026-10-25T23:10:00+04:00 | Offline encoder estimate done: reference 1327 MB against 1710.5 measured; Q3 increases +11..17 %, Q4 1.9x too high (open); kind 6 is 78 % of the index on disk; section 7 in results-theory-check.md |
