@@ -71,3 +71,4 @@ No runs started; each series needs explicit user approval.
 | 2026-10-26T09:00:00+04:00 | Tutorial section 3: byte-level listing replaced by a picture of the rows of one series (images/index-rows.png, scripts/index_rows.py) |
 | 2026-10-26T09:40:00+04:00 | Tutorial section 3: added how a row is found (metaindex, index block, data block, binary search; cost per part; when a scan happens), picture images/index-lookup.png, scripts/index_lookup.py |
 | 2026-10-26T22:27:00+04:00 | Tutorial published as a Claude artifact (9 lessons, kind cards, calculator for index and sample size, no monthly partitions); source saved as results/10-victoriametrics/victoria-metrics-tutorial.html and committed |
+| 2026-10-26T22:50:00+04:00 | Article moved to the project root as "The Price of an Attribute.html" (images stay in results/10-victoriametrics/images); artifact retitled |

@@ -1,4 +1,4 @@
-<title>Inside the VictoriaMetrics Index</title>
+<title>The Price of an Attribute</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
@@ -169,13 +169,20 @@ footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--rule);font-fa
 .wide.flat{margin:18px 18px 0;box-shadow:none}
 table.ref td.n,table.ref th.n{text-align:right;font-family:var(--mono);font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 table.ref td.pos{color:var(--warning);font-weight:600}
+table.ref tr.grp td{background:var(--surface-2);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:12px}
+table.ref tr.grp b{color:var(--ink);font-weight:600}
+table.ref tr.grp span{margin-left:10px}
+table.ref tr.gl td:first-child{box-shadow:inset 4px 0 0 var(--blue)}
+table.ref tr.pd td:first-child{box-shadow:inset 4px 0 0 var(--amber)}
+table.ref tr.sub td{font-weight:600;color:var(--ink);border-bottom:2px solid var(--rule)}
+table.ref tr.all td{font-weight:700;color:var(--ink);background:var(--surface-2)}
 </style>
 
 <div class="wrap">
 
 <header class="mast">
   <div class="eyebrow">VictoriaMetrics · a short course · 9 lessons</div>
-  <h1>Inside the VictoriaMetrics Index</h1>
+  <h1>The Price of an Attribute</h1>
   <p class="standfirst">How VictoriaMetrics stores a series, what it writes when a <b>new series</b>, a <b>new label value</b> or a <b>new day</b>
   arrives, and how it finds a series again. One example runs through all lessons: <code>http_requests{env="prod", pod="pod-1"}</code>.</p>
   <p class="basis">Source: the VictoriaMetrics documentation and the source code of v1.154.0 (lib/storage, lib/mergeset). Everything here is how it is built, not a measurement. The course assumes one IndexDB for the whole retention (no monthly partitions).</p>
@@ -307,7 +314,7 @@ flowchart LR
   <h3>All rows of one series in one picture</h3>
   <div class="body"><p>The picture shows the rows of series A; series B adds the same rows with MetricID 2, so <code>env=prod</code> gets the list 1, 2.</p></div>
   <figure class="fig"><div class="cap">The rows of one series</div>
-    <div class="in scroll"><img src="images/index-rows.png" alt="The index rows of one series: coloured fields per row, kinds 3, 2, 1 once per series and kinds 5, 7, 6 every day"></div></figure>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-rows.png" alt="The index rows of one series: coloured fields per row, kinds 3, 2, 1 once per series and kinds 5, 7, 6 every day"></div></figure>
   <div class="body"><ul>
     <li><b>Same text, several rows.</b> <code>pod=pod-1</code> is written in the global kind 1 row and in the kind 6 row of every day; the whole name is written in kind 3 and in the kind 7 row of every day. Nothing is shared, so every label is paid in each of these rows.</li>
     <li><b>Rows are found by their beginning.</b> To get the series with <code>env=prod</code> today, VictoriaMetrics goes to the first kind 6 row of today that starts with <code>env=prod</code> and reads the rows that follow; their MetricIDs are the answer.</li>
@@ -350,7 +357,7 @@ flowchart LR
   <p class="learn"><b>You will learn:</b> why a lookup is not a scan of the whole index.</p>
   <div class="body"><p>The rows are sorted, and the sorted file has the same idea as a B-tree in PostgreSQL: a small top level that tells where to go next. The difference is that the file is written once and never changed, so the levels are fixed. The first row of every index block is kept in memory (<code>metaindex</code>), an index block holds the first row of every data block, and a data block (up to 64 KB, about 450 rows) holds the rows. Every level is searched by binary search (<code>partSearch.Seek</code> in <code>lib/mergeset</code>).</p></div>
   <figure class="fig"><div class="cap">Finding the rows of env=prod</div>
-    <div class="in scroll"><img src="images/index-lookup.png" alt="Three levels of the index: metaindex in memory, index block, data block, with binary search at each level"></div></figure>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-lookup.png" alt="Three levels of the index: metaindex in memory, index block, data block, with binary search at each level"></div></figure>
   <div class="body"><ul>
     <li><b>Cost.</b> A lookup of one key is log<sub>2</sub> n comparisons, about 23 for 7.5 million rows, not n. After the first row, the following rows with the same start are read one after another, so a label shared by many series costs the number of its rows (64 MetricIDs per row), not the size of the index.</li>
     <li><b>Several parts.</b> New rows are not inserted into the sorted file; they go to small new parts, which a background merge joins into bigger ones (lesson 7). A lookup is done in each part and the results are read in key order, so the cost is the number of parts times log<sub>2</sub> n. That is why merges matter for reads.</li>
@@ -366,7 +373,7 @@ flowchart LR
   <h2>The index in one picture</h2>
   <p class="learn"><b>You will learn:</b> which kinds are the biggest, before compression.</p>
   <figure class="fig"><div class="cap">IndexDB row kinds and their logical size</div>
-    <div class="in scroll"><img src="images/index-map.png" alt="IndexDB row kinds, global against per day, and the logical size of every kind for 100 002 series over one year"></div>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-map.png" alt="IndexDB row kinds, global against per day, and the logical size of every kind for 100 002 series over one year"></div>
     <figcaption>The entities, the six row kinds, global against per day, and the logical size of every kind for 100 002 series over one year. The sizes are computed from the row layout in the source, <b>before block compression</b>.</figcaption></figure>
   <div class="body"><p>Two kinds dominate: <b>kind 7</b> (the whole name of every series, on every day) and <b>kind 6</b> (the labels again, per day).</p></div>
   <div class="body"><p><b>Next picture:</b> the same bars after a label and its alias are added, in lesson 8.</p></div>
@@ -435,7 +442,7 @@ flowchart LR
   <h2>An alias label</h2>
   <p class="learn"><b>You will learn:</b> what a new label with the value of an existing one adds, for example <code>k8s_pod_name</code> next to <code>pod</code>.</p>
   <figure class="fig"><div class="cap">IndexDB with the label pod and its alias k8s_pod_name</div>
-    <div class="in scroll"><img src="images/index-map-alias.png" alt="IndexDB with the label pod and its alias k8s_pod_name: stacked bars per row kind and the formula of every kind"></div>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-map-alias.png" alt="IndexDB with the label pod and its alias k8s_pod_name: stacked bars per row kind and the formula of every kind"></div>
     <figcaption>The picture adds <code>pod</code> to the same series, then the alias <code>k8s_pod_name</code> (a 30-byte Deployment pod name, 50 001 pods). Every bar is stacked: the series without pod, the original <code>pod</code>, and the alias. The table at the bottom gives the formula of every kind with the numbers of the example.</figcaption></figure>
   <div class="body"><ul>
     <li><b>Where it is added.</b> Kinds 3 and 7 (the text of the label, K + V + 2 bytes in every series name, kind 7 on every day) and kinds 1 and 6 (2 rows per distinct value and 2 MetricIDs per series). Kinds 2 and 5 do not change.</li>
@@ -568,10 +575,18 @@ flowchart LR
     g("xB").textContent = "K " + ex.K + " B, V " + ex.V + " B";
     let tot = 0, totX = 0; KINDS.forEach(([k]) => { tot += a[k][1]; totX += b[k][1] - a[k][1]; });
     const body = g("kt").querySelector("tbody");
-    body.innerHTML = KINDS.map(([k, name]) => {
-      const d = b[k][1] - a[k][1];
-      return `<tr><td><span class="k">${k}</span> ${name}</td><td class="n">${fmtN(a[k][0])}</td><td class="n">${fmtB(a[k][1])}</td><td class="n">${(100*a[k][1]/tot).toFixed(1)} %</td><td class="n ${d>0?'pos':''}">${d>0 ? '+' + fmtB(d) : '0'}</td></tr>`;
-    }).join("") + `<tr><td>All kinds</td><td class="n">${fmtN(KINDS.reduce((s,[k])=>s+a[k][0],0))}</td><td class="n">${fmtB(tot)}</td><td class="n">100 %</td><td class="n pos">+${fmtB(totX)}</td></tr>`;
+    const KN = Object.fromEntries(KINDS);
+    const GROUPS = [["gl", "Global index", "written once per series", ["3","2","1"]], ["pd", "Per-day index", "written again on every day", ["5","7","6"]]];
+    const kindRow = (cls, k) => { const d = b[k][1] - a[k][1];
+      return `<tr class="${cls}"><td><span class="k">${k}</span> ${KN[k]}</td><td class="n">${fmtN(a[k][0])}</td><td class="n">${fmtB(a[k][1])}</td><td class="n">${(100*a[k][1]/tot).toFixed(1)} %</td><td class="n ${d>0?'pos':''}">${d>0 ? '+' + fmtB(d) : '0'}</td></tr>`; };
+    let html = "";
+    GROUPS.forEach(([cls, title, sub, ks]) => {
+      const n = ks.reduce((s,k)=>s+a[k][0],0), by = ks.reduce((s,k)=>s+a[k][1],0), dx = ks.reduce((s,k)=>s+b[k][1]-a[k][1],0);
+      html += `<tr class="grp ${cls}"><td colspan="5"><b>${title}</b><span>${sub}</span></td></tr>` + ks.map(k => kindRow(cls, k)).join("")
+        + `<tr class="sub ${cls}"><td>${title}, total</td><td class="n">${fmtN(n)}</td><td class="n">${fmtB(by)}</td><td class="n">${(100*by/tot).toFixed(1)} %</td><td class="n pos">+${fmtB(dx)}</td></tr>`;
+    });
+    html += `<tr class="all"><td>Whole index</td><td class="n">${fmtN(KINDS.reduce((s,[k])=>s+a[k][0],0))}</td><td class="n">${fmtB(tot)}</td><td class="n">100 %</td><td class="n pos">+${fmtB(totX)}</td></tr>`;
+    body.innerHTML = html;
     g("oT").textContent = fmtB(tot); g("oX").textContent = "+" + fmtB(totX); g("oP").textContent = "+" + (100*totX/tot).toFixed(1) + " %";
     const I = num("cI", 1), B = num("cB", 0.01), samples = S * (86400 / I) * D, sBytes = samples * B;
     g("sN").textContent = samples >= 1e9 ? (samples/1e9).toFixed(2) + " G" : (samples/1e6).toFixed(1) + " M";
