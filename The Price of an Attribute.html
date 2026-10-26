@@ -155,18 +155,21 @@ footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--rule);font-fa
 .kc p b{color:var(--ink);font-weight:600}
 /* calculator */
 .calc input[type=text]{font-family:var(--mono)}
-.labh{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(0,1fr) 92px;gap:8px;padding:14px 18px 4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.labh{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr) 96px 92px;gap:8px;padding:14px 18px 4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .labh.x{padding-top:18px}
-.labrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(0,1fr) 92px;gap:8px;padding:3px 18px;align-items:center}
+.labrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr) 96px 92px;gap:8px;padding:3px 18px;align-items:center}
 .labrow input{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;padding:6px 8px;width:100%;min-width:0}
 .labrow input:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .labrow .bytes{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
 .labrow button{justify-self:end}
+.labrow input[type=checkbox]{width:18px;height:18px;justify-self:center;accent-color:var(--blue)}
 .labrow.x input{border-color:var(--amber)}
 .acts{padding:6px 18px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .acts .pl{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 @media (max-width:640px){.labh{display:none}.labrow{grid-template-columns:1fr 1fr;padding-block:8px;border-bottom:1px solid var(--hair)}.labrow input:first-child{grid-column:1 / -1}}
 .wide.flat{margin:18px 18px 0;box-shadow:none}
+.ratios{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));padding-top:4px}
+.ratios .xr input{border-color:var(--amber)}
 table.ref td.n,table.ref th.n{text-align:right;font-family:var(--mono);font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 table.ref td.pos{color:var(--warning);font-weight:600}
 table.ref tr.grp td{background:var(--surface-2);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:12px}
@@ -463,41 +466,56 @@ flowchart LR
   <h2>Estimate your index</h2>
   <p class="learn"><b>You will learn:</b> how many rows and bytes your metric needs in each kind, and what one more label adds.</p>
   <h3>Try it: your metric, your alias</h3>
-  <div class="body"><p>The calculator uses the same formulas as the two pictures. Type the real label names and an example value of each: the bytes are counted from the text. The result is the <b>logical size before compression</b>, per row kind, and what the extra label adds to each kind. By default it is the alias case of the picture above.</p></div>
+  <div class="body"><p>The calculator uses the same formulas as the two pictures. Type the real label names and an example value of each: the bytes are counted from the text. The result is the <b>logical size before compression</b>, per row kind, and what the extra label adds to each kind. By default: a Kubernetes fleet of 250 000 series, one per pod, five labels (pod, deployment, namespace, cluster, env), and an alias <code>k8s_pod_name</code> of the pod name.</p></div>
   <figure class="fig" id="calcFig"><div class="cap">Estimate: rows and logical size of the index</div>
     <div class="calc">
       <label for="cM">metric name<input id="cM" type="text" value="http_requests" autocomplete="off" spellcheck="false"></label>
-      <label for="cS">series<input id="cS" type="number" min="1" step="1000" value="100000" inputmode="numeric"></label>
+      <label for="cS">series alive at any moment<input id="cS" type="number" min="1" step="1000" value="250000" inputmode="numeric"></label>
       <label for="cD">days of retention<input id="cD" type="number" min="1" step="1" value="30" inputmode="numeric"></label>
       <label for="cI">scrape interval, s<input id="cI" type="number" min="1" step="1" value="30" inputmode="numeric"></label>
       <label for="cB">bytes per sample<input id="cB" type="number" min="0.01" step="0.01" value="0.47" inputmode="decimal"></label>
     </div>
     <div class="acts"><span class="pl">Bytes per sample, measured:</span> <button class="tbtn" type="button" data-b="0.47">0.47 B · counters fleet</button> <button class="tbtn" type="button" data-b="1.3">1.3 B · JVM mix fleet</button></div>
-    <div class="labh"><span>Label key</span><span>Example value</span><span>Distinct values</span><span></span></div>
+    <div class="labh"><span>Label key</span><span>Example value</span><span>Distinct values</span><span>Median lifetime, days</span><span></span></div>
     <div id="labs"></div>
     <div class="acts"><button class="tbtn" id="addLab" type="button">Add a label</button></div>
-    <div class="labh x"><span>Extra label (the alias): key</span><span>Example value</span><span>Distinct values</span><span></span></div>
+    <div class="labh x"><span>Extra label (the alias): key</span><span>Example value</span><span>Distinct values</span><span>Median lifetime, days</span><span></span></div>
     <div class="labrow x">
       <input id="xK" type="text" value="k8s_pod_name" aria-label="Extra label key" autocomplete="off" spellcheck="false">
-      <input id="xV" type="text" value="petclinic-prod-7d9f8b6c5d-x2k4q" aria-label="Extra label example value" autocomplete="off" spellcheck="false">
-      <input id="xU" type="number" min="1" step="1" value="50000" aria-label="Extra label distinct values" inputmode="numeric">
+      <input id="xV" type="text" value="payment-service-7d9f8b6c5d-x2k4q" aria-label="Extra label example value" autocomplete="off" spellcheck="false">
+      <input id="xU" type="number" min="1" step="1" value="250000" aria-label="Extra label distinct values" inputmode="numeric">
+      <input id="xT" type="number" min="0.01" step="any" value="1" placeholder="constant" aria-label="Extra label median lifetime in days, empty means constant" inputmode="decimal">
       <span class="bytes" id="xB"></span>
     </div>
+    <div class="labh x"><span>Compression: logical size divided by</span><span></span><span></span><span></span></div>
+    <div class="calc ratios">
+      <label for="rk3">kind 3<input id="rk3" type="number" min="1" step="0.1" value="16" inputmode="decimal"></label>
+      <label for="rk2">kind 2<input id="rk2" type="number" min="1" step="0.1" value="11" inputmode="decimal"></label>
+      <label for="rk1">kind 1<input id="rk1" type="number" min="1" step="0.1" value="4.2" inputmode="decimal"></label>
+      <label for="rk5">kind 5<input id="rk5" type="number" min="1" step="0.1" value="158" inputmode="decimal"></label>
+      <label for="rk7">kind 7<input id="rk7" type="number" min="1" step="0.1" value="31" inputmode="decimal"></label>
+      <label for="rk6">kind 6<input id="rk6" type="number" min="1" step="0.1" value="5.7" inputmode="decimal"></label>
+      <label for="rx" class="xr">extra label<input id="rx" type="number" min="1" step="0.1" value="2.5" inputmode="decimal"></label>
+    </div>
+    <div class="acts"><span class="pl">Extra label ratio, measured:</span> <button class="tbtn" type="button" data-x="2.5">2.5 · unique values (pod)</button> <button class="tbtn" type="button" data-x="2.1">2.1 · 1 000 values</button> <button class="tbtn" type="button" data-x="3.9">3.9 · 3 values</button> <button class="tbtn" type="button" data-x="12">12 · only a longer key name</button></div>
     <div class="wide flat"><table class="ref" id="kt">
-      <thead><tr><th>Kind</th><th>Rows</th><th>Logical size</th><th>Share</th><th>Extra label adds</th></tr></thead>
+      <thead><tr><th>Kind</th><th>Rows</th><th>Logical size</th><th>Share</th><th>On disk, est.</th><th>Extra label, logical</th><th>Extra label, on disk</th></tr></thead>
       <tbody></tbody></table></div>
     <div class="outs">
       <div><span>Index, logical</span><strong id="oT">-</strong></div>
-      <div><span>Extra label adds</span><strong id="oX">-</strong></div>
-      <div><span>Extra label, % of the index</span><strong id="oP">-</strong></div>
+      <div><span>Index on disk, est.</span><strong id="oD">-</strong></div>
+      <div><span>Extra label adds on disk</span><strong id="oX">-</strong></div>
+      <div><span>Extra label, % of the index on disk</span><strong id="oP">-</strong></div>
     </div>
     <div class="outs">
+      <div><span>Series lifetime, days</span><strong id="sL">-</strong></div>
+      <div><span>Series created in the interval</span><strong id="sS">-</strong></div>
       <div><span>Samples stored</span><strong id="sN">-</strong></div>
       <div><span>Sample storage</span><strong id="sB">-</strong></div>
-      <div><span>Index plus samples</span><strong id="sT">-</strong></div>
+      <div><span>Index plus samples, on disk</span><strong id="sT">-</strong></div>
       <div><span>Index share of the total</span><strong id="sP">-</strong></div>
     </div>
-    <figcaption>Every series is assumed active on every day. A value shared by N series takes N / 64 rows (64 MetricIDs per row). Before compression: on disk the index is smaller (lesson 7), and a repeated text such as a key name shrinks the most. Rows per series are 3 + 2n for n labels, twice over: global and per day. <b>Samples:</b> series × (86 400 / interval) × days × bytes per sample. The bytes per sample depend on the data, so take your own value if you have one: the presets are measured, 0.47 B on 100 002 series of one counters-heavy metric (the same at 15 days with 30 s and at 1 year with 5 min), 1.3 B on a 1.44 M series JVM fleet. A label that is a copy of an existing one changed the sample space by less than 0.2 %, so it is not added to the samples here.</figcaption></figure>
+    <figcaption>Every series is assumed active on every day. A value shared by N series takes N / 64 rows (64 MetricIDs per row). <b>Compression:</b> the logical size is before compression (lesson 7), and on disk it is that size divided by a ratio. The six ratios are from an offline run of the real encoder on the reference fleet (100 002 series, 8 labels, a year); they change with the data, so use your own if you have them. The extra label has its own ratio because a new label with many distinct values compresses less than the rows already there: measured 2.5 for pod names (50 000 values), 2.1 for 1 000 values, 3.9 for 3 values, and 12 when only the key name grows. <b>Limit:</b> the six kind ratios come from a fleet with few unique values; if your labels already have many (the default pod label has 250 000), the base compresses less and the on-disk index here is too small. Rows per series are 3 + 2n for n labels, twice over: global and per day. <b>Churn:</b> give a label a median lifetime in days and its value is replaced that often; empty means constant. A new value is a new series, so the series lifetime is 1 / (sum of 1 / lifetime) over the labels, assuming they change independently. Series created in the interval = alive × days / lifetime. Their rows go once each into the global kinds 3, 2, 1, and a label with a lifetime has that many more distinct values there. The per-day kinds depend on the series alive on a day and the samples on series-days, so they do not grow. The extra label is a copy: its lifetime changes only its own distinct values, not the series count. Values are assumed to be replaced evenly at the median. <b>Samples:</b> series alive × (86 400 / interval) × days × bytes per sample. The bytes per sample depend on the data, so take your own value if you have one: the presets are measured, 0.47 B on 100 002 series of one counters-heavy metric (the same at 15 days with 30 s and at 1 year with 5 min), 1.3 B on a 1.44 M series JVM fleet. A label that is a copy of an existing one changed the sample space by less than 0.2 %, so it is not added to the samples here.</figcaption></figure>
   <div class="rem"><span class="eh">Remember</span><ul>
     <li>Per-day kinds (5, 7, 6) grow with the days of retention, global kinds (3, 2, 1) do not.</li>
     <li>The number of distinct values changes only kinds 1 and 6; the label text in the name changes 3 and 7.</li></ul></div>
@@ -539,66 +557,79 @@ flowchart LR
 (function(){
   const enc = new TextEncoder(), blen = t => enc.encode(String(t)).length, tv = b => b + 1;
   const g = id => document.getElementById(id);
-  const labs = [{k:"env", v:"prod", u:3}, {k:"job", v:"petclinic", u:1}, {k:"pod", v:"petclinic-prod-7d9f8b6c5d-x2k4q", u:50000}];
+  const labs = [{k:"pod", v:"payment-service-7d9f8b6c5d-x2k4q", u:250000, t:1}, {k:"deployment", v:"payment-service", u:25000, t:null}, {k:"namespace", v:"team-payments", u:10000, t:null}, {k:"cluster", v:"eu-west-prod-01", u:100, t:null}, {k:"env", v:"prod", u:3, t:null}];
   const KINDS = [["3","MetricID to MetricName"],["2","MetricID to TSID"],["1","label to MetricIDs"],["5","date and MetricID"],["7","date and MetricName to TSID"],["6","date and label to MetricIDs"]];
 
   function rowsOf(hdr, cnt, per){ const r = Math.ceil(per/64); return [cnt*r, cnt*(r*hdr + 8*per)]; }
-  function compute(group, S, D, tags){
+  // Sg: series created in the whole interval (global rows), Sd: series alive on one day (per-day rows).
+  // Ug, Ud: distinct values of a label over the interval and on one day.
+  function compute(group, Sg, Sd, D, tags){
     const G = blen(group);
     const nameAvg = tv(G) + tags.reduce((a,t)=>a + tv(t.K) + tv(t.V), 0);
     function labelRows(date){
-      const d = date ? 8 : 0; let n = 0, b = 0;
+      const d = date ? 8 : 0, S = date ? Sd : Sg; let n = 0, b = 0;
       let r = rowsOf(1 + d + tv(0) + tv(G), 1, S); n += r[0]; b += r[1];
       for (const t of tags){
-        const per = Math.max(1, S / t.U);
-        r = rowsOf(1 + d + tv(t.K) + tv(t.V), t.U, per); n += r[0]; b += r[1];
-        r = rowsOf(1 + d + 2 + G + tv(t.K) + tv(t.V), t.U, per); n += r[0]; b += r[1];
+        const U = date ? t.Ud : t.Ug, per = Math.max(1, S / U);
+        r = rowsOf(1 + d + tv(t.K) + tv(t.V), U, per); n += r[0]; b += r[1];
+        r = rowsOf(1 + d + 2 + G + tv(t.K) + tv(t.V), U, per); n += r[0]; b += r[1];
       }
       return [n, b];
     }
     const k1 = labelRows(false), k6 = labelRows(true);
     return {
-      "3":[S, S*(9 + nameAvg)], "2":[S, S*33], "1":k1,
-      "5":[S*D, S*D*17], "7":[S*D, S*D*(9 + nameAvg + 24)], "6":[k6[0]*D, k6[1]*D]
+      "3":[Sg, Sg*(9 + nameAvg)], "2":[Sg, Sg*33], "1":k1,
+      "5":[Sd*D, Sd*D*17], "7":[Sd*D, Sd*D*(9 + nameAvg + 24)], "6":[k6[0]*D, k6[1]*D]
     };
   }
   function fmtN(n){ return n >= 1e6 ? (n/1e6).toFixed(1) + " M" : n >= 1e4 ? Math.round(n/1e3) + " k" : Math.round(n).toLocaleString("en-US"); }
   function fmtB(b){ const m = b/1e6; return m >= 100 ? Math.round(m) + " MB" : m >= 1 ? m.toFixed(1) + " MB" : (b/1e3).toFixed(0) + " KB"; }
   const num = (id, lo) => Math.max(lo, parseFloat(g(id).value) || lo);
 
-  function tagOf(k, v, u, S){ return {K: blen(k), V: blen(v), U: Math.min(Math.max(1, Math.round(u) || 1), S)}; }
   function render(){
-    const S = Math.round(num("cS", 1)), D = Math.round(num("cD", 1)), group = g("cM").value || "m";
-    const base = labs.map(l => tagOf(l.k, l.v, l.u, S));
-    const ex = tagOf(g("xK").value, g("xV").value, num("xU", 1), S);
-    const a = compute(group, S, D, base), b = compute(group, S, D, base.concat([ex]));
+    const A = Math.round(num("cS", 1)), D = Math.round(num("cD", 1)), group = g("cM").value || "m";
+    // A median lifetime T (days) replaces the value of a label every T days; empty means constant.
+    // Any change is a new series, so over independent labels the series lifetime is 1 / sum(1 / T).
+    const life = v => { const x = parseFloat(v); return x > 0 ? x : null; };
+    const rate = labs.reduce((r, l) => r + (life(l.t) ? 1 / life(l.t) : 0), 0), Ls = rate > 0 ? 1 / rate : Infinity;
+    const Sg = A * Math.max(1, D / Ls), Sd = A * Math.max(1, 1 / Ls);
+    const tagOf = (k, v, u, t) => { const U0 = Math.max(1, Math.round(u) || 1);
+      return {K: blen(k), V: blen(v), Ud: Math.min(Sd, Math.round(t ? U0 * Math.max(1, 1 / t) : U0)), Ug: Math.min(Sg, Math.round(t ? U0 * Math.max(1, D / t) : U0))}; };
+    const base = labs.map(l => tagOf(l.k, l.v, l.u, life(l.t)));
+    const ex = tagOf(g("xK").value, g("xV").value, num("xU", 1), life(g("xT").value));
+    const a = compute(group, Sg, Sd, D, base), b = compute(group, Sg, Sd, D, base.concat([ex]));
     g("xB").textContent = "K " + ex.K + " B, V " + ex.V + " B";
     let tot = 0, totX = 0; KINDS.forEach(([k]) => { tot += a[k][1]; totX += b[k][1] - a[k][1]; });
     const body = g("kt").querySelector("tbody");
     const KN = Object.fromEntries(KINDS);
     const GROUPS = [["gl", "Global index", "written once per series", ["3","2","1"]], ["pd", "Per-day index", "written again on every day", ["5","7","6"]]];
+    const R = {}; KINDS.forEach(([k]) => { R[k] = num("rk" + k, 1); }); const RX = num("rx", 1);
+    const disk = k => a[k][1] / R[k];
+    let totD = 0; KINDS.forEach(([k]) => { totD += disk(k); });
     const kindRow = (cls, k) => { const d = b[k][1] - a[k][1];
-      return `<tr class="${cls}"><td><span class="k">${k}</span> ${KN[k]}</td><td class="n">${fmtN(a[k][0])}</td><td class="n">${fmtB(a[k][1])}</td><td class="n">${(100*a[k][1]/tot).toFixed(1)} %</td><td class="n ${d>0?'pos':''}">${d>0 ? '+' + fmtB(d) : '0'}</td></tr>`; };
+      return `<tr class="${cls}"><td><span class="k">${k}</span> ${KN[k]}</td><td class="n">${fmtN(a[k][0])}</td><td class="n">${fmtB(a[k][1])}</td><td class="n">${(100*a[k][1]/tot).toFixed(1)} %</td><td class="n">${fmtB(disk(k))}</td><td class="n ${d>0?'pos':''}">${d>0 ? '+' + fmtB(d) : '0'}</td><td class="n ${d>0?'pos':''}">${d>0 ? '+' + fmtB(d/RX) : '0'}</td></tr>`; };
     let html = "";
     GROUPS.forEach(([cls, title, sub, ks]) => {
-      const n = ks.reduce((s,k)=>s+a[k][0],0), by = ks.reduce((s,k)=>s+a[k][1],0), dx = ks.reduce((s,k)=>s+b[k][1]-a[k][1],0);
-      html += `<tr class="grp ${cls}"><td colspan="5"><b>${title}</b><span>${sub}</span></td></tr>` + ks.map(k => kindRow(cls, k)).join("")
-        + `<tr class="sub ${cls}"><td>${title}, total</td><td class="n">${fmtN(n)}</td><td class="n">${fmtB(by)}</td><td class="n">${(100*by/tot).toFixed(1)} %</td><td class="n pos">+${fmtB(dx)}</td></tr>`;
+      const n = ks.reduce((s,k)=>s+a[k][0],0), by = ks.reduce((s,k)=>s+a[k][1],0), dx = ks.reduce((s,k)=>s+b[k][1]-a[k][1],0), bd = ks.reduce((s,k)=>s+disk(k),0);
+      html += `<tr class="grp ${cls}"><td colspan="7"><b>${title}</b><span>${sub}</span></td></tr>` + ks.map(k => kindRow(cls, k)).join("")
+        + `<tr class="sub ${cls}"><td>${title}, total</td><td class="n">${fmtN(n)}</td><td class="n">${fmtB(by)}</td><td class="n">${(100*by/tot).toFixed(1)} %</td><td class="n">${fmtB(bd)}</td><td class="n pos">+${fmtB(dx)}</td><td class="n pos">+${fmtB(dx/RX)}</td></tr>`;
     });
-    html += `<tr class="all"><td>Whole index</td><td class="n">${fmtN(KINDS.reduce((s,[k])=>s+a[k][0],0))}</td><td class="n">${fmtB(tot)}</td><td class="n">100 %</td><td class="n pos">+${fmtB(totX)}</td></tr>`;
+    html += `<tr class="all"><td>Whole index</td><td class="n">${fmtN(KINDS.reduce((s,[k])=>s+a[k][0],0))}</td><td class="n">${fmtB(tot)}</td><td class="n">100 %</td><td class="n">${fmtB(totD)}</td><td class="n pos">+${fmtB(totX)}</td><td class="n pos">+${fmtB(totX/RX)}</td></tr>`;
     body.innerHTML = html;
-    g("oT").textContent = fmtB(tot); g("oX").textContent = "+" + fmtB(totX); g("oP").textContent = "+" + (100*totX/tot).toFixed(1) + " %";
-    const I = num("cI", 1), B = num("cB", 0.01), samples = S * (86400 / I) * D, sBytes = samples * B;
+    g("oT").textContent = fmtB(tot); g("oD").textContent = fmtB(totD); g("oX").textContent = "+" + fmtB(totX/RX); g("oP").textContent = "+" + (100*(totX/RX)/totD).toFixed(1) + " %";
+    const I = num("cI", 1), B = num("cB", 0.01), samples = A * (86400 / I) * D, sBytes = samples * B;
+    g("sS").textContent = fmtN(Sg); g("sL").textContent = Ls >= D ? "constant" : Ls.toFixed(Ls < 10 ? 2 : 0);
     g("sN").textContent = samples >= 1e9 ? (samples/1e9).toFixed(2) + " G" : (samples/1e6).toFixed(1) + " M";
-    g("sB").textContent = fmtB(sBytes); g("sT").textContent = fmtB(tot + sBytes); g("sP").textContent = (100*tot/(tot + sBytes)).toFixed(0) + " %";
+    g("sB").textContent = fmtB(sBytes); g("sT").textContent = fmtB(totD + sBytes); g("sP").textContent = (100*totD/(totD + sBytes)).toFixed(0) + " %";
   }
   function drawLabs(){
     const box = g("labs"); box.innerHTML = "";
     labs.forEach((l, i) => {
       const r = document.createElement("div"); r.className = "labrow";
-      r.innerHTML = `<input type="text" aria-label="Label key" autocomplete="off" spellcheck="false"><input type="text" aria-label="Example value" autocomplete="off" spellcheck="false"><input type="number" min="1" step="1" aria-label="Distinct values" inputmode="numeric"><button class="tbtn" type="button" aria-label="Remove label">Remove</button>`;
-      const [ik, iv, iu, bt] = r.children;
-      ik.value = l.k; iv.value = l.v; iu.value = l.u;
+      r.innerHTML = `<input type="text" aria-label="Label key" autocomplete="off" spellcheck="false"><input type="text" aria-label="Example value" autocomplete="off" spellcheck="false"><input type="number" min="1" step="1" aria-label="Distinct values" inputmode="numeric"><input type="number" min="0.01" step="any" placeholder="constant" aria-label="Median lifetime in days, empty means constant" inputmode="decimal"><button class="tbtn" type="button" aria-label="Remove label">Remove</button>`;
+      const [ik, iv, iu, ic, bt] = r.children;
+      ik.value = l.k; iv.value = l.v; iu.value = l.u; ic.value = l.t == null ? "" : l.t;
+      ic.addEventListener("input", () => { l.t = ic.value === "" ? null : parseFloat(ic.value); render(); });
       ik.addEventListener("input", () => { l.k = ik.value; render(); });
       iv.addEventListener("input", () => { l.v = iv.value; render(); });
       iu.addEventListener("input", () => { l.u = parseFloat(iu.value) || 1; render(); });
@@ -606,9 +637,10 @@ flowchart LR
       box.appendChild(r);
     });
   }
-  g("addLab").addEventListener("click", () => { labs.push({k:"label" + (labs.length + 1), v:"value", u:10}); drawLabs(); render(); });
-  ["cM","cS","cD","cI","cB","xK","xV","xU"].forEach(id => g(id).addEventListener("input", render));
+  g("addLab").addEventListener("click", () => { labs.push({k:"label" + (labs.length + 1), v:"value", u:10, t:null}); drawLabs(); render(); });
+  ["cM","cS","cD","cI","cB","xK","xV","xU","xT","rk3","rk2","rk1","rk5","rk7","rk6","rx"].forEach(id => g(id).addEventListener("input", render));
   document.querySelectorAll("[data-b]").forEach(b => b.addEventListener("click", () => { g("cB").value = b.dataset.b; render(); }));
+  document.querySelectorAll("[data-x]").forEach(b => b.addEventListener("click", () => { g("rx").value = b.dataset.x; render(); }));
   drawLabs(); render();
   try{
     const links=[...document.querySelectorAll("nav.toc a")], secs=links.map(a=>document.querySelector(a.getAttribute("href")));
