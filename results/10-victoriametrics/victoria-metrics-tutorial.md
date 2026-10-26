@@ -114,46 +114,22 @@ R2 --> B : TSID finds the blocks
 @enduml
 ```
 
-**How the rows look inside** (`index_db.go`, `metric_name.go`). IndexDB is a mergeset: a sorted list of byte strings called **items**. There are no columns and no separate "value": the tables above split an item into key and value only for reading. An item is the kind byte, then the fields joined without gaps. Text fields (`__name__`, label key, label value) end with the byte `\x01`; MetricID and date are 8 bytes, big-endian; the TSID is 24 bytes; a list of MetricIDs is 8 bytes per ID, appended at the end of the item.
+**What a row looks like.** IndexDB is one sorted list of rows. A row is just a line of bytes made of the fields in the picture, one after another: the kind, then a date and/or a MetricID, then label text, and the list of MetricIDs or the TSID at the end. The picture shows the rows of series A; series B adds the same rows with MetricID 2 (so `env=prod` gets the list 1, 2).
 
-| Kind | Item layout (bytes in order) |
-|---|---|
-| 3 | `03` MetricID, MetricName |
-| 2 | `02` MetricID, TSID |
-| 1, label | `01` key `\x01` value `\x01` MetricID, MetricID, ... |
-| 1, metric group | `01` `\x01` group `\x01` MetricID, ... (the key is empty) |
-| 1, label with group | `01` `\xfe` length of group, group, key `\x01` value `\x01` MetricID, ... |
-| 5 | `05` date, MetricID |
-| 7 | `07` date, MetricName, `\x02`, TSID |
-| 6 | the same as kind 1 with the date after the `06` |
+![The rows of one series](images/index-rows.png)
 
-MetricName inside kinds 3 and 7 is the group with `\x01`, then every label as key `\x01` value `\x01`. A byte `\x00`, `\x01` or `\x02` inside a text is written as `\x00` followed by `0`, `1` or `2`.
+- **Same text, several rows.** `pod=pod-1` is written in the global kind 1 row and in the kind 6 row of every day, and the whole name is written in kind 3 and in the kind 7 row of every day. Nothing is shared, so every label is paid in each of these rows.
+- **Rows are found by their beginning.** To get the series with `env=prod` today, VictoriaMetrics goes to the first kind 6 row of today that starts with `env=prod` and reads the rows that follow; their MetricIDs are the answer.
+- **Technical detail.** In the file the text parts end with the byte ``, MetricID and date are 8 bytes, the TSID is 24 bytes; a label combined with the metric name has one more row (`http_requests` plus `pod=pod-1`) that is left out of the picture.
 
-Take series A (MetricID 1) and B (MetricID 2) from the example, on day 20751 (2026-10-25). Because the list is sorted, the items stand in this order; `|` only marks field borders, it is not stored:
+**How a row is found.** It is not a scan of the whole index. The rows are sorted, and the sorted file has the same idea as a B-tree in PostgreSQL: a small top level that tells where to go next. The difference is that the file is written once and never changed, so the levels are fixed: the first row of every index block is kept in memory (`metaindex`), an index block holds the first row of every data block, and a data block (up to 64 KB, about 450 rows) holds the rows. Every level is searched by binary search (`partSearch.Seek` in `lib/mergeset`).
 
-```
-03 | 1 | http_requests \x01 env \x01 prod \x01 pod \x01 pod-1 \x01
-03 | 2 | http_requests \x01 env \x01 prod \x01 pod \x01 pod-2 \x01
-02 | 1 | TSID of A
-02 | 2 | TSID of B
-05 | 20751 | 1
-05 | 20751 | 2
-06 | 20751 | \x01 http_requests \x01 | 1, 2
-06 | 20751 | env \x01 prod \x01 | 1, 2
-06 | 20751 | pod \x01 pod-1 \x01 | 1
-06 | 20751 | pod \x01 pod-2 \x01 | 2
-06 | 20751 | \xfe 13 http_requests env \x01 prod \x01 | 1, 2
-06 | 20751 | \xfe 13 http_requests pod \x01 pod-1 \x01 | 1
-06 | 20751 | \xfe 13 http_requests pod \x01 pod-2 \x01 | 2
-07 | 20751 | http_requests \x01 env \x01 prod \x01 pod \x01 pod-1 \x01 \x02 | TSID of A
-07 | 20751 | http_requests \x01 env \x01 prod \x01 pod \x01 pod-2 \x01 \x02 | TSID of B
-```
+![Finding the rows of env=prod](images/index-lookup.png)
 
-The kind 1 items look like the kind 6 items without the date; they stand before kind 2. The two items `env=prod` for A and B are one item with two IDs only after a merge; before it they are two items that differ in the last 8 bytes. Three things follow from the layout:
-
-- **Search is a prefix scan.** To find `env="prod"` for today, VictoriaMetrics seeks to `06 | 20751 | env \x01 prod \x01` and reads items while this prefix holds; the rest of each item is the list of MetricIDs. Kinds do not mix, because the kind byte is the first byte.
-- **Label text is repeated in several kinds.** The text `pod-1` stands in kind 3, kind 7, kind 6 (twice, plain and with the group), and in the same kinds of the global index; there is no shared dictionary. This is why the label size multiplies (section 4).
-- **Neighbours share prefixes.** Items of kind 7 of one day start with the same bytes (`07`, date, group, first labels), and block encoding stores a shared prefix once (section 6).
+- **Cost.** A lookup of one key is $\log_2 n$ comparisons, about 23 for the 7.5 million rows of a monthly partition in our test, not $n$. After the first row, the following rows with the same start are read one after another, so a label shared by many series costs the number of its rows (64 MetricIDs per row), not the size of the index.
+- **Several parts.** New rows are not inserted into the sorted file; they go to small new parts, which a background merge joins into bigger ones (section 6). A lookup is done in each part and the results are read in key order, so the cost is the number of parts times $\log_2 n$. That is why merges matter for reads.
+- **When a scan happens.** Only when the key has no fixed start. A filter with an exact value (`env="prod"`) is a seek. A regular expression such as `env=~".*od"` cannot start at one place, so VictoriaMetrics reads the rows of all values of the label `env`; this is the case where cost grows with the number of distinct values.
+- **Why the key order matters.** Every kind starts with what is searched for: kind 6 with the day and the label, kind 7 with the day and the whole name. The row is built so that the question "which series have this label today" is a prefix of the key.
 
 - **A query** `http_requests{env="prod"}` for the last hour reads the kind 6 rows of today, gets the list of MetricIDs, turns them into names (kind 3) and TSIDs (kind 2), and reads those sample blocks. The per-day index is used if the query range is shorter than the partition, the global index otherwise.
 - **Merged rows.** A row of kind 1 or 6 holds up to 64 MetricIDs, so a label shared by 1 000 series is stored as about 16 rows with the same key.
