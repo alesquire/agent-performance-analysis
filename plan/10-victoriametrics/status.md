@@ -1,4 +1,4 @@
----
+﻿---
 role: status of task 10 (VictoriaMetrics deep dive); agent-owned
 task: plan/10-victoriametrics/task.md
 related: plan/09-metrics-capturing, results/09-metrics-capturing
@@ -6,7 +6,7 @@ related: plan/09-metrics-capturing, results/09-metrics-capturing
 # Task 10: VictoriaMetrics - status
 
 ## Summary
-Q1 done (results/10-victoriametrics/results.md). Q2 done (results/10-victoriametrics/results-q2.md). Q3: 15 days measured (results-q3.md), 1 year running. Next question awaited.
+Q1 through Q3 have results. The env label rename experiment previously called Q4 also finished. Question 4 in task.md now covers adding client_id. The interview decisions and benchmark plan are recorded below.
 
 ## Log (GMT+4)
 | Time | Event |
@@ -72,3 +72,11 @@ No runs started; each series needs explicit user approval.
 | 2026-10-26T09:40:00+04:00 | Tutorial section 3: added how a row is found (metaindex, index block, data block, binary search; cost per part; when a scan happens), picture images/index-lookup.png, scripts/index_lookup.py |
 | 2026-10-26T22:27:00+04:00 | Tutorial published as a Claude artifact (9 lessons, kind cards, calculator for index and sample size, no monthly partitions); source saved as results/10-victoriametrics/victoria-metrics-tutorial.html and committed |
 | 2026-10-26T22:50:00+04:00 | Article moved to the project root as "The Price of an Attribute.html" (images stay in results/10-victoriametrics/images); artifact retitled |
+
+## Question 4: client_id
+
+On 2026-11-22 the user confirmed 100,000 series per day, one stable client_id for each metric name and existing label set, a 50% share for the most common ID and a Gaussian tail, matched baseline and labeled cases, and a migration case where legacy series remain stored but receive no new samples. The comparison includes the previous dashboard workload. See the [test plan](../../results/10-victoriametrics/tests-client-id.md).
+
+- The approved reduced-history smoke passed. Each case accepted 345,600 samples across 1,440 base series. Migration export probes verified the cutover and the absence of duplicate timestamps within each probed identity. The 100,000-series catalog passed the label count, serialized size, and client distribution checks. See the [smoke chart](../../results/10-victoriametrics/raw/client-id-smoke-mr6t0r6i/comparison.png).
+- The separately approved full matrix started in the Java distro using the same WSL VM as the smoke. It runs two repeats of two controls and five migration checkpoints for both retention profiles. Each case uses its own data directory and listener. See the [campaign log](../../results/10-victoriametrics/raw/client-id-full-20261122/campaign.log).
+- The full matrix finished on 2026-11-23. All 28 cases accepted their expected historical sample counts and settled before disk measurements. The annual steady state used 659–769 MiB more allocated disk and 750–836 MiB more median process RSS during reads and mixed load. The first labeled scrape added CPU in both repeats of each profile. The 15-day steady-state disk delta changed sign between repeats. The post-expiry point is modeled from the steady-state control. See the [results and paired charts](../../results/10-victoriametrics/results-client-id.md).
