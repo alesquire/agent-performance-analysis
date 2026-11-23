@@ -17,7 +17,7 @@ related: [tests-client-id.md, results-q3.md, results-q4.md, victoria-metrics-tut
 
 ## 15d profile
 
-![Q4 comparison for the 15d profile](raw/client-id-full-20261122/client-id-15d.png)
+![Q4 comparison for the 15d profile](images/client-id-15d.png)
 
 Means of two runs. Backfill and scrape CPU are seconds per million samples. Mixed CPU is in cores.
 
@@ -41,7 +41,7 @@ Means of two runs. Backfill and scrape CPU are seconds per million samples. Mixe
 
 ## 365d profile
 
-![Q4 comparison for the 365d profile](raw/client-id-full-20261122/client-id-365d.png)
+![Q4 comparison for the 365d profile](images/client-id-365d.png)
 
 Means of two runs. Backfill and scrape CPU are seconds per million samples. Mixed CPU is in cores.
 
@@ -67,7 +67,7 @@ Means of two runs. Backfill and scrape CPU are seconds per million samples. Mixe
 
 Each pair below is repeat 1 / repeat 2. Each value subtracts the unlabeled control from the same repeat and profile.
 
-![Paired workload changes](raw/client-id-full-20261122/client-id-paired-deltas.png)
+![Paired workload changes](images/client-id-paired-deltas.png)
 
 | History | Case | IndexDB (MiB) | Allocated disk (MiB) | Checkpoint CPU (s) | Read and mixed RSS (MiB) | Fleet query p95 (ms) |
 |---|---|---:|---:|---:|---:|---:|
