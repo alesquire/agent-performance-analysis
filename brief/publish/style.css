@@ -1,0 +1,141 @@
+/* Печатные стили: A4, Roboto, палитра Nexus. Редактируйте переменные ниже, чтобы менять оформление. */
+@font-face { font-family: Roboto; font-weight: 400; src: url(fonts/Roboto-Regular.ttf); }
+@font-face { font-family: Roboto; font-weight: 500; src: url(fonts/Roboto-Medium.ttf); }
+@font-face { font-family: Roboto; font-weight: 700; src: url(fonts/Roboto-Bold.ttf); }
+
+:root {
+  --text:#28251D; --muted:#7A7974; --teal:#01696F; --border:#D4D1CA; --surface:#F7F6F2;
+  --teal-bg:#E3F0F0; --warn-bg:#FBEEDD; --warn:#DA7101; --series2:#927147;
+}
+@page {
+  size: A4; margin: 1.4cm 1.6cm 1.7cm;
+  @bottom-left  { content: "Автоинструментация: цена в железе · архитектурная записка по agent-performance-analysis"; font: 7.2pt Roboto; color: var(--muted); }
+  @bottom-right { content: counter(page); font: 7.2pt Roboto; color: var(--muted); }
+}
+html { font: 9pt/1.33 Roboto; color: var(--text); }
+body { margin: 0; }
+a { color: var(--teal); }
+section.page { break-after: page; }
+section.page:last-of-type { break-after: auto; }
+
+h1 { font-size: 19pt; line-height: 1.2; margin: 0 0 4pt; }
+h2 { font-size: 13.5pt; margin: 4pt 0 6pt; }
+h3 { font-size: 10pt; color: var(--teal); margin: 8pt 0 3pt; }
+p { margin: 0 0 4pt; }
+p.sub { color: var(--muted); font-size: 9.5pt; margin-bottom: 10pt; }
+p.kicker { color: var(--muted); font-size: 8pt; letter-spacing: .08em; margin: 0 0 2pt; }
+p.lead { font-weight: 500; font-size: 10pt; margin-bottom: 6pt; }
+p.cap, .cap { color: var(--muted); font-size: 7.6pt; line-height: 1.3; margin: 2pt 0 6pt; }
+p.small { color: var(--muted); font-size: 7.8pt; }
+ul { margin: 0 0 4pt; padding-left: 11pt; } li { margin-bottom: 2.5pt; }
+
+.panel { border: .6pt solid var(--border); background: var(--surface); padding: 6pt 8pt; margin: 4pt 0 6pt; }
+.panel.key  { background: var(--teal-bg); border-color: var(--teal); }
+.panel.warn { background: var(--warn-bg); border-color: var(--warn); }
+.panel.key p { font-weight: 500; font-size: 10pt; line-height: 1.38; margin-bottom: 3pt; }
+.panel.key h3 { margin-top: 0; }
+
+.kpis { display: flex; gap: 6pt; margin: 4pt 0 8pt; }
+.kpi { flex: 1; border: .6pt solid var(--border); padding: 5pt 7pt 6pt; }
+.kpi b { display: block; font-size: 18pt; line-height: 1.15; color: var(--teal); }
+.kpi span { font-size: 7.8pt; line-height: 1.25; }
+
+.cols { display: flex; gap: .5cm; align-items: flex-start; }
+.cols > div { flex: 1; min-width: 0; }
+
+figure { margin: 0; break-inside: avoid; }
+figure img { width: 100%; display: block; }
+figure.w90 img { width: 90%; } figure.w85 img { width: 85%; }
+figure.w96 img { width: 96%; } figure.w92 img { width: 92%; }
+
+table { border-collapse: collapse; width: 100%; margin: 2pt 0 6pt; }
+th, td { border: .4pt solid var(--border); padding: 2.4pt 4pt; vertical-align: top; text-align: left; font-size: 8pt; line-height: 1.3; }
+th { background: var(--surface); font-weight: 700; }
+tr { break-inside: avoid; }
+
+/* Столбчатые диаграммы: значения задаются прямо в HTML (style="--v:5.4"), ширина считается по --max. */
+.bars { margin: 4pt 0 8pt; break-inside: avoid; }
+.bars .legend { display: flex; gap: 14pt; margin: 0 0 4pt 85pt; font-weight: 500; font-size: 8.5pt; }
+.bars .legend i, .bars .swatch { display: inline-block; width: 9pt; height: 5pt; margin-right: 4pt; background: var(--teal); }
+.bars .legend i.s2, .bars .row .bar.s2 { background: var(--series2); }
+.bars .row { display: flex; align-items: flex-start; margin-bottom: 4pt; }
+.bars .row > label { width: 85pt; flex: none; font-size: 9pt; padding-top: 0; }
+.bars .row .lines { flex: 1; }
+.bars .line { display: flex; align-items: center; height: 11pt; }
+.bars .bar { height: 8pt; background: var(--teal); width: calc(var(--v) / var(--max) * (100% - 40pt)); }
+.bars .bar.s2 { background: var(--series2); }
+.bars .val { font-weight: 500; font-size: 8.5pt; margin-left: 4pt; }
+.bars .unit { color: var(--muted); font-size: 8pt; margin: 2pt 0 0 85pt; }
+.cols figure img { width: 84%; }
+.panel, .kpi { break-inside: avoid; }
+section.tight .cols figure img { width: 80%; }
+nav { display:none }
+.measurement img { width:100%; height:auto }
+@media print {
+  .measurement { margin:4pt 0 0 }
+  #metrics .measurement img { width:80%; margin:auto }
+}
+@media screen {
+  html { background:#edf2f1; font:16px/1.55 Roboto,Arial,sans-serif; color:#162d34 }
+  body { display:grid; grid-template-columns:218px minmax(0,980px); gap:34px; justify-content:center; padding:32px 24px 80px }
+  nav { display:grid; position:sticky; top:28px; align-self:start; max-height:90vh; overflow:auto; gap:2px; font-size:14px }
+  nav strong { font-size:19px; line-height:1.2; margin:10px 12px 16px }
+  nav a { color:#274448; text-decoration:none; padding:7px 12px; border-radius:6px }
+  nav a:hover, nav a:focus-visible { background:#d2e6e2 }
+  nav .pdf { color:#00696b; font-weight:700; margin-top:12px; border-top:1px solid #bcceca }
+  main { min-width:0 }
+  section.page { background:white; padding:clamp(20px,4vw,52px); margin-bottom:22px; border:1px solid #d7e2df; border-radius:16px; scroll-margin:18px }
+  h1,h2 { letter-spacing:-.028em; color:#12383d }
+  h1 { font-size:clamp(30px,3.4vw,48px); line-height:1.1 }
+  h2 { font-size:clamp(23px,2.5vw,34px); line-height:1.16 }
+  h3 { font-size:18px; margin:22px 0 8px }
+  p,li { margin-bottom:9px }
+  p.sub,p.lead,.panel.key p { font-size:16px }
+  .panel,.kpi { border-radius:9px; padding:14px }
+  .kpi b { font-size:28px }
+  .kpi span,.cap,p.cap,p.small { font-size:13px }
+  figure { margin:16px 0 }
+  figure img,.cols figure img,section.tight .cols figure img { width:100% }
+  .measurement { border-top:1px solid #d7e2df; padding-top:18px }
+  th,td { font-size:14px; padding:8px }
+  @media(max-width:850px) {
+    body { display:block; padding:12px }
+    nav { position:static; display:flex; flex-wrap:wrap; margin-bottom:15px }
+    nav strong { width:100% }
+    nav a { padding:4px 8px }
+    nav .pdf { margin:0; border:0 }
+    .kpis { display:grid; grid-template-columns:1fr 1fr }
+    .cols { display:block }
+    table { display:block; overflow:auto }
+    .bars .row > label { width:75px }
+    .bars .legend { margin-left:0 }
+  }
+}
+@media print {
+  #method .w92 img { width:68% }
+  #metrics .w90 img { width:76% }
+  #metrics .cols figure img { width:68% }
+  #metrics .measurement img { width:70% }
+  #method, #metrics { font-size:8.6pt; line-height:1.25 }
+}
+@media print {
+  #metrics .w90 img { width:65% }
+  #method .w92 img { width:59% }
+  #metrics .measurement img { width:62% }
+}
+@page { margin-top:1.1cm; margin-bottom:1.3cm }
+
+.load-legend { display:flex; flex-wrap:wrap; gap:4pt 10pt; list-style:none; padding:6pt 8pt; margin:6pt 0 8pt; background:var(--surface); }
+.load-legend li { flex:0 0 105pt; margin:0; white-space:nowrap; }
+.load-legend li::before { content:""; display:inline-block; vertical-align:middle; width:15pt; margin-right:5pt; border-top:2px solid var(--series); }
+.load-legend .agent-line::before { border-top-style:dashed; }
+.load-charts { display:flex; flex-wrap:wrap; justify-content:space-between; row-gap:7pt; margin:0 0 7pt; }
+.load-charts figure { width:48%; }
+.load-charts figcaption { color:var(--teal); font-weight:700; margin-bottom:2pt; }
+@media screen {
+  .load-legend { border-radius:8px; padding:12px 16px; font-size:13px; }
+  .load-charts figure { border:1px solid #d7e2df; border-radius:10px; padding:12px; box-sizing:border-box; margin:0; }
+}
+@media screen and (max-width:620px) {
+  .load-charts figure { width:100%; }
+}

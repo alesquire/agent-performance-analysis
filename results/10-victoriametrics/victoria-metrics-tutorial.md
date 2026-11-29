@@ -1,192 +1,206 @@
 ---
-title: "VictoriaMetrics tutorial: storage, index, cardinality, query latency"
-role: "technical background for task 10: how VictoriaMetrics (single-node) stores samples and the label index, what drives RAM, CPU, disk and query latency, caveats for benchmarking; ends with hypotheses for Q1 (alias label)"
+title: "VictoriaMetrics tutorial: how samples and labels are stored"
+role: "short tutorial for task 10: how VictoriaMetrics (single-node) stores samples and the label index (IndexDB), what is written when a new series, a new label value or a new day arrives, what an alias label costs; two pictures carry the structure; based only on the VictoriaMetrics documentation and source code (v1.154.0), no measurements"
 task: 10-victoriametrics
-covers: [data model, ingestion, storage layout, indexdb (global and per-day), series-ID cache and slow inserts, retention, cardinality control, query path, caveats, harness metrics, Q1 hypotheses]
-keywords: [VictoriaMetrics, indexdb, per-day index, mergeset, TSID, metricID, active series, churn, slow inserts, parts, merge, retention, cardinality limiter, search limits, status/tsdb, alias label]
-related: [../../plan/10-victoriametrics/task.md, ../../plan/10-victoriametrics/status.md, ../09-metrics-capturing/results.md]
-sources: "official docs (FAQ, single-server, keyConcepts, troubleshooting) read 2026-10-19; items marked [unverified] come from general knowledge of the source code and must be checked in the harness"
+covers: [samples and IndexDB, MetricName, metric group, MetricID, TSID, label order, global index, per-day index, index row kinds, insert and merge, alias label, estimate of the index increase, practical notes]
+keywords: [VictoriaMetrics, indexdb, MetricName, metric group, TSID, MetricID, global index, per-day index, mergeset, series, label, alias, retention, disablePerDayIndex]
+related: [results-q3.md, results-q4.md, results-q2.md, scripts/index_picture.py, scripts/index_picture_calc.py, ../../plan/10-victoriametrics/task.md]
+sources: "VictoriaMetrics docs (FAQ, single-server, keyConcepts, troubleshooting) read 2026-10-19; row kinds, TSID, MetricID, label order and merge checked in the v1.154.0 source (lib/storage, lib/mergeset, lib/encoding); no measurement results are used"
 ---
-
-# VictoriaMetrics tutorial (technical)
+# VictoriaMetrics tutorial
 
 ## Summary
-VM stores each time series as `metric name + label set`. Two physically separate structures hold the data: **samples** (`data/`, compressed blocks per series, LSM-like parts with background merges) and the **index** (`indexdb/`, maps labels to series IDs; an inverted index). Samples cost a roughly constant small number of bytes each, independent of how many labels the series has. Labels cost in the **index**: every series registers its full label set once (global index) and again for every day it receives data (per-day index). So extra labels, high cardinality and churn load `indexdb`, RAM caches (series-ID cache) and query lookup time, not the sample storage. RAM and CPU of ingestion are dominated by whether *active* series fit the in-memory caches; when they do not, "slow inserts" read the index from disk. Retention is by monthly partition, each with its own indexdb, so removed/discontinued series free space only when the whole partition expires. For Q1 (alias label `B == A`): series count and sample data are unchanged by construction; expected cost is in index size and series-name size. All of that is a hypothesis to measure (see [Task 10 Q1 implications](#q1-implications-hypotheses)).
+VictoriaMetrics keeps two separate stores. **Samples** are blocks of numbers with no label text. **IndexDB** knows which labels every series has; label text lives only there. When a new series arrives, VictoriaMetrics writes a fixed set of rows into IndexDB, and writes the per-day part of that set again on every day the series is active. Two pictures show the rows, their layout and their size; the text only adds what the pictures do not say. A label costs space in IndexDB per series and per day, so a label with 3 values costs about as much as one with 3 000.
 
 ## Contents
-
 - [Summary](#summary)
-- [1. Data model](#1-data-model)
-- [2. Ingestion](#2-ingestion)
-- [3. Storage layout](#3-storage-layout)
-- [4. IndexDB](#4-indexdb)
-- [5. Series-ID cache, slow inserts, memory](#5-series-id-cache-slow-inserts-memory)
-- [6. Retention](#6-retention)
-- [7. Cardinality control](#7-cardinality-control)
-- [8. Query path and latency](#8-query-path-and-latency)
-- [9. Caveats checklist](#9-caveats-checklist)
-- [10. Observability of VM itself (what the harness reads)](#10-observability-of-vm-itself-what-the-harness-reads)
-- [Q1 implications (hypotheses)](#q1-implications-hypotheses)
-- [Open points to confirm in the harness](#open-points-to-confirm-in-the-harness)
+- [1. Two stores](#1-two-stores)
+- [2. What identifies a series](#2-what-identifies-a-series)
+- [3. What IndexDB contains](#3-what-indexdb-contains)
+- [4. The index in one picture](#4-the-index-in-one-picture)
+- [5. A new series arrives](#5-a-new-series-arrives)
+- [6. Insert and merge](#6-insert-and-merge)
+- [7. An alias label](#7-an-alias-label)
+- [8. Practical notes from the docs](#8-practical-notes-from-the-docs)
 
-## 1. Data model
-| Item | Fact |
-|---|---|
-| Series | metric name (`__name__` label) + label set; unique combination = one series |
-| Sample | `(float64 value, int64 timestamp ms)` |
-| Cardinality | number of unique series |
-| Active series | received a sample in the last hour (FAQ definition) |
-| Churn | rate of new series creation (series ending and being replaced, e.g. `pod` label changes) |
-| Types | VM does not store counter/gauge/histogram type; it is a convention in the app/query |
-| Limits | 40 labels per series (`-maxLabelsPerTimeseries`), 4 KiB per label value (`-maxLabelValueLen`) |
-| Precision | values with >12 significant digits lose precision due to compression |
-
-A Prometheus histogram is N+2 series per label set (`_bucket{le=..}`, `_sum`, `_count`); this is what makes Micrometer timers expensive in series count.
-
-## 2. Ingestion
-| Protocol | Endpoint (single-node, port 8428) |
-|---|---|
-| Prometheus remote write | `/api/v1/write` [unverified path in this read; standard] |
-| Prometheus text import | `/api/v1/import/prometheus` (documented) |
-| VM JSON line import | `/api/v1/import` (`{"metric":{..},"values":[..],"timestamps":[..]}`) |
-| Scrape | built-in or via `vmagent` |
-
-- Samples without a timestamp get the server time.
-- `-dedup.minScrapeInterval` deduplicates samples inside the interval (keeps the last by timestamp/value). Dedup = downsampling with zero offset.
-- `-maxIngestionRate` caps samples/s.
-- Labels should arrive in a consistent order; otherwise the series-ID cache can miss. `-sortLabels=true` is the fallback, costs CPU.
-- Backfill: `-maxBackfillAge` rejects old samples; old timestamps land in old monthly partitions and create parts there that may never be merged (see 4).
-
-## 3. Storage layout
+## 1. Two stores
 ```plantuml
 @startuml
 skinparam shadowing false
-folder "-storageDataPath" {
-  folder "data/small/YYYY_MM" as small
-  folder "data/big/YYYY_MM" as big
-  folder "indexdb/<partition>" as idx
-  folder "snapshots"
-  folder "cache"
+skinparam defaultTextAlignment center
+package "One monthly partition, e.g. 2026_10" {
+  database "SAMPLES\ndata/small, data/big\nblocks of timestamps and values\nno label text" as S
+  database "INDEXDB\nindexdb/2026_10\nwhich labels each series has\nall label text lives here" as I
 }
-node "RAM" as ram {
-  [in-memory parts\n(flushed per -inmemoryDataFlushInterval)] as mem
-  [series-ID cache\n(storage/tsid)] as tsid
-  [indexdb block caches] as ic
-  [rollup result cache] as rc
-}
-mem --> small
-small --> big : merge
-tsid ..> idx : miss -> disk read ("slow insert")
+rectangle "Series\nhttp_requests{env=prod, pod=pod-1}" as X
+X --> S : every sample
+X --> I : once per new series,\nagain on every new day
 @enduml
 ```
-- Ingested rows buffer in memory (~1 s), go to in-memory parts, flushed to disk per `-inmemoryDataFlushInterval`.
-- A **part** is a directory with `timestamps.bin`, `values.bin`, `index.bin`, `metaindex.bin`, `metadata.json` (`RowsCount`, `BlocksCount`, `MinTimestamp`, `MaxTimestamp`, `MinDedupInterval`).
-- A **block** holds up to 8K raw samples of **one series**. Timestamps and values are compressed in separate streams (delta/gorilla-style + zstd) [unverified detail]. A series with few samples per block (low sample rate, short life) compresses worse.
-- Data is grouped in **monthly partitions**. Each partition has its own indexdb.
-- Background merges reduce file count, improve compression and query speed, and apply dedup/downsampling/deletions. A merge is skipped when the result would not fit in free disk space -> more parts -> slower queries. Keep >=20% free (`-storage.minFreeDiskSpaceBytes` stops accepting data below the threshold).
-- Merges run per partition; partitions that stopped receiving data eventually stop merging. `/internal/force_merge?partition_prefix=YYYY_MM` forces a merge (extra CPU, IO, temp space).
-- Size metrics: `vm_data_size_bytes{type="storage/small"|"storage/big"|"indexdb/file"|...}`.
 
-Bytes/sample: the docs do not state a number. Commonly cited ~0.4-1.2 B/sample for regular gauges/counters [unverified]. We measure: `du` of `data/` / sample count.
+- **Samples** are written in small **parts** that background merges join into bigger ones. A **block** inside a part holds up to 8192 timestamps and values of one series and starts with the TSID of the series, so it has no label text.
+- **IndexDB** is one sorted list of rows (key and value; the first byte of the key is the kind). All label text is in these rows.
+- Since v1.133.0 every monthly partition has its own IndexDB, dropped together with the partition when it leaves retention; older versions have one IndexDB for the whole retention.
 
-## 4. IndexDB
-Maps names to IDs and back. Index entry families (stored in a mergeset, an LSM-like sorted key-value structure) [unverified namespaces; the existence of both global and per-day families is documented]:
+## 2. What identifies a series
+Example: a sample arrives as `http_requests{pod="pod-1", env="prod"}`, 5 requests.
 
-| Family | Meaning | Used for |
+| Term | What it is | In the example |
 |---|---|---|
-| MetricName -> TSID | register new series | ingestion of a new series |
-| TSID/metricID -> MetricName | resolve names for results | every query result |
-| tag(label=value) -> metricIDs | inverted index (sorted ID lists) | selector matching |
-| (date, tag) -> metricIDs | per-day inverted index | queries with range shorter than the partition |
-| date -> metricIDs | which series were active on a day | per-day listing |
+| Metric group | just the metric name, the value of `__name__` | `http_requests` |
+| MetricName | the metric group plus all labels in a fixed order: the full text identity of a series | `http_requests{env="prod", pod="pod-1"}` (the labels came as `pod`, `env` and are reordered) |
+| MetricID | an 8-byte number given to a series when it is first seen; IndexDB uses it as the short handle of the series | `1` here for simplicity; real ones start from the current time in nanoseconds and grow by 1 for each new series |
+| TSID | a 24-byte record: hash of the metric group (8 B), hash of the value of the first label (4 B), hash of the value of the second label (4 B), MetricID (8 B) | hash(`http_requests`), hash(`prod`), hash(`pod-1`), 1 |
 
-Docs facts:
-- Two index types: **global** (used when query range >= partition range) and **per-day** (shorter ranges). Global entries are created once per partition; per-day entries once per unique date a series is seen.
-- So `indexdb` grows with time even for a constant series set. FAQ: with 30-40 labels and ~1 KB of `label=value` text per series, indexdb can reach up to 2x the `data` size.
-- `-disablePerDayIndex` (v1.112.0+) disables per-day index for stable series sets: faster ingest, less disk. Re-enabling on existing data makes historical per-day data unsearchable. Prefer on a fresh install with low churn.
-- New-series registration is "an order of magnitude slower" than a sample write to a known series.
-- Deleted series stay in indexdb until their partition leaves retention.
-- Downsampling/dedup do not shrink indexdb (series count unchanged).
-- Indexdb rotation follows retention at 04:00 UTC by default (`-retentionTimezoneOffset`).
+```plantuml
+@startuml
+skinparam shadowing false
+skinparam defaultTextAlignment center
+rectangle "MetricName\nhttp_requests{env=prod, pod=pod-1}" as N
+rectangle "MetricID\n1" as M
+rectangle "TSID\nhash(http_requests), hash(prod), hash(pod-1), MetricID 1" as T
+rectangle "Sample block\nstarts with TSID" as B
+N --> M : new series gets a number
+M --> T
+T --> B
+@enduml
+```
 
-Implication: **cost of a label = bytes of `name=value` in MetricName->TSID, + one entry in tag->metricIDs per distinct value (posting list bytes per series), + the same again per day**. A label with value count V and series count S adds ~S ID-list entries + V keys.
+Another series with the same group, `http_requests{env="prod", pod="pod-2"}`, has a different MetricName, its own MetricID (2) and its own TSID.
 
-## 5. Series-ID cache, slow inserts, memory
-- VM keeps a cache `labels -> TSID/metricID` for active series (`storage/tsid`). Hit: sample goes straight to the series. Miss: lookup in indexdb on disk ("slow insert").
-- Watch `vm_slow_row_inserts_total`, `vm_slow_metric_name_loads_total`, `vm_new_timeseries_created_total`. Docs: slow inserts >5% for >10 min = cache too small for the active series count.
-- Docs rule of thumb: >1 CPU core per 100K ingested points/s means too many active series for the RAM.
-- `-memory.allowedPercent` (default 60) / `-memory.allowedBytes` size internal caches; they do **not** bound query memory.
-- Cache knobs: `-storage.cacheSize*` (default 0 = auto), `-cacheExpireDuration` (30m; raise above scrape interval if slow inserts alert while CPU/RAM are free), `-blockcache.missesBeforeCaching` (2), `-prevCacheRemovalPercent`.
-- Go GC: default `GOGC=30`; `GOGC=100` trades memory for CPU.
-- Headroom: 50% free RAM, 50% CPU, 20% disk.
+- **TSID is not a hash of all labels.** It has 24 bytes for 2 labels or for 40; the other labels are not in it. Only the MetricID makes a series unique; the three hashes keep related series next to each other, because sample blocks are sorted by TSID.
+- **What are JobID and InstanceID?** The names come from Prometheus, where `job` is a service and `instance` is one process of it (`app:8080`). The source defines `JobID` as "the id of an individual job (aka service)" and `InstanceID` as "the id of an instance (aka process)". In reality they are only hashes of the values of the first and the second label, and the source adds "it is OK if their meaning differ from their naming". Here `JobID` is hash(`prod`) and `InstanceID` is hash(`pod-1`). The labels `job` and `instance` are not required; a series with fewer than two labels leaves the unused field at 0.
+- **Label order** (`commonTagKeys` in `metric_name.go`): job-like keys first (`namespace`, `ns`, `datacenter`, `dc`, `environment`, `env`, `cluster`, `service`, `job`, `model`, `type`, `sensor_type`, `db`), then instance-like keys (`instance`, `host`, `server`, `pod`, `node`, `device`, `tenant`, `client`, `name`, `measurement`), then all other keys alphabetically. The first letter may also be upper case. With a duplicate key the last value wins.
 
-## 6. Retention
-- `-retentionPeriod`: default 1M (31 d), min 24h; units h/d/w/M/y.
-- Monthly partitions; a partition is dropped on the first day of the next month after fully leaving retention; individual parts are removed on merge once fully outside. Maximum disk ≈ retention + 1 month.
-- **Metric discontinued**: its samples expire by part/partition; its index entries live until the partition is dropped. There is no per-series TTL (per-series `-retentionFilter` is Enterprise; index is still not trimmed before `-retentionPeriod`).
-- `delete_series` removes whole series (not time ranges), frees space only after merges; indexdb entries stay until partition expiry.
-- `-futureRetention` (min 2d) allows future timestamps.
+## 3. What IndexDB contains
+There is no table of label values: label text is written inside the rows below.
 
-## 7. Cardinality control
-| Mechanism | Detail |
-|---|---|
-| `-storage.maxHourlySeries` / `-storage.maxDailySeries` | cap *new* series per hour/day; excess dropped and logged; `-1` = track without enforcing (v1.140.0+); overshoot usually <1% |
-| Metrics | `vm_hourly_series_limit_{current,max}_series`, `vm_hourly_series_limit_rows_dropped_total`, daily equivalents |
-| Cardinality explorer | vmui, built on `/api/v1/status/tsdb`: top metric names, labels, label=value pairs by series count, labels with most unique values; current date by default, accepts selector and `focusLabel` |
-| Stream aggregation / relabeling | drop or aggregate labels before storage (vmagent/ingest) |
+**Global rows**, written once per series (per partition):
 
-`/api/v1/status/tsdb` is the primary source for **internal consumed storage by label**: `seriesCountByMetricName`, `seriesCountByLabelName`, `seriesCountByLabelValuePair`, `labelValueCountByLabelName` [field names unverified]. In cluster mode stats are summed over vmstorage nodes.
+| Kind | Key | Value | Used to |
+|---|---|---|---|
+| 3 | MetricID | the whole MetricName | turn a number back into a name |
+| 2 | MetricID | TSID | find the sample blocks of a series |
+| 1 | one label `key=value`, or the metric group, or a label together with the metric group | list of MetricIDs | find the series that have this label |
 
-## 8. Query path and latency
-- Selector -> indexdb lookup (intersect posting lists of matchers) -> metricIDs -> TSIDs -> metric names (for result labels) -> read blocks from parts -> rollup (rate etc.) -> aggregate.
-- Cost drivers: number of series matched; number of parts (merge debt); raw samples scanned (range x series); lookbehind of rollups.
-- Instant query `/api/v1/query`: lookbehind `step` default 5m. Range query `/api/v1/query_range`: step default 5m; lookbehind = median interval of the last 20 raw samples in the range; ephemeral points may repeat the last sample.
-- `-search.latencyOffset` (30s default): newest samples are hidden; do not measure ingest->visible latency without this in mind (`/internal/force_flush` for tests).
-- Default time range of `/api/v1/series`, `/api/v1/labels`, `/api/v1/label/<name>/values` is **the current day from 00:00 UTC** (not all time); `start`/`end` are rounded to days. This matters when measuring index-API latency: always pass explicit `start`/`end`.
-- `/api/v1/series/count` scans all indexdbs; slow at tens of millions of series.
-- Limits (defaults from flags page): `-search.maxConcurrentRequests` 2xCPU max 16; `-search.maxQueueDuration` 10s; `-search.maxQueryDuration` 30s; `-search.maxSeries` 30000 (series API); `-search.maxPointsPerTimeseries` 30000; `-search.maxSamplesPerSeries` 30000000; `-search.maxSamplesPerQuery` 1e9; `-search.maxUniqueTimeseries` auto from concurrency and memory; `-search.maxMemoryPerQuery` 0 (unbounded). Total query memory ≈ maxMemoryPerQuery x concurrency.
-- Rollup result cache: `-search.disableCache`, `-search.cacheTimestampOffset` (5m), `-search.resetRollupResultCacheOnStartup`. **For latency benchmarks pass `nocache=1` or disable the cache, otherwise repeated queries measure the cache.**
-- `trace=1` on a query returns an execution trace (ms); disable with `-denyQueryTracing`.
-- MetricsQL: PromQL-compatible; `rate()` strips metric name unless `keep_metric_names`; `or` inside a selector; implicit subqueries (`rate(sum(x))`) give wrong/expensive results, write `sum(rate(x))`.
+**Per-day rows**, written on every day the series receives data:
 
-## 9. Caveats checklist
-1. Series count, not sample count, drives RAM and index. Compute both.
-2. Indexdb grows with days even with constant series (per-day entries) -> `-disablePerDayIndex` for static fleets.
-3. Index size can exceed sample data with many/long labels.
-4. Churn >> active series = slow, index-heavy; check indexdb/(indexdb+storage) ratio >0.5.
-5. Backfilled old data creates parts in old partitions that may not merge.
-6. Disk space: need free space for merges; <20% free degrades queries.
-7. `du` size includes pending merges, snapshots (hard links) and indexdb; use `vm_data_size_bytes` to split.
-8. Benchmarks: disable result cache, wait for merges to settle or force-merge to a defined state, pass explicit time ranges, warm the caches in a documented way, keep `-search.latencyOffset` in mind.
-9. Single-node scale claim from docs: ~100M active series, 2M samples/s.
-10. Query limits silently truncate or fail (maxSeries, maxUniqueTimeseries); check responses for errors in the harness, not only latency.
+| Kind | Key | Value | Used to |
+|---|---|---|---|
+| 5 | date, MetricID | none | list the series active on a day |
+| 7 | date, the whole MetricName | TSID | find a known series when a sample arrives |
+| 6 | date and a label, as in kind 1 | list of MetricIDs | find series by label for a short time range |
 
-## 10. Observability of VM itself (what the harness reads)
-| Quantity | Source |
-|---|---|
-| CPU, RSS | `/proc` of the VM process (cgroup), `process_cpu_seconds_total`, `process_resident_memory_bytes` |
-| Storage split | `vm_data_size_bytes{type=...}` |
-| Physical size | `du -sb -storageDataPath` (data, indexdb, cache separately) |
-| Series internals | `/api/v1/status/tsdb`, `vm_new_timeseries_created_total`, `vm_cache_size_bytes{type=...}` |
-| Slow inserts | `vm_slow_row_inserts_total`, `vm_slow_metric_name_loads_total` |
-| Parts/merges | `vm_parts{type=...}`, `vm_active_merges{type=...}` |
-| Query latency | client-side timing + `vm_request_duration_seconds` + `trace=1` |
+```plantuml
+@startuml
+skinparam shadowing false
+skinparam defaultTextAlignment center
+package "IndexDB" {
+  package "GLOBAL: once per series" as G {
+    rectangle "3: MetricID to MetricName" as R3
+    rectangle "2: MetricID to TSID" as R2
+    rectangle "1: label to MetricIDs" as R1
+  }
+  package "PER DAY: again on every day" as P {
+    rectangle "5: date, MetricID" as R5
+    rectangle "7: date, MetricName to TSID" as R7
+    rectangle "6: date, label to MetricIDs" as R6
+  }
+}
+rectangle "Sample blocks" as B
+R1 --> R3 : MetricIDs found, get names
+R6 --> R3
+R2 --> B : TSID finds the blocks
+@enduml
+```
 
-## Q1 implications (hypotheses)
-Alias label `B == A`, V distinct values = 0.1/1/10 % of S series.
+**What a row looks like.** IndexDB is one sorted list of rows. A row is just a line of bytes made of the fields in the picture, one after another: the kind, then a date and/or a MetricID, then label text, and the list of MetricIDs or the TSID at the end. The picture shows the rows of series A; series B adds the same rows with MetricID 2 (so `env=prod` gets the list 1, 2).
 
-| Aspect | Expectation | How to check |
+![The rows of one series](images/index-rows.png)
+
+- **Same text, several rows.** `pod=pod-1` is written in the global kind 1 row and in the kind 6 row of every day, and the whole name is written in kind 3 and in the kind 7 row of every day. Nothing is shared, so every label is paid in each of these rows.
+- **Rows are found by their beginning.** To get the series with `env=prod` today, VictoriaMetrics goes to the first kind 6 row of today that starts with `env=prod` and reads the rows that follow; their MetricIDs are the answer.
+- **Technical detail.** In the file the text parts end with the byte ``, MetricID and date are 8 bytes, the TSID is 24 bytes; a label combined with the metric name has one more row (`http_requests` plus `pod=pod-1`) that is left out of the picture.
+
+**How a row is found.** It is not a scan of the whole index. The rows are sorted, and the sorted file has the same idea as a B-tree in PostgreSQL: a small top level that tells where to go next. The difference is that the file is written once and never changed, so the levels are fixed: the first row of every index block is kept in memory (`metaindex`), an index block holds the first row of every data block, and a data block (up to 64 KB, about 450 rows) holds the rows. Every level is searched by binary search (`partSearch.Seek` in `lib/mergeset`).
+
+![Finding the rows of env=prod](images/index-lookup.png)
+
+- **Cost.** A lookup of one key is $\log_2 n$ comparisons, about 23 for the 7.5 million rows of a monthly partition in our test, not $n$. After the first row, the following rows with the same start are read one after another, so a label shared by many series costs the number of its rows (64 MetricIDs per row), not the size of the index.
+- **Several parts.** New rows are not inserted into the sorted file; they go to small new parts, which a background merge joins into bigger ones (section 6). A lookup is done in each part and the results are read in key order, so the cost is the number of parts times $\log_2 n$. That is why merges matter for reads.
+- **When a scan happens.** Only when the key has no fixed start. A filter with an exact value (`env="prod"`) is a seek. A regular expression such as `env=~".*od"` cannot start at one place, so VictoriaMetrics reads the rows of all values of the label `env`; this is the case where cost grows with the number of distinct values.
+- **Why the key order matters.** Every kind starts with what is searched for: kind 6 with the day and the label, kind 7 with the day and the whole name. The row is built so that the question "which series have this label today" is a prefix of the key.
+
+- **A query** `http_requests{env="prod"}` for the last hour reads the kind 6 rows of today, gets the list of MetricIDs, turns them into names (kind 3) and TSIDs (kind 2), and reads those sample blocks. The per-day index is used if the query range is shorter than the partition, the global index otherwise.
+- **Merged rows.** A row of kind 1 or 6 holds up to 64 MetricIDs, so a label shared by 1 000 series is stored as about 16 rows with the same key.
+- **`-disablePerDayIndex`** drops kinds 5, 6 and 7 and adds a global kind 0 (MetricName to TSID). Kind 4 marks deleted series.
+
+## 4. The index in one picture
+![IndexDB row kinds and their logical size](images/index-map.png)
+
+The picture puts the entities, the six row kinds, global against per day, and the logical size of every kind together for 100 002 series over one year. The sizes are computed from the row layout in the source ([`scripts/index_picture_calc.py`](scripts/index_picture_calc.py), [`scripts/index_picture.py`](scripts/index_picture.py)), before block compression, not measured. Two kinds dominate: kind 7 (the whole name of every series, on every day) and kind 6 (the labels again, per day). The picture assumes one global index; with monthly partitions a year has 13 and the global kinds are 13 times larger (`INDEX_PARTS=13` in the script).
+
+## 5. A new series arrives
+Series A is stored. Series B arrives for the first time; it differs from A only by the pod, so `pod=pod-2` is a **new label value** and `env=prod` is an old one.
+
+- A: `http_requests{env="prod", pod="pod-1"}`, MetricID 1
+- B: `http_requests{env="prod", pod="pod-2"}`, MetricID 2
+
+B writes these global rows. **New key** means no row with this key existed; **old key** means a row exists and B only adds its MetricID to it.
+
+| Kind | Key | Value | Key is |
+|---|---|---|---|
+| 3 | 2 | MetricName of B | new |
+| 2 | 2 | TSID of B | new |
+| 1 | `http_requests` | 2 | old |
+| 1 | `env=prod` | 2 | old |
+| 1 | `pod=pod-2` | 2 | **new** |
+| 1 | `http_requests` together with `env=prod` | 2 | old |
+| 1 | `http_requests` together with `pod=pod-2` | 2 | **new** |
+
+The per-day rows are the same 7 with the date in front (kinds 5, 7, 6), written again on every day B receives data. For a series with n labels (not counting the metric name) that is 3 + 2n rows: 2 for the series itself, 1 for the metric group, 2 for every label (the label alone, and the label with the metric group).
+
+| What happens | Global rows | Per-day rows |
 |---|---|---|
-| Series count | unchanged (B is a function of A) | `/api/v1/status/tsdb` |
-| Sample data (`data/`) | unchanged | `vm_data_size_bytes{type=storage/*}` |
-| Active-series cache entry | larger key (longer label set) | `vm_cache_size_bytes`, slow insert rate |
-| IndexDB | + `B=v` family: S ID-list entries + V keys, + per-day repeat; + bytes of label in name index | `vm_data_size_bytes{type=indexdb/*}`; repeat with `-disablePerDayIndex` |
-| Ingest CPU | small increase per new series (more index entries); steady-state ~unchanged if cache hit | CPU per 100K samples/s |
-| Read by A vs by B | equal posting-list size; no difference expected for selectors; slightly larger result names | latency of `sum by (A)` vs `sum by (B)`, `/api/v1/series`, label values |
-| Dependence on V | grows with V (more keys, shorter posting lists) | 0.1 / 1 / 10 % |
-Decision for the real test: also vary per-day index on/off, since it multiplies the index cost per label by the number of days.
+| A sample arrives for a series already seen today | none | none |
+| The same series gets its first sample on a **new day** | none | 3 + 2n |
+| A **new series**, label values seen before | 3 + 2n | 3 + 2n |
+| A **new series** with a **new label value** | 3 + 2n, two of them new keys with new text | 3 + 2n, two of them new keys |
+| A **new month** begins and the series continues | 3 + 2n again, in the new partition (v1.133.0 and later) | 3 + 2n per day |
 
-## Open points to confirm in the harness
-- Exact bytes/sample at our profile.
-- Index entry layout size per label (diff of indexdb between baseline and alias variants gives it directly).
-- Cluster vs single-node index behaviour.
+Changing a label value on a running application creates a new series with a new MetricID and the full set of rows. That is what churn costs.
+
+**Does the index grow faster than linearly?** The number of rows does not: a series always writes the same number of rows, and no row depends on how many other series exist. The total is series x (3 + 2n) x (1 + days). The only irregularity is that a value shared by N series takes about N / 64 rows.
+
+## 6. Insert and merge
+The rows are written fast in a raw form, and a background merge turns them into the compact form.
+
+- **At insert** every row is a separate entry. A new series adds its rows, and each row of kind 1 or 6 carries **one** MetricID. Entries wait in an in-memory block (up to 64 KB), sorted by key, and become an in-memory part within a second. Nothing is folded yet.
+- **At merge** several sorted parts become one bigger part. Only kinds 1 and 6 change: rows with the same key are folded into one row with sorted MetricIDs, up to 64 (`mergeTagToMetricIDsRows`). Kinds 2, 3, 5, 7 have unique keys and are only sorted into place. A row that already has 64 MetricIDs is copied as it is.
+- **Example**, `env=prod` (key header 10 B, plus 8 B per MetricID) on 130 series: just inserted, 130 rows of 18 B = 2 340 B; after a merge, rows of 64, 64 and 2 MetricIDs = 3 x 10 + 130 x 8 = 1 070 B. The row with 2 MetricIDs grows to 64 as more series arrive.
+- **A block on disk** holds up to 64 KB of sorted rows: the common prefix of the rows is stored once, each row keeps only the part after the prefix it shares with the previous row, and the result is compressed with zstd (stored plain if zstd saves less than 10 %). The zstd level depends on the size of the part (level -5 up to 65 536 rows, higher for bigger merges), so the same rows take less space after a bigger merge.
+
+So the sizes in the pictures are sizes before compression: the code gives the structure and an upper bound, not the size on disk, which depends on how similar neighbouring rows are and on the merge state.
+
+## 7. An alias label
+An alias is a new label with the same value as an existing one, for example `k8s_pod_name` next to `pod`.
+
+![IndexDB with the label pod and its alias k8s_pod_name](images/index-map-alias.png)
+
+The picture adds `pod` to the same series, then the alias `k8s_pod_name` (a 30-byte Deployment pod name, 50 001 pods). Every bar is stacked: the series without pod, the original `pod`, and the alias. The table at the bottom gives the formula of every kind with the numbers of the example.
+
+- **Where it is added:** kinds 3 and 7 (the text of the label, K + V + 2 bytes in every series name, kind 7 on every day) and kinds 1 and 6 (2 rows per distinct value and 2 MetricIDs per series). Kinds 2 and 5 do not change.
+- **Why few values still cost:** the text in kinds 3 and 7 is paid per series and per day, whatever the number of values; the number of values U only enters kinds 1 and 6. So a label with 3 values costs about as much as one with 3 000 in kinds 3 and 7, which are most of the cost. The exact bytes for the 3-value case are in [results-q3.md](results-q3.md#6-logical-size-of-the-new-rows-3-values).
+- **The key counts like the value:** K and V enter the formulas as K + V + 2. A longer key costs more in the logical size; how much of it survives compression is a measured question ([results-q4.md](results-q4.md)).
+- **TSID and sort order:** the TSID changes only if the new label becomes one of the first two labels of the series (section 2); `pod` and `k8s_pod_name` do not.
+- **To estimate your case:** put S, P, D, K, V, U into the four formulas of the picture. The result is the logical increase before compression.
+
+## 8. Practical notes from the docs
+- Limits: 40 labels per series (`-maxLabelsPerTimeseries`), 4 KiB per label value (`-maxLabelValueLen`).
+- FAQ: with 30-40 labels and about 1 KB of `label=value` text per series, IndexDB can reach up to 2x the sample data.
+- `-disablePerDayIndex` (v1.112.0+) is meant for stable sets of series: faster ingestion, less disk. Turning it on after the fact makes older per-day data unsearchable.
+- VictoriaMetrics keeps a cache from labels to TSID for active series. A miss means a slow read of IndexDB ("slow insert"); the docs say slow inserts above 5 % for over 10 minutes mean the cache is too small for the active series count (`vm_slow_row_inserts_total`).
+- Retention (`-retentionPeriod`, default 1 month) works by partition. Index rows of a discontinued series stay until its partition is dropped; deleting a series does not free index space before that.
+- Cardinality limits: `-storage.maxHourlySeries`, `-storage.maxDailySeries`. Top labels and values by series count: `/api/v1/status/tsdb` or the vmui cardinality explorer.
+- Sizes by store: `vm_data_size_bytes{type="storage/*"}` for samples, `type="indexdb/*"` for the index.
+- `/api/v1/series`, `/api/v1/labels` and label-values APIs default to the current day; pass explicit `start` and `end`. For latency tests disable the result cache (`nocache=1`).

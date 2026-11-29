@@ -21,4 +21,17 @@ Volumetrics:
 
 
 ### Questions
-1. I have a metric with attribute A. Now I add attribute B with value strictly equal to A (alias attribute). How it will influence the storage and CPU/Latency on read? Assume this attribute is moderate cardinality. Measure 0.1%, 1%, 10% cardinality 
+1. I have a metric with attribute A. Now I add attribute B with value strictly equal to A (alias attribute). How will it influence the storage and CPU/Latency on read? Assume this attribute is moderate cardinality. Measure 0.1%, 1%, 10% cardinality 
+2. Need a formula to calculate storage increase (storage itself and index) when I add a new attribute X to metric. Check if this formula could be prepared at all. Use the following input values:
+    * Number of metrics per day
+    * Retention period (how long metrics are stored)
+    * Attribute X size in bytes
+    * Number of unique values of attribute X per day
+3. Compute the following examples of added attribute B has the same value as A). An all scenarios there are two cases. Retention time 15 days with 30 seconds interval and retention time 1 year with interval 5 minutes:
+   1. OTEL attribute `deployment.environment.name`. Three fixed values that don't change during the retention period. Value length - 5 bytes. 100k metrics per day in timeseries
+   2. `k8s.pod.name`. 50k unique values per day. Value length - 30 bytes. 100k metrics per day in timeseries
+   3. `k8s.deployment.name` 1000 unique attributes per day. Length 15 bytes. 100k metrics per day in timeseries
+4. Need to perform estimation of disk space, CPU and RAM increase on the following DB structure:
+   * new attribute 'client_id=<10-20 letter value>'. Value cardinality is 285 values, with linear distribution. The first client is added to 50% of values, while the last is added to 0.01% 
+   * typical metric contains 7-20 attributes with median value 15 attributes
+   * median metric name (with all attributes) length is 450 bytes, while range is 

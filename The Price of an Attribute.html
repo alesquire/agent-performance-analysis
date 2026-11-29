@@ -1,0 +1,651 @@
+<title>The Price of an Attribute</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: a lesson course. Sticky lesson list on the left, one reading column, each lesson opens with what you will learn
+   and closes with what to remember. Field colours follow the row pictures: date amber, MetricID green, text blue, TSID violet. */
+:root{
+  color-scheme: light;
+  --ground:#eef1f5; --surface:#fbfcfd; --surface-2:#f4f6f9;
+  --ink:#0e1319; --ink-2:#4d5766; --muted:#7e8998;
+  --rule:#c8cfda; --hair:rgba(14,19,25,.10);
+  --blue:#2a78d6; --amber:#eda100; --green:#1baf7a; --violet:#6250d6; --grey:#9aa0a6;
+  --f-date:#f2b36d; --f-id:#7fc97f; --f-text:#8fb8e8; --f-tsid:#c4a3e0;
+  --good:#0c8f0c; --warning:#c98900;
+  --shadow:0 1px 2px rgba(14,19,25,.05), 0 6px 20px -12px rgba(14,19,25,.18);
+  --display:"Archivo","Archivo Narrow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Source Serif 4","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#090c11; --surface:#151a22; --surface-2:#1b2230;
+    --ink:#f3f6fa; --ink-2:#a9b4c3; --muted:#7c8796;
+    --rule:#333c4a; --hair:rgba(243,246,250,.11);
+    --blue:#3987e5; --amber:#f0ab1a; --green:#199e70; --violet:#8a7cf0; --grey:#6d7480;
+    --f-date:#9a6a2e; --f-id:#3f7a46; --f-text:#3d628f; --f-tsid:#6d5a8a;
+    --good:#2fbf4a; --warning:#fab219;
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -14px rgba(0,0,0,.8);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#090c11; --surface:#151a22; --surface-2:#1b2230;
+  --ink:#f3f6fa; --ink-2:#a9b4c3; --muted:#7c8796;
+  --rule:#333c4a; --hair:rgba(243,246,250,.11);
+  --blue:#3987e5; --amber:#f0ab1a; --green:#199e70; --violet:#8a7cf0; --grey:#6d7480;
+  --f-date:#9a6a2e; --f-id:#3f7a46; --f-text:#3d628f; --f-tsid:#6d5a8a;
+  --good:#2fbf4a; --warning:#fab219;
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -14px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 96px}
+@media (min-width:700px){.wrap{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}}
+
+header.mast{padding-block:52px 28px;border-bottom:1px solid var(--rule)}
+.eyebrow{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(2.3rem,6vw,4rem);line-height:1;letter-spacing:-.025em;margin:.28em 0 0;text-wrap:balance;max-width:18ch}
+.standfirst{font-size:1.2rem;line-height:1.55;color:var(--ink-2);max-width:62ch;margin:18px 0 0}
+.standfirst b{color:var(--ink);font-weight:600}
+.basis{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin:18px 0 0;line-height:1.7}
+
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:48px;margin-top:36px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr;gap:20px}}
+nav.toc{position:sticky;top:calc(20px + env(safe-area-inset-top,0px));font-family:var(--mono);font-size:12px}
+@media (max-width:980px){nav.toc{position:static}}
+nav.toc .th{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+nav.toc ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--rule)}
+nav.toc a{display:block;padding:6px 0 6px 14px;margin-left:-1px;border-left:2px solid transparent;color:var(--ink-2);text-decoration:none;line-height:1.35}
+nav.toc a:hover{color:var(--ink)}
+nav.toc a.on{color:var(--ink);border-left-color:var(--blue);font-weight:600}
+nav.toc a:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+@media (max-width:980px){nav.toc ol{display:flex;flex-wrap:wrap;gap:2px 14px;border-left:0}nav.toc a{padding:4px 0;border-left:0}}
+
+main{min-width:0}
+.lesson{padding-top:8px;margin-bottom:58px}
+.lesson + .lesson{border-top:1px solid var(--rule);padding-top:52px}
+.lno{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--blue)}
+h2{font-family:var(--display);font-weight:700;font-size:clamp(1.55rem,3.2vw,2.1rem);letter-spacing:-.022em;line-height:1.12;margin:6px 0 0;text-wrap:balance;max-width:26ch}
+.learn{margin:14px 0 0;font-size:1.04rem;color:var(--ink-2);max-width:64ch}
+.learn b{color:var(--ink);font-weight:600}
+.body{max-width:66ch}
+.body p{margin:14px 0}
+.body b{font-weight:600}
+.body ul{margin:12px 0;padding-left:1.2em}
+.body li{margin:7px 0}
+h3{font-family:var(--display);font-weight:600;font-size:1.1rem;letter-spacing:-.01em;margin:30px 0 4px}
+code{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:.1em .35em;border-radius:2px;border:1px solid var(--hair)}
+
+.fig{margin:24px 0 0;background:var(--surface);border:1px solid var(--hair);border-radius:3px;box-shadow:var(--shadow);overflow:hidden}
+.fig .cap{padding:12px 18px 0;font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.fig .in{padding:12px 18px 14px}
+.fig img{display:block;width:100%;height:auto;border-radius:2px;background:#fcfcfa}
+.fig figcaption{padding:0 18px 16px;font-size:.93rem;line-height:1.52;color:var(--ink-2);max-width:82ch}
+.fig figcaption b{color:var(--ink);font-weight:600}
+.scroll{overflow-x:auto}
+.scroll img{min-width:640px}
+pre.mermaid{margin:0;display:flex;justify-content:center;overflow-x:auto}
+
+.ex{margin:22px 0 0;padding:14px 18px;background:var(--surface);border:1px solid var(--hair);border-left:3px solid var(--amber);border-radius:0 3px 3px 0;box-shadow:var(--shadow);max-width:78ch}
+.ex .eh,.rem .eh{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+.ex p,.rem p{margin:6px 0;font-size:.98rem;line-height:1.55;color:var(--ink-2)}
+.ex b,.rem b{color:var(--ink);font-weight:600}
+.rem{margin:26px 0 0;padding:14px 18px;background:var(--surface);border:1px solid var(--hair);border-left:3px solid var(--blue);border-radius:0 3px 3px 0;max-width:78ch}
+.rem ul{margin:6px 0 0;padding-left:1.1em}
+.rem li{margin:5px 0;font-size:.98rem;line-height:1.5;color:var(--ink-2)}
+.rem li b{color:var(--ink)}
+
+.wide{overflow-x:auto;margin:20px 0 0;border:1px solid var(--hair);border-radius:3px;background:var(--surface);box-shadow:var(--shadow);max-width:100%}
+table.ref{border-collapse:collapse;width:100%;font-size:.92rem}
+table.ref th,table.ref td{padding:9px 12px;overflow-wrap:anywhere;text-align:left;border-bottom:1px solid var(--hair);vertical-align:top;color:var(--ink-2)}
+table.ref thead th{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
+table.ref tbody tr:last-child td{border-bottom:0}
+table.ref td:first-child{color:var(--ink);font-weight:600}
+table.ref td code{white-space:normal;overflow-wrap:anywhere}
+table.terms th:first-child,table.terms td:first-child{white-space:nowrap;width:9.5rem;min-width:9.5rem}
+table.terms th:nth-child(2),table.terms td:nth-child(2){min-width:16rem}
+.k{display:inline-block;min-width:1.6em;text-align:center;font-family:var(--mono);font-weight:600;font-size:.82rem;padding:1px 6px;border-radius:2px;background:var(--surface-2);border:1px solid var(--hair);color:var(--ink)}
+.new{color:var(--critical,#d03b3b);font-weight:600}
+
+/* TSID anatomy */
+.tsid{display:flex;flex-wrap:wrap;gap:0;margin:0;font-family:var(--mono);font-size:12px}
+.tsid > div{padding:10px 12px;border:2px solid var(--surface);min-width:0;flex:1 1 120px;color:#0e1319}
+.tsid .t1{flex:2 1 170px}
+.tsid b{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:3px;font-weight:600}
+.tsid .a{background:var(--f-text)}.tsid .b{background:var(--f-date)}.tsid .c{background:var(--f-date)}.tsid .d{background:var(--f-id)}
+:root[data-theme="dark"] .tsid > div{color:#f3f6fa}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tsid > div{color:#f3f6fa}}
+
+/* row counter */
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;padding:6px 18px 4px}
+.calc label{display:flex;flex-direction:column;gap:5px;font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);min-width:0}
+.calc input{font-family:var(--mono);font-size:14px;color:var(--ink);background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;padding:7px 9px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.calc input:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--hair);border-top:1px solid var(--hair);margin-top:14px}
+.outs div{background:var(--surface);padding:13px 16px;min-width:0}
+.outs span{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:5px;line-height:1.4}
+.outs strong{font-family:var(--display);font-weight:600;font-size:1.5rem;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+
+details.q{margin:12px 0 0;background:var(--surface);border:1px solid var(--hair);border-radius:3px;max-width:78ch}
+details.q summary{cursor:pointer;padding:13px 16px;font-family:var(--display);font-weight:600;font-size:1.02rem;list-style:none}
+details.q summary::-webkit-details-marker{display:none}
+details.q summary::before{content:"?";display:inline-block;width:1.5em;font-family:var(--mono);color:var(--blue)}
+details.q summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+details.q[open] summary{border-bottom:1px solid var(--hair)}
+details.q p{margin:0;padding:12px 16px 14px 40px;font-size:.98rem;line-height:1.55;color:var(--ink-2)}
+
+footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.7}
+
+/* kind cards */
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.f{display:inline-block;font-family:var(--mono);font-size:12px;padding:5px 9px;color:#0e1319;border:1px solid var(--surface);border-radius:2px;line-height:1.3;max-width:100%;overflow-wrap:anywhere}
+.fk{background:var(--grey)}.fd{background:var(--f-date)}.fi{background:var(--f-id)}.ft{background:var(--f-text)}.fs{background:var(--f-tsid)}
+:root[data-theme="dark"] .f{color:#f3f6fa}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .f{color:#f3f6fa}}
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:14px}
+.kc{background:var(--surface);border:1px solid var(--hair);border-radius:3px;box-shadow:var(--shadow);padding:14px 16px 4px;min-width:0}
+.kc header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.kc h4{font-family:var(--display);font-weight:600;font-size:1.02rem;margin:0;letter-spacing:-.01em}
+.kc .rw{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 6px}
+.kc p{margin:10px 0 12px;font-size:.93rem;line-height:1.5;color:var(--ink-2)}
+.kc p b{color:var(--ink);font-weight:600}
+/* calculator */
+.calc input[type=text]{font-family:var(--mono)}
+.labh{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr) 96px 92px;gap:8px;padding:14px 18px 4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.labh.x{padding-top:18px}
+.labrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr) 96px 92px;gap:8px;padding:3px 18px;align-items:center}
+.labrow input{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;padding:6px 8px;width:100%;min-width:0}
+.labrow input:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.labrow .bytes{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.labrow button{justify-self:end}
+.labrow input[type=checkbox]{width:18px;height:18px;justify-self:center;accent-color:var(--blue)}
+.labrow.x input{border-color:var(--amber)}
+.acts{padding:6px 18px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.acts .pl{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:640px){.labh{display:none}.labrow{grid-template-columns:1fr 1fr;padding-block:8px;border-bottom:1px solid var(--hair)}.labrow input:first-child{grid-column:1 / -1}}
+.wide.flat{margin:18px 18px 0;box-shadow:none}
+.ratios{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));padding-top:4px}
+.ratios .xr input{border-color:var(--amber)}
+table.ref td.n,table.ref th.n{text-align:right;font-family:var(--mono);font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.ref td.pos{color:var(--warning);font-weight:600}
+table.ref tr.grp td{background:var(--surface-2);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:12px}
+table.ref tr.grp b{color:var(--ink);font-weight:600}
+table.ref tr.grp span{margin-left:10px}
+table.ref tr.gl td:first-child{box-shadow:inset 4px 0 0 var(--blue)}
+table.ref tr.pd td:first-child{box-shadow:inset 4px 0 0 var(--amber)}
+table.ref tr.sub td{font-weight:600;color:var(--ink);border-bottom:2px solid var(--rule)}
+table.ref tr.all td{font-weight:700;color:var(--ink);background:var(--surface-2)}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <div class="eyebrow">VictoriaMetrics · a short course · 9 lessons</div>
+  <h1>The Price of an Attribute</h1>
+  <p class="standfirst">How VictoriaMetrics stores a series, what it writes when a <b>new series</b>, a <b>new label value</b> or a <b>new day</b>
+  arrives, and how it finds a series again. One example runs through all lessons: <code>http_requests{env="prod", pod="pod-1"}</code>.</p>
+  <p class="basis">Source: the VictoriaMetrics documentation and the source code of v1.154.0 (lib/storage, lib/mergeset). Everything here is how it is built, not a measurement. The course assumes one IndexDB for the whole retention (no monthly partitions).</p>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Lessons">
+  <div class="th">Lessons</div>
+  <ol>
+    <li><a href="#l1">1 · Two stores</a></li>
+    <li><a href="#l2">2 · What identifies a series</a></li>
+    <li><a href="#l3">3 · What the index contains</a></li>
+    <li><a href="#l4">4 · How a row is found</a></li>
+    <li><a href="#l5">5 · The index in one picture</a></li>
+    <li><a href="#l6">6 · A new series arrives</a></li>
+    <li><a href="#l7">7 · Insert and merge</a></li>
+    <li><a href="#l8">8 · An alias label</a></li>
+    <li><a href="#l9">9 · Estimate your index</a></li>
+    <li><a href="#l10">Notes from the docs</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- ============ 1 ============ -->
+<section class="lesson" id="l1">
+  <div class="lno">Lesson 1</div>
+  <h2>Two stores</h2>
+  <p class="learn"><b>You will learn:</b> where the numbers and where the label text are kept.</p>
+  <figure class="fig"><div class="cap">The two stores of one VictoriaMetrics</div>
+    <div class="in"><pre class="mermaid">
+flowchart LR
+  X["Series<br/>http_requests{env=prod, pod=pod-1}"]
+  S[("SAMPLES<br/>blocks of timestamps and values<br/>no label text")]
+  I[("INDEXDB<br/>which labels each series has<br/>all label text lives here")]
+  X -- "every sample" --> S
+  X -- "once per new series, again on every new day" --> I
+    </pre></div></figure>
+  <div class="body">
+    <ul>
+      <li><b>Samples</b> are written in small <b>parts</b>, and background merges join them into bigger ones. A block in a part holds up to 8 192 timestamps and values of one series and starts with the series' TSID. It has no label text.</li>
+      <li><b>IndexDB</b> is one sorted list of rows, key and value. The first byte of the key is the kind of the row. All label text is in these rows.</li>
+      <li>There is <b>one IndexDB</b> for the whole retention. Rows of old days stay in it until the whole index leaves retention.</li>
+    </ul>
+  </div>
+  <div class="rem"><span class="eh">Remember</span><ul><li>Numbers in one place, label text in another. The rest of the course is about the second one.</li></ul></div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson" id="l2">
+  <div class="lno">Lesson 2</div>
+  <h2>What identifies a series</h2>
+  <p class="learn"><b>You will learn:</b> four terms: metric group, MetricName, MetricID, TSID.</p>
+  <div class="body"><p>A sample arrives as <code>http_requests{pod="pod-1", env="prod"}</code>, value 5.</p></div>
+
+  <div class="wide"><table class="ref terms">
+    <thead><tr><th>Term</th><th>What it is</th><th>In the example</th></tr></thead>
+    <tbody>
+      <tr><td>Metric group</td><td>just the metric name, the value of <code>__name__</code></td><td><code>http_requests</code></td></tr>
+      <tr><td>MetricName</td><td>the group plus all labels in a fixed order: the full text identity of a series</td><td><code>http_requests{env="prod", pod="pod-1"}</code> (the labels came as pod, env and are reordered)</td></tr>
+      <tr><td>MetricID</td><td>an 8-byte number given to a series when it is first seen; the short handle of the series in the index</td><td><code>1</code> here for simplicity. Real ones start from the current time in nanoseconds and grow by 1 for each new series</td></tr>
+      <tr><td>TSID</td><td>a 24-byte record: three hashes and the MetricID</td><td>see below</td></tr>
+    </tbody></table></div>
+
+  <figure class="fig"><div class="cap">TSID, 24 bytes</div>
+    <div class="in"><div class="tsid">
+      <div class="a t1"><b>MetricGroupID · 8 B</b>hash(http_requests)</div>
+      <div class="b"><b>JobID · 4 B</b>hash(prod)</div>
+      <div class="c"><b>InstanceID · 4 B</b>hash(pod-1)</div>
+      <div class="d"><b>MetricID · 8 B</b>1</div>
+    </div></div>
+    <figcaption>The sample block starts with this record, and blocks are sorted by it, so related series sit next to each other.</figcaption></figure>
+
+  <div class="body">
+    <p>Another series with the same group, <code>http_requests{env="prod", pod="pod-2"}</code>, has a different MetricName, its own MetricID (2) and its own TSID.</p>
+    <h3>TSID is not a hash of all labels</h3>
+    <p>It has 24 bytes for 2 labels or for 40. Only the MetricID makes a series unique; the three hashes keep related series next to each other.</p>
+    <h3>JobID and InstanceID are only names</h3>
+    <p>The names come from Prometheus, where <code>job</code> is a service and <code>instance</code> one process of it. The source says it is OK if their meaning differs from the naming. In reality they are the hashes of the values of the <b>first</b> and the <b>second</b> label. Here JobID is hash(<code>prod</code>) and InstanceID is hash(<code>pod-1</code>). The labels <code>job</code> and <code>instance</code> are not required; a series with fewer than two labels leaves the unused field at 0.</p>
+    <h3>Label order</h3>
+    <p>(<code>commonTagKeys</code> in <code>metric_name.go</code>): <b>job-like</b> keys first (namespace, ns, datacenter, dc, environment, env, cluster, service, job, model, type, sensor_type, db), then <b>instance-like</b> keys (instance, host, server, pod, node, device, tenant, client, name, measurement), then all other keys alphabetically. With a duplicate key the last value wins.</p>
+  </div>
+  <div class="rem"><span class="eh">Remember</span><ul>
+    <li>MetricName is the text identity, MetricID is its number, TSID is the number plus three hashes.</li>
+    <li>Only the first two labels in the order above go into the TSID.</li></ul></div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson" id="l3">
+  <div class="lno">Lesson 3</div>
+  <h2>What the index contains</h2>
+  <p class="learn"><b>You will learn:</b> the six kinds of rows, which are written once and which every day.</p>
+  <div class="body"><p>There is no table of label values. Label text is written inside the rows below.</p></div>
+
+  <div class="body"><p>A row is <b>one string of bytes</b>. Its first byte is the kind, and the fields follow in the order shown. The example series is <code>http_requests{env="prod", pod="pod-1"}</code>, MetricID 1, on day D. Rows are drawn in a readable form; the exact bytes are in the picture below.</p></div>
+  <div class="legend"><span class="f fk">kind</span><span class="f fd">date</span><span class="f fi">MetricID</span><span class="f ft">label text</span><span class="f fs">TSID</span></div>
+
+  <h3>Global rows: written once per series</h3>
+  <div class="kinds">
+    <article class="kc"><header><span class="k">3</span><h4>MetricID to MetricName</h4></header>
+      <div class="rw"><span class="f fk">3</span><span class="f fi">MetricID 1</span><span class="f ft">http_requests env=prod pod=pod-1</span></div>
+      <p><b>Used to</b> turn a number back into a name: a query finds MetricIDs and needs their labels. <b>Size</b> 9 B plus the whole name.</p></article>
+    <article class="kc"><header><span class="k">2</span><h4>MetricID to TSID</h4></header>
+      <div class="rw"><span class="f fk">2</span><span class="f fi">MetricID 1</span><span class="f fs">TSID of A</span></div>
+      <p><b>Used to</b> find the sample blocks of a series: blocks are sorted by TSID. <b>Size</b> 33 B.</p></article>
+    <article class="kc"><header><span class="k">1</span><h4>label to MetricIDs</h4></header>
+      <div class="rw"><span class="f fk">1</span><span class="f ft">http_requests</span><span class="f fi">MetricIDs 1, 2</span></div>
+      <div class="rw"><span class="f fk">1</span><span class="f ft">env=prod</span><span class="f fi">MetricIDs 1, 2</span></div>
+      <div class="rw"><span class="f fk">1</span><span class="f ft">http_requests + env=prod</span><span class="f fi">MetricIDs 1, 2</span></div>
+      <p><b>Three forms:</b> the metric group alone, one label alone, a label together with the group. <b>Used to</b> find all series that have it. One row per distinct label, not per series: a new series with an old label only adds its MetricID to the list (up to 64 per row).</p></article>
+  </div>
+
+  <h3>Per-day rows: written again on every day the series gets data</h3>
+  <div class="kinds">
+    <article class="kc"><header><span class="k">5</span><h4>date and MetricID</h4></header>
+      <div class="rw"><span class="f fk">5</span><span class="f fd">day D</span><span class="f fi">MetricID 1</span></div>
+      <p><b>Used to</b> list the series that were active on a day. No value, the key is all. <b>Size</b> 17 B.</p></article>
+    <article class="kc"><header><span class="k">7</span><h4>date and MetricName to TSID</h4></header>
+      <div class="rw"><span class="f fk">7</span><span class="f fd">day D</span><span class="f ft">http_requests env=prod pod=pod-1</span><span class="f fs">TSID of A</span></div>
+      <p><b>Used to</b> find a known series when a sample arrives: the name is the key, the TSID the answer. <b>Size</b> 9 B plus the whole name plus 24 B. One of the two biggest kinds.</p></article>
+    <article class="kc"><header><span class="k">6</span><h4>date and label to MetricIDs</h4></header>
+      <div class="rw"><span class="f fk">6</span><span class="f fd">day D</span><span class="f ft">http_requests</span><span class="f fi">MetricIDs 1, 2</span></div>
+      <div class="rw"><span class="f fk">6</span><span class="f fd">day D</span><span class="f ft">env=prod</span><span class="f fi">MetricIDs 1, 2</span></div>
+      <div class="rw"><span class="f fk">6</span><span class="f fd">day D</span><span class="f ft">http_requests + env=prod</span><span class="f fi">MetricIDs 1, 2</span></div>
+      <p>The same three forms as kind 1, with the day in front. <b>Used to</b> find series by label for a short time range. The other big kind.</p></article>
+  </div>
+  <div class="body"><p><b>Two more kinds you meet less often.</b> Kind 0 (only with <code>-disablePerDayIndex</code>): MetricName to TSID, global, in place of 5, 6 and 7. Kind 4: MetricIDs of deleted series.</p></div>
+
+  <h3>All rows of one series in one picture</h3>
+  <div class="body"><p>The picture shows the rows of series A; series B adds the same rows with MetricID 2, so <code>env=prod</code> gets the list 1, 2.</p></div>
+  <figure class="fig"><div class="cap">The rows of one series</div>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-rows.png" alt="The index rows of one series: coloured fields per row, kinds 3, 2, 1 once per series and kinds 5, 7, 6 every day"></div></figure>
+  <div class="body"><ul>
+    <li><b>Same text, several rows.</b> <code>pod=pod-1</code> is written in the global kind 1 row and in the kind 6 row of every day; the whole name is written in kind 3 and in the kind 7 row of every day. Nothing is shared, so every label is paid in each of these rows.</li>
+    <li><b>Rows are found by their beginning.</b> To get the series with <code>env=prod</code> today, VictoriaMetrics goes to the first kind 6 row of today that starts with <code>env=prod</code> and reads the rows that follow; their MetricIDs are the answer.</li>
+    <li><b>One more row per label.</b> A label combined with the metric name (<code>http_requests</code> plus <code>pod=pod-1</code>) has its own row; the picture leaves it out.</li>
+  </ul></div>
+
+  <figure class="fig"><div class="cap">How the kinds point at each other</div>
+    <div class="in"><pre class="mermaid">
+flowchart LR
+  subgraph G["GLOBAL: once per series"]
+    R3["3: MetricID to MetricName"]
+    R2["2: MetricID to TSID"]
+    R1["1: label to MetricIDs"]
+  end
+  subgraph P["PER DAY: again on every day"]
+    R5["5: date, MetricID"]
+    R7["7: date, MetricName to TSID"]
+    R6["6: date, label to MetricIDs"]
+  end
+  B["Sample blocks"]
+  R1 -- "MetricIDs found, get names" --> R3
+  R6 --> R3
+  R2 -- "TSID finds the blocks" --> B
+    </pre></div></figure>
+
+  <div class="body"><ul>
+    <li><b>A query</b> <code>http_requests{env="prod"}</code> for the last hour reads the kind 6 rows of today, gets the list of MetricIDs, turns them into names (kind 3) and TSIDs (kind 2), and reads those sample blocks. The per-day index is used for a short time range, the global index for a long one.</li>
+    <li><b>Merged rows.</b> A row of kind 1 or 6 holds up to 64 MetricIDs, so a label shared by 1 000 series is stored as about 16 rows with the same key.</li>
+    <li><b><code>-disablePerDayIndex</code></b> drops kinds 5, 6 and 7 and adds a global kind 0 (MetricName to TSID). Kind 4 marks deleted series.</li>
+  </ul></div>
+  <div class="rem"><span class="eh">Remember</span><ul>
+    <li>Kinds 3, 2, 1 are written once per series; kinds 5, 7, 6 again on every day.</li>
+    <li>Label text appears in kinds 3, 7 (inside the name) and 1, 6 (as the key).</li></ul></div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson" id="l4">
+  <div class="lno">Lesson 4</div>
+  <h2>How a row is found</h2>
+  <p class="learn"><b>You will learn:</b> why a lookup is not a scan of the whole index.</p>
+  <div class="body"><p>The rows are sorted, and the sorted file has the same idea as a B-tree in PostgreSQL: a small top level that tells where to go next. The difference is that the file is written once and never changed, so the levels are fixed. The first row of every index block is kept in memory (<code>metaindex</code>), an index block holds the first row of every data block, and a data block (up to 64 KB, about 450 rows) holds the rows. Every level is searched by binary search (<code>partSearch.Seek</code> in <code>lib/mergeset</code>).</p></div>
+  <figure class="fig"><div class="cap">Finding the rows of env=prod</div>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-lookup.png" alt="Three levels of the index: metaindex in memory, index block, data block, with binary search at each level"></div></figure>
+  <div class="body"><ul>
+    <li><b>Cost.</b> A lookup of one key is log<sub>2</sub> n comparisons, about 23 for 7.5 million rows, not n. After the first row, the following rows with the same start are read one after another, so a label shared by many series costs the number of its rows (64 MetricIDs per row), not the size of the index.</li>
+    <li><b>Several parts.</b> New rows are not inserted into the sorted file; they go to small new parts, which a background merge joins into bigger ones (lesson 7). A lookup is done in each part and the results are read in key order, so the cost is the number of parts times log<sub>2</sub> n. That is why merges matter for reads.</li>
+    <li><b>When a scan happens.</b> Only when the key has no fixed start. A filter with an exact value (<code>env="prod"</code>) is a seek. A regular expression such as <code>env=~".*od"</code> cannot start at one place, so VictoriaMetrics reads the rows of all values of the label <code>env</code>.</li>
+    <li><b>Why the key order matters.</b> Every kind starts with what is searched for: kind 6 with the day and the label, kind 7 with the day and the whole name. So the question "which series have this label today" is a prefix of the key.</li>
+  </ul></div>
+  <div class="rem"><span class="eh">Remember</span><ul><li>Exact value: a few comparisons, then read forward. Regular expression: read all values of the key.</li></ul></div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson" id="l5">
+  <div class="lno">Lesson 5</div>
+  <h2>The index in one picture</h2>
+  <p class="learn"><b>You will learn:</b> which kinds are the biggest, before compression.</p>
+  <figure class="fig"><div class="cap">IndexDB row kinds and their logical size</div>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-map.png" alt="IndexDB row kinds, global against per day, and the logical size of every kind for 100 002 series over one year"></div>
+    <figcaption>The entities, the six row kinds, global against per day, and the logical size of every kind for 100 002 series over one year. The sizes are computed from the row layout in the source, <b>before block compression</b>.</figcaption></figure>
+  <div class="body"><p>Two kinds dominate: <b>kind 7</b> (the whole name of every series, on every day) and <b>kind 6</b> (the labels again, per day).</p></div>
+  <div class="body"><p><b>Next picture:</b> the same bars after a label and its alias are added, in lesson 8.</p></div>
+  <div class="rem"><span class="eh">Remember</span><ul><li>The per-day kinds, mostly 7 and 6, are the biggest part. They repeat on every day of retention.</li></ul></div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson" id="l6">
+  <div class="lno">Lesson 6</div>
+  <h2>A new series arrives</h2>
+  <p class="learn"><b>You will learn:</b> exactly which rows each event writes.</p>
+  <div class="body"><p>Series A is stored. Series B arrives for the first time; it differs from A only by the pod, so <code>pod=pod-2</code> is a <b>new label value</b> and <code>env=prod</code> is an old one.</p>
+  <ul><li>A: <code>http_requests{env="prod", pod="pod-1"}</code>, MetricID 1</li><li>B: <code>http_requests{env="prod", pod="pod-2"}</code>, MetricID 2</li></ul>
+  <p>B writes these global rows. <b>New key</b> means no row with this key existed; <b>old key</b> means a row exists and B only adds its MetricID to it.</p></div>
+
+  <div class="wide"><table class="ref">
+    <thead><tr><th>Kind</th><th>Key</th><th>Value</th><th>Key is</th></tr></thead>
+    <tbody>
+      <tr><td><span class="k">3</span></td><td>2</td><td>MetricName of B</td><td>new</td></tr>
+      <tr><td><span class="k">2</span></td><td>2</td><td>TSID of B</td><td>new</td></tr>
+      <tr><td><span class="k">1</span></td><td><code>http_requests</code></td><td>2</td><td>old</td></tr>
+      <tr><td><span class="k">1</span></td><td><code>env=prod</code></td><td>2</td><td>old</td></tr>
+      <tr><td><span class="k">1</span></td><td><code>pod=pod-2</code></td><td>2</td><td><span class="new">new</span></td></tr>
+      <tr><td><span class="k">1</span></td><td><code>http_requests</code> with <code>env=prod</code></td><td>2</td><td>old</td></tr>
+      <tr><td><span class="k">1</span></td><td><code>http_requests</code> with <code>pod=pod-2</code></td><td>2</td><td><span class="new">new</span></td></tr>
+    </tbody></table></div>
+
+  <div class="body"><p>The per-day rows are the same 7 with the date in front (kinds 5, 7, 6), written again on every day B receives data. For a series with n labels (not counting the metric name) that is <b>3 + 2n</b> rows: 2 for the series itself, 1 for the metric group, 2 for every label (the label alone, and the label with the metric group).</p></div>
+
+  <div class="wide"><table class="ref">
+    <thead><tr><th>What happens</th><th>Global rows</th><th>Per-day rows</th></tr></thead>
+    <tbody>
+      <tr><td>A sample arrives for a series already seen today</td><td>none</td><td>none</td></tr>
+      <tr><td>The same series gets its first sample on a <b>new day</b></td><td>none</td><td>3 + 2n</td></tr>
+      <tr><td>A <b>new series</b>, label values seen before</td><td>3 + 2n</td><td>3 + 2n</td></tr>
+      <tr><td>A <b>new series</b> with a <b>new label value</b></td><td>3 + 2n, two of them new keys with new text</td><td>3 + 2n, two of them new keys</td></tr>
+    </tbody></table></div>
+
+  <div class="body"><p>All rows of the index = series × (3 + 2n) × (days + 1): one global set and one set for every day. The count does not depend on how many other series exist; the only irregularity is that a value shared by N series takes about N / 64 rows. Lesson 9 does the arithmetic for your metric.</p></div>
+
+  <div class="ex"><span class="eh">Churn</span><p>Changing a label value on a running application creates a <b>new series</b> with a new MetricID and the full set of rows. That is what churn costs.</p></div>
+  <div class="rem"><span class="eh">Remember</span><ul>
+    <li>A new series writes 3 + 2n rows twice over: global and per day. A new day writes only the per-day set.</li>
+    <li>Rows grow linearly with series and days, never faster.</li></ul></div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="lesson" id="l7">
+  <div class="lno">Lesson 7</div>
+  <h2>Insert and merge</h2>
+  <p class="learn"><b>You will learn:</b> why rows are written in a raw form first and what a merge changes.</p>
+  <div class="body"><ul>
+    <li><b>At insert</b> every row is a separate entry. A new series adds its rows, and each row of kind 1 or 6 carries <b>one</b> MetricID. Entries wait in an in-memory block (up to 64 KB), sorted by key, and become an in-memory part within a second. Nothing is folded yet.</li>
+    <li><b>At merge</b> several sorted parts become one bigger part. Only kinds 1 and 6 change: rows with the same key are folded into one row with sorted MetricIDs, up to 64 (<code>mergeTagToMetricIDsRows</code>). Kinds 2, 3, 5, 7 have unique keys and are only sorted into place. A row that already has 64 MetricIDs is copied as it is.</li>
+    <li><b>A block on disk</b> holds up to 64 KB of sorted rows: the common prefix of the rows is stored once, each row keeps only the part after the prefix it shares with the previous row, and the result is compressed with zstd (stored plain if zstd saves less than 10 %). The zstd level depends on the size of the part, so the same rows take less space after a bigger merge.</li>
+  </ul></div>
+  <div class="ex"><span class="eh">Example: env=prod on 130 series</span>
+    <p>Key header 10 B, plus 8 B per MetricID. Just inserted: 130 rows of 18 B = <b>2 340 B</b>. After a merge: rows of 64, 64 and 2 MetricIDs = 3 × 10 + 130 × 8 = <b>1 070 B</b>. The row with 2 MetricIDs grows to 64 as more series arrive.</p></div>
+  <div class="body"><p>So the sizes in the pictures are sizes before compression: the code gives the structure and an upper bound, not the size on disk, which depends on how similar neighbouring rows are and on the merge state.</p></div>
+  <div class="rem"><span class="eh">Remember</span><ul><li>A merge folds MetricIDs into rows of up to 64, then prefix sharing and zstd shrink the blocks.</li></ul></div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section class="lesson" id="l8">
+  <div class="lno">Lesson 8 · the second picture</div>
+  <h2>An alias label</h2>
+  <p class="learn"><b>You will learn:</b> what a new label with the value of an existing one adds, for example <code>k8s_pod_name</code> next to <code>pod</code>.</p>
+  <figure class="fig"><div class="cap">IndexDB with the label pod and its alias k8s_pod_name</div>
+    <div class="in scroll"><img src="results/10-victoriametrics/images/index-map-alias.png" alt="IndexDB with the label pod and its alias k8s_pod_name: stacked bars per row kind and the formula of every kind"></div>
+    <figcaption>The picture adds <code>pod</code> to the same series, then the alias <code>k8s_pod_name</code> (a 30-byte Deployment pod name, 50 001 pods). Every bar is stacked: the series without pod, the original <code>pod</code>, and the alias. The table at the bottom gives the formula of every kind with the numbers of the example.</figcaption></figure>
+  <div class="body"><ul>
+    <li><b>Where it is added.</b> Kinds 3 and 7 (the text of the label, K + V + 2 bytes in every series name, kind 7 on every day) and kinds 1 and 6 (2 rows per distinct value and 2 MetricIDs per series). Kinds 2 and 5 do not change.</li>
+    <li><b>Why few values still cost.</b> The text in kinds 3 and 7 is paid per series and per day, whatever the number of values; the number of values U only enters kinds 1 and 6. So a label with 3 values costs about as much as one with 3 000 in kinds 3 and 7.</li>
+    <li><b>The key counts like the value.</b> K and V enter the formulas as K + V + 2.</li>
+    <li><b>TSID and sort order.</b> The TSID changes only if the new label becomes one of the first two labels of the series (lesson 2); <code>pod</code> and <code>k8s_pod_name</code> do not.</li>
+    <li><b>To estimate your case,</b> use the calculator in lesson 9. The result is the logical increase before compression.</li>
+  </ul></div>
+  <div class="rem"><span class="eh">Remember</span><ul>
+    <li>A label costs text in every series name, on every day, plus its rows in kinds 1 and 6.</li>
+    <li>A new label does not create series.</li></ul></div>
+</section>
+
+
+<!-- ============ 9 ============ -->
+<section class="lesson" id="l9">
+  <div class="lno">Lesson 9</div>
+  <h2>Estimate your index</h2>
+  <p class="learn"><b>You will learn:</b> how many rows and bytes your metric needs in each kind, and what one more label adds.</p>
+  <h3>Try it: your metric, your alias</h3>
+  <div class="body"><p>The calculator uses the same formulas as the two pictures. Type the real label names and an example value of each: the bytes are counted from the text. The result is the <b>logical size before compression</b>, per row kind, and what the extra label adds to each kind. By default: a Kubernetes fleet of 250 000 series, one per pod, five labels (pod, deployment, namespace, cluster, env), and an alias <code>k8s_pod_name</code> of the pod name.</p></div>
+  <figure class="fig" id="calcFig"><div class="cap">Estimate: rows and logical size of the index</div>
+    <div class="calc">
+      <label for="cM">metric name<input id="cM" type="text" value="http_requests" autocomplete="off" spellcheck="false"></label>
+      <label for="cS">series alive at any moment<input id="cS" type="number" min="1" step="1000" value="250000" inputmode="numeric"></label>
+      <label for="cD">days of retention<input id="cD" type="number" min="1" step="1" value="30" inputmode="numeric"></label>
+      <label for="cI">scrape interval, s<input id="cI" type="number" min="1" step="1" value="30" inputmode="numeric"></label>
+      <label for="cB">bytes per sample<input id="cB" type="number" min="0.01" step="0.01" value="0.47" inputmode="decimal"></label>
+    </div>
+    <div class="acts"><span class="pl">Bytes per sample, measured:</span> <button class="tbtn" type="button" data-b="0.47">0.47 B · counters fleet</button> <button class="tbtn" type="button" data-b="1.3">1.3 B · JVM mix fleet</button></div>
+    <div class="labh"><span>Label key</span><span>Example value</span><span>Distinct values</span><span>Median lifetime, days</span><span></span></div>
+    <div id="labs"></div>
+    <div class="acts"><button class="tbtn" id="addLab" type="button">Add a label</button></div>
+    <div class="labh x"><span>Extra label (the alias): key</span><span>Example value</span><span>Distinct values</span><span>Median lifetime, days</span><span></span></div>
+    <div class="labrow x">
+      <input id="xK" type="text" value="k8s_pod_name" aria-label="Extra label key" autocomplete="off" spellcheck="false">
+      <input id="xV" type="text" value="payment-service-7d9f8b6c5d-x2k4q" aria-label="Extra label example value" autocomplete="off" spellcheck="false">
+      <input id="xU" type="number" min="1" step="1" value="250000" aria-label="Extra label distinct values" inputmode="numeric">
+      <input id="xT" type="number" min="0.01" step="any" value="1" placeholder="constant" aria-label="Extra label median lifetime in days, empty means constant" inputmode="decimal">
+      <span class="bytes" id="xB"></span>
+    </div>
+    <div class="labh x"><span>Compression: logical size divided by</span><span></span><span></span><span></span></div>
+    <div class="calc ratios">
+      <label for="rk3">kind 3<input id="rk3" type="number" min="1" step="0.1" value="16" inputmode="decimal"></label>
+      <label for="rk2">kind 2<input id="rk2" type="number" min="1" step="0.1" value="11" inputmode="decimal"></label>
+      <label for="rk1">kind 1<input id="rk1" type="number" min="1" step="0.1" value="4.2" inputmode="decimal"></label>
+      <label for="rk5">kind 5<input id="rk5" type="number" min="1" step="0.1" value="158" inputmode="decimal"></label>
+      <label for="rk7">kind 7<input id="rk7" type="number" min="1" step="0.1" value="31" inputmode="decimal"></label>
+      <label for="rk6">kind 6<input id="rk6" type="number" min="1" step="0.1" value="5.7" inputmode="decimal"></label>
+      <label for="rx" class="xr">extra label<input id="rx" type="number" min="1" step="0.1" value="2.5" inputmode="decimal"></label>
+    </div>
+    <div class="acts"><span class="pl">Extra label ratio, measured:</span> <button class="tbtn" type="button" data-x="2.5">2.5 · unique values (pod)</button> <button class="tbtn" type="button" data-x="2.1">2.1 · 1 000 values</button> <button class="tbtn" type="button" data-x="3.9">3.9 · 3 values</button> <button class="tbtn" type="button" data-x="12">12 · only a longer key name</button></div>
+    <div class="wide flat"><table class="ref" id="kt">
+      <thead><tr><th>Kind</th><th>Rows</th><th>Logical size</th><th>Share</th><th>On disk, est.</th><th>Extra label, logical</th><th>Extra label, on disk</th></tr></thead>
+      <tbody></tbody></table></div>
+    <div class="outs">
+      <div><span>Index, logical</span><strong id="oT">-</strong></div>
+      <div><span>Index on disk, est.</span><strong id="oD">-</strong></div>
+      <div><span>Extra label adds on disk</span><strong id="oX">-</strong></div>
+      <div><span>Extra label, % of the index on disk</span><strong id="oP">-</strong></div>
+    </div>
+    <div class="outs">
+      <div><span>Series lifetime, days</span><strong id="sL">-</strong></div>
+      <div><span>Series created in the interval</span><strong id="sS">-</strong></div>
+      <div><span>Samples stored</span><strong id="sN">-</strong></div>
+      <div><span>Sample storage</span><strong id="sB">-</strong></div>
+      <div><span>Index plus samples, on disk</span><strong id="sT">-</strong></div>
+      <div><span>Index share of the total</span><strong id="sP">-</strong></div>
+    </div>
+    <figcaption>Every series is assumed active on every day. A value shared by N series takes N / 64 rows (64 MetricIDs per row). <b>Compression:</b> the logical size is before compression (lesson 7), and on disk it is that size divided by a ratio. The six ratios are from an offline run of the real encoder on the reference fleet (100 002 series, 8 labels, a year); they change with the data, so use your own if you have them. The extra label has its own ratio because a new label with many distinct values compresses less than the rows already there: measured 2.5 for pod names (50 000 values), 2.1 for 1 000 values, 3.9 for 3 values, and 12 when only the key name grows. <b>Limit:</b> the six kind ratios come from a fleet with few unique values; if your labels already have many (the default pod label has 250 000), the base compresses less and the on-disk index here is too small. Rows per series are 3 + 2n for n labels, twice over: global and per day. <b>Churn:</b> give a label a median lifetime in days and its value is replaced that often; empty means constant. A new value is a new series, so the series lifetime is 1 / (sum of 1 / lifetime) over the labels, assuming they change independently. Series created in the interval = alive × days / lifetime. Their rows go once each into the global kinds 3, 2, 1, and a label with a lifetime has that many more distinct values there. The per-day kinds depend on the series alive on a day and the samples on series-days, so they do not grow. The extra label is a copy: its lifetime changes only its own distinct values, not the series count. Values are assumed to be replaced evenly at the median. <b>Samples:</b> series alive × (86 400 / interval) × days × bytes per sample. The bytes per sample depend on the data, so take your own value if you have one: the presets are measured, 0.47 B on 100 002 series of one counters-heavy metric (the same at 15 days with 30 s and at 1 year with 5 min), 1.3 B on a 1.44 M series JVM fleet. A label that is a copy of an existing one changed the sample space by less than 0.2 %, so it is not added to the samples here.</figcaption></figure>
+  <div class="rem"><span class="eh">Remember</span><ul>
+    <li>Per-day kinds (5, 7, 6) grow with the days of retention, global kinds (3, 2, 1) do not.</li>
+    <li>The number of distinct values changes only kinds 1 and 6; the label text in the name changes 3 and 7.</li></ul></div>
+</section>
+
+<!-- ============ notes ============ -->
+<section class="lesson" id="l10">
+  <div class="lno">Reference</div>
+  <h2>Notes from the docs</h2>
+  <div class="body"><ul>
+    <li><b>Limits:</b> 40 labels per series (<code>-maxLabelsPerTimeseries</code>), 4 KiB per label value (<code>-maxLabelValueLen</code>).</li>
+    <li><b>FAQ:</b> with 30 to 40 labels and about 1 KB of <code>label=value</code> text per series, IndexDB can reach up to 2× the sample data.</li>
+    <li><b><code>-disablePerDayIndex</code></b> (v1.112.0+) is meant for stable sets of series: faster ingestion, less disk. Turning it on after the fact makes older per-day data unsearchable.</li>
+    <li><b>Cache:</b> VictoriaMetrics keeps a cache from labels to TSID for active series. A miss means a slow read of IndexDB ("slow insert"). The docs say slow inserts above 5 % for more than 10 minutes mean the cache is too small for the active series count (<code>vm_slow_row_inserts_total</code>).</li>
+    <li><b>Retention</b> (<code>-retentionPeriod</code>, default 1 month): index rows of a discontinued series stay until the index leaves retention; deleting a series does not free index space before that.</li>
+    <li><b>Cardinality limits:</b> <code>-storage.maxHourlySeries</code>, <code>-storage.maxDailySeries</code>. Top labels and values by series count: <code>/api/v1/status/tsdb</code> or the vmui cardinality explorer.</li>
+    <li><b>Sizes by store:</b> <code>vm_data_size_bytes{type="storage/*"}</code> for samples, <code>type="indexdb/*"</code> for the index.</li>
+    <li><b><code>/api/v1/series</code>, <code>/api/v1/labels</code></b> and the label-values API default to the current day; pass explicit <code>start</code> and <code>end</code>. For latency tests disable the result cache (<code>nocache=1</code>).</li>
+  </ul></div>
+
+  <h3>Check yourself</h3>
+  <details class="q"><summary>A new series with 3 labels arrives on a day with no other data. How many rows does it write per day?</summary>
+    <p>3 + 2n = 9 per-day rows (kinds 5, 7 and 6), and 9 global rows (kinds 3, 2 and 1).</p></details>
+  <details class="q"><summary>Does the TSID hold a hash of all 40 labels?</summary>
+    <p>No. It holds the hash of the metric group, the hash of the value of the first label, the hash of the value of the second label, and the MetricID. 24 bytes in total.</p></details>
+  <details class="q"><summary>Why is <code>env="prod"</code> fast and <code>env=~".*od"</code> slow?</summary>
+    <p>The exact value is the start of the key, so it is a seek and a read forward. The expression has no fixed start, so the rows of every value of <code>env</code> are read.</p></details>
+  <details class="q"><summary>What does a merge change in the rows?</summary>
+    <p>Rows of kinds 1 and 6 with the same key become one row with up to 64 sorted MetricIDs. The other kinds are only sorted. Then blocks are prefix-shared and compressed.</p></details>
+</section>
+
+</main>
+</div>
+
+<footer>Based on the VictoriaMetrics documentation (FAQ, single-server, keyConcepts, troubleshooting, read 2026-10-19) and the v1.154.0 source. Full text with the measurement-free derivations: victoria-metrics-tutorial.md of task 10.</footer>
+</div>
+
+<script>
+(function(){
+  const enc = new TextEncoder(), blen = t => enc.encode(String(t)).length, tv = b => b + 1;
+  const g = id => document.getElementById(id);
+  const labs = [{k:"pod", v:"payment-service-7d9f8b6c5d-x2k4q", u:250000, t:1}, {k:"deployment", v:"payment-service", u:25000, t:null}, {k:"namespace", v:"team-payments", u:10000, t:null}, {k:"cluster", v:"eu-west-prod-01", u:100, t:null}, {k:"env", v:"prod", u:3, t:null}];
+  const KINDS = [["3","MetricID to MetricName"],["2","MetricID to TSID"],["1","label to MetricIDs"],["5","date and MetricID"],["7","date and MetricName to TSID"],["6","date and label to MetricIDs"]];
+
+  function rowsOf(hdr, cnt, per){ const r = Math.ceil(per/64); return [cnt*r, cnt*(r*hdr + 8*per)]; }
+  // Sg: series created in the whole interval (global rows), Sd: series alive on one day (per-day rows).
+  // Ug, Ud: distinct values of a label over the interval and on one day.
+  function compute(group, Sg, Sd, D, tags){
+    const G = blen(group);
+    const nameAvg = tv(G) + tags.reduce((a,t)=>a + tv(t.K) + tv(t.V), 0);
+    function labelRows(date){
+      const d = date ? 8 : 0, S = date ? Sd : Sg; let n = 0, b = 0;
+      let r = rowsOf(1 + d + tv(0) + tv(G), 1, S); n += r[0]; b += r[1];
+      for (const t of tags){
+        const U = date ? t.Ud : t.Ug, per = Math.max(1, S / U);
+        r = rowsOf(1 + d + tv(t.K) + tv(t.V), U, per); n += r[0]; b += r[1];
+        r = rowsOf(1 + d + 2 + G + tv(t.K) + tv(t.V), U, per); n += r[0]; b += r[1];
+      }
+      return [n, b];
+    }
+    const k1 = labelRows(false), k6 = labelRows(true);
+    return {
+      "3":[Sg, Sg*(9 + nameAvg)], "2":[Sg, Sg*33], "1":k1,
+      "5":[Sd*D, Sd*D*17], "7":[Sd*D, Sd*D*(9 + nameAvg + 24)], "6":[k6[0]*D, k6[1]*D]
+    };
+  }
+  function fmtN(n){ return n >= 1e6 ? (n/1e6).toFixed(1) + " M" : n >= 1e4 ? Math.round(n/1e3) + " k" : Math.round(n).toLocaleString("en-US"); }
+  function fmtB(b){ const m = b/1e6; return m >= 100 ? Math.round(m) + " MB" : m >= 1 ? m.toFixed(1) + " MB" : (b/1e3).toFixed(0) + " KB"; }
+  const num = (id, lo) => Math.max(lo, parseFloat(g(id).value) || lo);
+
+  function render(){
+    const A = Math.round(num("cS", 1)), D = Math.round(num("cD", 1)), group = g("cM").value || "m";
+    // A median lifetime T (days) replaces the value of a label every T days; empty means constant.
+    // Any change is a new series, so over independent labels the series lifetime is 1 / sum(1 / T).
+    const life = v => { const x = parseFloat(v); return x > 0 ? x : null; };
+    const rate = labs.reduce((r, l) => r + (life(l.t) ? 1 / life(l.t) : 0), 0), Ls = rate > 0 ? 1 / rate : Infinity;
+    const Sg = A * Math.max(1, D / Ls), Sd = A * Math.max(1, 1 / Ls);
+    const tagOf = (k, v, u, t) => { const U0 = Math.max(1, Math.round(u) || 1);
+      return {K: blen(k), V: blen(v), Ud: Math.min(Sd, Math.round(t ? U0 * Math.max(1, 1 / t) : U0)), Ug: Math.min(Sg, Math.round(t ? U0 * Math.max(1, D / t) : U0))}; };
+    const base = labs.map(l => tagOf(l.k, l.v, l.u, life(l.t)));
+    const ex = tagOf(g("xK").value, g("xV").value, num("xU", 1), life(g("xT").value));
+    const a = compute(group, Sg, Sd, D, base), b = compute(group, Sg, Sd, D, base.concat([ex]));
+    g("xB").textContent = "K " + ex.K + " B, V " + ex.V + " B";
+    let tot = 0, totX = 0; KINDS.forEach(([k]) => { tot += a[k][1]; totX += b[k][1] - a[k][1]; });
+    const body = g("kt").querySelector("tbody");
+    const KN = Object.fromEntries(KINDS);
+    const GROUPS = [["gl", "Global index", "written once per series", ["3","2","1"]], ["pd", "Per-day index", "written again on every day", ["5","7","6"]]];
+    const R = {}; KINDS.forEach(([k]) => { R[k] = num("rk" + k, 1); }); const RX = num("rx", 1);
+    const disk = k => a[k][1] / R[k];
+    let totD = 0; KINDS.forEach(([k]) => { totD += disk(k); });
+    const kindRow = (cls, k) => { const d = b[k][1] - a[k][1];
+      return `<tr class="${cls}"><td><span class="k">${k}</span> ${KN[k]}</td><td class="n">${fmtN(a[k][0])}</td><td class="n">${fmtB(a[k][1])}</td><td class="n">${(100*a[k][1]/tot).toFixed(1)} %</td><td class="n">${fmtB(disk(k))}</td><td class="n ${d>0?'pos':''}">${d>0 ? '+' + fmtB(d) : '0'}</td><td class="n ${d>0?'pos':''}">${d>0 ? '+' + fmtB(d/RX) : '0'}</td></tr>`; };
+    let html = "";
+    GROUPS.forEach(([cls, title, sub, ks]) => {
+      const n = ks.reduce((s,k)=>s+a[k][0],0), by = ks.reduce((s,k)=>s+a[k][1],0), dx = ks.reduce((s,k)=>s+b[k][1]-a[k][1],0), bd = ks.reduce((s,k)=>s+disk(k),0);
+      html += `<tr class="grp ${cls}"><td colspan="7"><b>${title}</b><span>${sub}</span></td></tr>` + ks.map(k => kindRow(cls, k)).join("")
+        + `<tr class="sub ${cls}"><td>${title}, total</td><td class="n">${fmtN(n)}</td><td class="n">${fmtB(by)}</td><td class="n">${(100*by/tot).toFixed(1)} %</td><td class="n">${fmtB(bd)}</td><td class="n pos">+${fmtB(dx)}</td><td class="n pos">+${fmtB(dx/RX)}</td></tr>`;
+    });
+    html += `<tr class="all"><td>Whole index</td><td class="n">${fmtN(KINDS.reduce((s,[k])=>s+a[k][0],0))}</td><td class="n">${fmtB(tot)}</td><td class="n">100 %</td><td class="n">${fmtB(totD)}</td><td class="n pos">+${fmtB(totX)}</td><td class="n pos">+${fmtB(totX/RX)}</td></tr>`;
+    body.innerHTML = html;
+    g("oT").textContent = fmtB(tot); g("oD").textContent = fmtB(totD); g("oX").textContent = "+" + fmtB(totX/RX); g("oP").textContent = "+" + (100*(totX/RX)/totD).toFixed(1) + " %";
+    const I = num("cI", 1), B = num("cB", 0.01), samples = A * (86400 / I) * D, sBytes = samples * B;
+    g("sS").textContent = fmtN(Sg); g("sL").textContent = Ls >= D ? "constant" : Ls.toFixed(Ls < 10 ? 2 : 0);
+    g("sN").textContent = samples >= 1e9 ? (samples/1e9).toFixed(2) + " G" : (samples/1e6).toFixed(1) + " M";
+    g("sB").textContent = fmtB(sBytes); g("sT").textContent = fmtB(totD + sBytes); g("sP").textContent = (100*totD/(totD + sBytes)).toFixed(0) + " %";
+  }
+  function drawLabs(){
+    const box = g("labs"); box.innerHTML = "";
+    labs.forEach((l, i) => {
+      const r = document.createElement("div"); r.className = "labrow";
+      r.innerHTML = `<input type="text" aria-label="Label key" autocomplete="off" spellcheck="false"><input type="text" aria-label="Example value" autocomplete="off" spellcheck="false"><input type="number" min="1" step="1" aria-label="Distinct values" inputmode="numeric"><input type="number" min="0.01" step="any" placeholder="constant" aria-label="Median lifetime in days, empty means constant" inputmode="decimal"><button class="tbtn" type="button" aria-label="Remove label">Remove</button>`;
+      const [ik, iv, iu, ic, bt] = r.children;
+      ik.value = l.k; iv.value = l.v; iu.value = l.u; ic.value = l.t == null ? "" : l.t;
+      ic.addEventListener("input", () => { l.t = ic.value === "" ? null : parseFloat(ic.value); render(); });
+      ik.addEventListener("input", () => { l.k = ik.value; render(); });
+      iv.addEventListener("input", () => { l.v = iv.value; render(); });
+      iu.addEventListener("input", () => { l.u = parseFloat(iu.value) || 1; render(); });
+      bt.addEventListener("click", () => { labs.splice(i, 1); drawLabs(); render(); });
+      box.appendChild(r);
+    });
+  }
+  g("addLab").addEventListener("click", () => { labs.push({k:"label" + (labs.length + 1), v:"value", u:10, t:null}); drawLabs(); render(); });
+  ["cM","cS","cD","cI","cB","xK","xV","xU","xT","rk3","rk2","rk1","rk5","rk7","rk6","rx"].forEach(id => g(id).addEventListener("input", render));
+  document.querySelectorAll("[data-b]").forEach(b => b.addEventListener("click", () => { g("cB").value = b.dataset.b; render(); }));
+  document.querySelectorAll("[data-x]").forEach(b => b.addEventListener("click", () => { g("rx").value = b.dataset.x; render(); }));
+  drawLabs(); render();
+  try{
+    const links=[...document.querySelectorAll("nav.toc a")], secs=links.map(a=>document.querySelector(a.getAttribute("href")));
+    const io=new IntersectionObserver(es=>{es.forEach(e=>{ if(e.isIntersecting){ links.forEach(l=>l.classList.toggle("on", l.getAttribute("href")==="#"+e.target.id)); } });},{rootMargin:"-20% 0px -70% 0px"});
+    secs.forEach(s=>s&&io.observe(s));
+  }catch(e){}
+})();
+</script>
