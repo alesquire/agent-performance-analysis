@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Автоинструментация трейсов и метрик: цена в железе и архитектурный вывод</title>
+<meta name="author" content="Perplexity Computer">
+<meta name="description" content="Архитектурная записка по исследованию agent-performance-analysis">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav aria-label="Содержание"><strong>Архитектурная записка</strong><a href="#decision">Решение</a><a href="#method">Условия замеров</a><a href="#overhead-by-load">Цена при разной нагрузке</a><a href="#tracing">Цена трассировки</a><a href="#metrics">Цена метрик</a><a href="#ebpf">Когда нужен eBPF</a><a href="#routing">Разделение потоков</a><a href="#outage">Сбой хранилища</a><a href="#attributes">Переименование ключей</a><a href="#migration">Миграция правил</a><a href="#limits">Границы выводов</a><a class="pdf" href="autoinstrumentation-architect-brief.pdf">Скачать PDF ↓</a><a href="https://github.com/alesquire/agent-performance-analysis/tree/master">Проект на GitHub</a></nav>
+<main>
+<!-- Структура: каждый блок section.page = одна страница A4. Графики: img/*.png (генерируются charts/*.py),
+     столбчатые диаграммы на страницах коллекторов рисуются из чисел прямо здесь (style="--v:..", --max). -->
+<section class="page" id="decision">
+<h1>Автоинструментация вместо ручного кода: сколько это стоит по железу</h1>
+<p class="sub">Архитектурная записка по исследованию <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/README.md">agent-performance-analysis</a>. Java, .NET, Go, Python. Трейсы и метрики; логи вне рамок.</p>
+<h3>Какую задачу решаем</h3>
+<p>Подключение наблюдаемости к множеству микросервисов вручную занимает дни разработки на систему. Автоинструментация (агент в рантайме или eBPF в ядре) сокращает это до минут на сервис без изменения кода. Открытый вопрос — <b>сколько CPU, RAM и задержки это стоит по сравнению с ручной инструментацией</b>, сопоставимы ли решения с открытым кодом с Datadog и Dynatrace и нужно ли разделять сбор метрик и обработку трейсов.</p>
+<div class="panel key">
+<h3>Вывод</h3>
+<p>1. Автоинструментация OTel-агентом рекомендуется для трейсов и метрик во всех четырёх исследованных стеках: в Java и Go затраты CPU близки к ручной инструментации. В Python разница выше, для .NET измерен только агент.</p>
+<p>2. eBPF — только там, где агент неприменим, и полноценно (с трейсами) — только для Go. Рядом с агентом eBPF оправдан лишь для узкого набора задач.</p>
+<p>3. При большом числе метрик Prometheus поручите опрос VMAgent, а трейсы оставьте OTel Collector. Для нескольких сотен рядов рядом с трейсами достаточно одного Collector. Для простых переименований атрибутов выбирайте процессор attributes вместо OTTL (стр. 7–10).</p>
+</div>
+<h3>Почему мы так считаем</h3>
+<div class="kpis">
+<div class="kpi"><b>≈ +10%</b><span>CPU на запрос у агента в Java, Go, .NET — к сервису без трассировки</span></div>
+<div class="kpi"><b>≈ 0</b><span>доп. CPU на метрики, если агент уже пишет трейсы: те же хуки, те же данные</span></div>
+<div class="kpi"><b>×3</b><span>CPU у eBPF (Beyla) против Go-агента: +29…+37% против +10%</span></div>
+</div>
+<h3>Как выбрать подход для сервиса</h3>
+<figure class="w96"><img src="img/decision.png"><p class="cap">Рисунок 1. Правило выбора, вытекающее из выводов README и <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/ebpf-positioning.md">ebpf-positioning.md</a>.</p></figure>
+</section>
+<section class="page" id="method">
+<h2>Что сравнивали и как</h2>
+<p>Три способа получить телеметрию без изменения кода сопоставлены с ручной инструментацией (OpenTelemetry SDK в коде) и с проприетарными агентами. Исходная схема подходов приведена в <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/overview.drawio.png">overview.drawio.png</a>.</p>
+<table class="">
+<colgroup><col style="width:18%"><col style="width:29%"><col style="width:17%"><col style="width:36%"></colgroup>
+<tr><th>Подход</th><th>Как работает</th><th>Кто продвигает</th><th>Ограничения из предварительного обзора</th></tr>
+<tr><td>Агент автоинструментации</td><td>Внедряется в процесс и оборачивает известные вызовы (драйверы БД, HTTP)</td><td>OpenTelemetry</td><td>Для VM-рантаймов (JVM, CLR, Python, JS); Go — только пересборкой (агент на этапе компиляции)</td></tr>
+<tr><td>eBPF-фильтр</td><td>Перехватывает вызовы ядра и сети, строит из них метрики и спаны</td><td>Grafana Labs (Beyla / OBI)</td><td>Ограничен для TLS-трафика; внутренние спаны — только для Go</td></tr>
+<tr><td>Комбинированный</td><td>Оба одновременно</td><td>Datadog, Dynatrace</td><td>Цена складывается, сигналы дублируются</td></tr>
+</table>
+<h3>Методика измерений</h3>
+<table class="">
+<colgroup><col style="width:18%"><col style="width:82%"></colgroup>
+<tr><th>Параметр</th><th>Значение</th></tr>
+<tr><td>Приложения</td><td>PetClinic (Spring, Java) и его порты на другие языки; Go — gRPC product catalog</td></tr>
+<tr><td>Стенд</td><td>AMD Ryzen 9 9950X, WSL2, 16 vCPU (по одному на физическое ядро); сервису выделено 4 vCPU, генератор нагрузки, БД, коллектор и Beyla — на отдельных</td></tr>
+<tr><td>Нагрузка</td><td>k6, постоянный rate (открытая модель): 20 / 40 / 60% ёмкости сервиса; для метрик — также 1…1000 rps</td></tr>
+<tr><td>Прогон</td><td>10–15 мин прогрева + 15 мин измерения; baseline и варианты подряд; каждый запрос трассируется и экспортируется (верхняя граница)</td></tr>
+<tr><td>Метрика стоимости</td><td>CPU cgroup сервиса на доставленный запрос (+ cgroup Beyla), RSS, задержка k6, время старта</td></tr>
+<tr><td>Хранилище</td><td>Заглушка: хранилище не исследуется</td></tr>
+</table>
+<h3>Целевая схема сбора по итогам исследования</h3>
+<figure class="w92"><img src="img/arch.png"><p class="cap">Рисунок 2. Основной вариант для большого числа рядов: трейсы по OTLP в OTel Collector, опрос эндпоинтов метрик через VMAgent. eBPF — отдельный процесс на узел, подключается по исключению. Хранилища и обработка — существующая платформа. Схема слоёв в источнике: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/summary-metrics-and-traces.md">summary-metrics-and-traces.md</a>, рисунок 1.</p></figure>
+<figure class="measurement"><img src="img/agent-manual-40.png" alt="Агент и ручная инструментация при 40% нагрузки. Прирост относительно сервиса без трассировки. Для Python память — сумма PSS основного процесса и четырёх рабочих процессов. Данные из The Price of a Span."><figcaption class="cap">Агент и ручная инструментация при 40% нагрузки. Прирост относительно сервиса без трассировки. Для Python память — сумма PSS основного процесса и четырёх рабочих процессов. Данные из The Price of a Span.</figcaption></figure>
+</section>
+<section class="page" id="overhead-by-load">
+<h2>Цена трассировки при разной нагрузке</h2>
+<p class="lead">Прирост CPU, памяти и задержки у всех измеренных вариантов относительно сервиса без трассировки.</p>
+<ul class="load-legend" aria-label="Варианты трассировки">
+<li style="--series:#2465a4">Java · вручную</li>
+<li class="agent-line" style="--series:#2465a4">Java · OTel-агент</li>
+<li class="agent-line" style="--series:#8749b3">Java · Datadog</li>
+<li class="agent-line" style="--series:#bc3a6c">Java · Dynatrace</li>
+<li style="--series:#087958">Go · вручную</li>
+<li class="agent-line" style="--series:#087958">Go · OTel-агент</li>
+<li style="--series:#bf5024">Go · Beyla (eBPF)</li>
+<li class="agent-line" style="--series:#493da1">.NET · OTel-агент</li>
+<li style="--series:#956000">Python · вручную</li>
+<li class="agent-line" style="--series:#956000">Python · OTel-агент</li>
+</ul>
+<div class="load-charts">
+<figure><figcaption>CPU на запрос</figcaption><img src="img/overhead-by-load-cpu.png" alt="Прирост CPU на запрос в процентах при разных уровнях нагрузки"></figure>
+<figure><figcaption>Память</figcaption><img src="img/overhead-by-load-ram.png" alt="Прирост памяти в мегабайтах при разных уровнях нагрузки"></figure>
+<figure><figcaption>Медианная задержка (p50)</figcaption><img src="img/overhead-by-load-p50.png" alt="Прирост медианной задержки в процентах при разных уровнях нагрузки"></figure>
+<figure><figcaption>Задержка p99</figcaption><img src="img/overhead-by-load-p99.png" alt="Прирост задержки p99 в процентах при разных уровнях нагрузки"></figure>
+</div>
+<p class="cap">Нагрузка показана по шкале исходных замеров. Для Python 100% соответствует пропускной способности сервиса с агентом, а память учитывается как сумма PSS основного и четырёх рабочих процессов. Для Go с Beyla память указана на узел, точки нагрузки измерены до 40%. <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/The%20Price%20of%20a%20Span.html#L249">The Price of a Span, Overhead against load</a>.</p>
+</section>
+<section class="page" id="tracing">
+<h2>Довод 1. Агент стоит столько же, сколько ручной код</h2>
+<figure class="w85"><img src="img/cpu.png"><p class="cap">Рисунок 3. Дополнительный CPU на запрос относительно сервиса без трассировки; диапазон — от 20% до 60% нагрузки (Go eBPF — 20…40%, при 60% насыщается). Данные: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/summary.md">summary.md</a>, таблица Key numbers.</p></figure>
+<ul>
+<li><b>Агент ≈ ручной код.</b> В Java и Go оба способа дают около +10% CPU (7–13 мкс на спан); это та же работа OpenTelemetry (спаны, атрибуты, контекст, экспорт), только внедрённая без изменения кода.</li>
+<li><b>В Java затраты CPU на запрос у OTel и Datadog сопоставимы.</b> В одном и том же эксперименте Datadog потреблял на 7% больше CPU при 20% нагрузки и на 6% больше при 40%. При 60% разница укладывалась в разброс замеров. Dynatrace добавлял 29–31% CPU к сервису без трассировки при экспорте 4–8% трейсов. <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/08-datadog/results.md#2-cpu">Замеры Java</a>.</li>
+<li><b>Python дорог в обоих режимах</b> (+54…+65%, p99 ×4): работа со спанами — интерпретируемый код на пути запроса. Агент лишь на ~4 п.п. дороже ручного варианта, поэтому вывод «агент ≈ ручной код» сохраняется, но бюджет CPU для Python-сервисов нужен отдельный.</li>
+</ul>
+<div class="cols">
+<div><h3>Что определяет цену</h3><figure class=""><img src="img/fixed.png"><p class="cap">Рисунок 4. Фиксированная цена одного трассируемого запроса (Java, 1 спан). Источник: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/08-datadog/results.md">task 08</a>.</p></figure></div>
+<div><h3>Почему растёт задержка</h3><figure class=""><img src="img/latency.png"><p class="cap">Рисунок 5. Рост p99 на каждый п.п. дополнительного CPU: эффект очереди, а не трассировщика. Источник: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/summary.md">summary.md</a>.</p></figure></div>
+</div>
+<div class="panel"><p><b>Модель стоимости:</b> CPU ≈ (трассируемых запросов/с) × (фиксированная цена трассировщика + спаны × ~1 мкс + атрибуты × 0,3–0,6 мкс). Модель совпадает с замерами с точностью ~20%. Размер запроса и ответа, длительность обработки и модель потоков на цену не влияют. Отсюда: короткие запросы платят большой процент, медленные — почти ничего; сервис нужно держать вдали от насыщения.</p></div>
+</section>
+<section class="page" id="metrics">
+<h2>Довод 2. Если агент пишет трейсы, метрики — почти бесплатно</h2>
+<figure class="w90"><img src="img/metrics_cpu.png"><p class="cap">Рисунок 6. Дополнительный CPU на запрос при 40% нагрузки (Java 3 440 rps, Go 15 600 rps). Источник: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/summary-metrics-and-traces.md">summary-metrics-and-traces.md</a>, раздел CPU.</p></figure>
+<ul>
+<li><b>Метрики — побочный продукт тех же хуков.</b> Трейсы + метрики стоят столько же, сколько одни трейсы (Java 14,3% против 14,5%, Go 13,4% против 12,6%). 86–89% стоимости метрик агента — это хуки инструментации, ответ скрейперу — менее 3%, поэтому интервал скрейпа почти не важен (до ~5 с у Java), важен rps.</li>
+<li><b>Даже на малой нагрузке</b> трейсы дороже метрик по CPU в 1,4–3 раза; на 1 rps всё вместе — 0,3–5 милликор.</li>
+<li><b>Micrometer стоит столько же, сколько метрики агента</b> (33 и 30 милликор при 1000 rps). Оба сразу — сумма цен и дублирование серий с разными именами: выбирать один источник.</li>
+</ul>
+<div class="cols">
+<div><h3>Трафик: решают трейсы</h3><figure class=""><img src="img/traffic.png"><p class="cap">Рисунок 7. Трейсы в 30 000–50 000 раз больше метрик по байтам; даже на 1 rps это 87–93% байт телеметрии. Ёмкость коллектора и сети планируется по трейсам.</p></figure></div>
+<div><h3>Коллектор метрик: VMAgent</h3><figure class=""><img src="img/collectors.png"><p class="cap">Рисунок 8. OTel Collector против VMAgent при сборе метрик (1 000 процессов на экземпляр). Источник: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/collectors.md">collectors.md</a>. В README приведена усреднённая оценка ~4×.</p></figure></div>
+</div>
+<p>Дополнительно VMAgent по умолчанию буферизует данные на время недоступности хранилища. Его собственная цена — 0,2–0,8 милликор на сервис при любом rps, то есть на фоне агента ею можно пренебречь.</p>
+<figure class="measurement"><img src="img/metrics-stack.png" alt="Цена сбора метрик в Java и Go под нагрузкой и в простое. График из The Price of a Metric."><figcaption class="cap">Цена сбора метрик в Java и Go под нагрузкой и в простое. График из The Price of a Metric.</figcaption></figure>
+</section>
+<section class="page tight" id="ebpf">
+<h2>Довод 3. eBPF — дополнение, а не замена</h2>
+<p>eBPF (Grafana Beyla / OBI) наблюдает сервис снаружи через пробы ядра. Это единственный способ получить телеметрию без пересборки и без агента, но он самый дорогой: на Go ~77 uprobe-ловушек на запрос, 75–80% дополнительного CPU тратится в потоках самого сервиса, пропускная способность падает на 30%.</p>
+<div class="cols">
+<div><h3>Набор метрик почти не пересекается</h3><figure class=""><img src="img/overlap.png"><p class="cap">Рисунок 9. Агент и eBPF совпадают только по HTTP RED-гистограмме; у агента — JVM и пул соединений, у eBPF — process.* и размеры тел. Источник: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/ebpf-positioning.md">ebpf-positioning.md</a>, раздел 7.</p></figure><p>Поэтому eBPF не заменяет метрики сервиса: его RED-метрики — дополнительные, не основные.</p></div>
+<div><h3>RAM: eBPF выгоден только на плотных узлах</h3><figure class=""><img src="img/ram_breakeven.png"><p class="cap">Рисунок 10. Агент платит память в каждом процессе, eBPF — один раз на узел. Точка безубыточности ~38 разных сервисов (экстраполяция от замеров до 20 сервисов). Источник: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/06-golang-ebpf/results.md">task 06</a>.</p></figure></div>
+</div>
+<h3>Когда eBPF оправдан рядом с агентом</h3>
+<table class="">
+<colgroup><col style="width:30%"><col style="width:37%"><col style="width:33%"></colgroup>
+<tr><th>Сценарий</th><th>Что даёт eBPF</th><th>Статус доказательства</th></tr>
+<tr><td>Сервис, в который нельзя внедрить агент</td><td>RED-метрики для всех языков, трейсы для Go</td><td>Измерено (tasks 06, 09)</td></tr>
+<tr><td>Граф сервисов без трейсов</td><td>Связи между сервисами по метрикам</td><td>Вывод README</td></tr>
+<tr><td>Сетевые зависимости (например, Kafka)</td><td>Соединения, которых нет в трейсах</td><td>Вывод README</td></tr>
+<tr><td>Перегрузка узла</td><td>Задержка с точки зрения сокета, включая очередь и ядро</td><td>Заявление Grafana, не измерено</td></tr>
+<tr><td>Head-sampling трейсов</td><td>RED считает eBPF, поэтому трейсы можно семплировать</td><td>Вывод README</td></tr>
+</table>
+<div class="panel warn"><p><b>Цена совмещения.</b> Агент и eBPF, оба собирающие метрики: Java — +70 мкс на запрос (ровно сумма 32 + 38), Go — на 20% больше суммы, плюс дублируется HTTP-гистограмма (85 + 90 серий). Подход Grafana и OpenTelemetry «eBPF как база, SDK для глубины» экономит, только если у каждого сигнала один владелец; Dynatrace eBPF для метрик приложений не использует вовсе.</p></div>
+</section>
+<section class="page" id="routing">
+<p class="kicker">КОЛЛЕКТОРЫ  /  МЕТРИКИ</p>
+<h1>Когда стоит разделить сбор метрик и трейсов</h1>
+<p class="lead">При нескольких сотнях рядов оставьте один OTel Collector. При 200 000 дополнительных рядов разделение почти вдвое снизило CPU коллекторов, но практически не изменило задержку запросов.</p>
+<h3>Цена самого опроса: разрыв растёт с числом рядов</h3>
+<p>Один синтетический эндпоинт, опрос каждые 30 с. Один милликор равен 0,001 ядра CPU. Сравнивается CPU коллекторов, не приложений.</p>
+<div class="bars" style="--max:43.2">
+  <div class="legend"><span><i class=""></i>VMAgent</span><span><i class="s2"></i>OTel Collector</span></div>
+  <div class="row"><label>200 рядов</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.5"></div><span class="val">0,5</span></div>
+    <div class="line"><div class="bar s2" style="--v:1.5"></div><span class="val">1,5</span></div>
+  </div></div>
+  <div class="row"><label>2 000</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.6"></div><span class="val">0,6</span></div>
+    <div class="line"><div class="bar s2" style="--v:1.7"></div><span class="val">1,7</span></div>
+  </div></div>
+  <div class="row"><label>20 000</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:1.2"></div><span class="val">1,2</span></div>
+    <div class="line"><div class="bar s2" style="--v:4.7"></div><span class="val">4,7</span></div>
+  </div></div>
+  <div class="row"><label>200 000</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:5.4"></div><span class="val">5,4</span></div>
+    <div class="line"><div class="bar s2" style="--v:43.2"></div><span class="val">43,2</span></div>
+  </div></div>
+  <div class="unit">CPU, милликоры  •  C1, два повтора</div>
+</div>
+<h3>При том же числе рядов память зависит от числа эндпоинтов</h3>
+<p>В каждом варианте ровно 200 000 рядов. Один большой ответ и сто небольших ответов дают разные требования к памяти.</p>
+<div class="bars" style="--max:777">
+  <div class="legend"><span><i class=""></i>VMAgent</span><span><i class="s2"></i>OTel Collector</span></div>
+  <div class="row"><label>1 эндпоинт</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:125"></div><span class="val">125</span></div>
+    <div class="line"><div class="bar s2" style="--v:777"></div><span class="val">777</span></div>
+  </div></div>
+  <div class="row"><label>10 эндпоинтов</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:46"></div><span class="val">46</span></div>
+    <div class="line"><div class="bar s2" style="--v:341"></div><span class="val">341</span></div>
+  </div></div>
+  <div class="row"><label>100 эндпоинтов</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:42"></div><span class="val">42</span></div>
+    <div class="line"><div class="bar s2" style="--v:354"></div><span class="val">354</span></div>
+  </div></div>
+  <div class="unit">Средний RSS, МБ  •  C4, один прогон на конфигурацию</div>
+</div>
+<div class="panel key"><p style="font-weight:400;font-size:9pt"><b>Проверка на работающем сервисе (C10).</b> Go, 15 600 запросов/с, 200 000 дополнительных рядов. Один Collector: 7,6 мкс CPU коллекторов на запрос и +339 МБ; Collector для трейсов плюс VMAgent для метрик: 4,2 мкс и +122 МБ. Добавка к p95 практически одинакова: 0,527 и 0,522 мс. Это выигрыш по ресурсам, а не обещание ускорить сервис.</p></div>
+<p>Не экстраполируйте один большой scrape на весь кластер: 1 000 эндпоинтов по 200 рядов не проверялись. Для синтетического теста лимит размера ответа VMAgent подняли до 1 ГиБ; ответ с 200 000 рядов занимал 55 МБ.</p>
+<p class="cap">Данные и методика: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/collectors.md">Тесты C1, C4, C10 и границы применения</a>.</p>
+</section>
+<section class="page" id="outage">
+<p class="kicker">КОЛЛЕКТОРЫ  /  ЭКСПЛУАТАЦИЯ</p>
+<h1>Что произойдёт при сбое хранилища</h1>
+<p class="lead">Проверяйте доставку в хранилище, а не только состояние очереди. В испытании очередь на диске сама по себе не устранила потери при ответах HTTP 503.</p>
+<h3>Пять минут без хранилища: сколько интервалов удалось восстановить</h3>
+<p>20 000 рядов; scrape раз в 30 с; ожидается 10 интервалов. Для режимов с разными исходами показаны оба повтора.</p>
+<div class="bars" style="--max:10">
+  <div class="legend"><span><i class=""></i>Первый прогон</span><span><i class="s2"></i>Второй прогон</span></div>
+  <div class="row"><label>VMAgent, штатно</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:10"></div><span class="val">10</span></div>
+    <div class="line"><div class="bar s2" style="--v:10"></div><span class="val">10</span></div>
+  </div></div>
+  <div class="row"><label>Collector, штатно</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0"></div><span class="val">0</span></div>
+    <div class="line"><div class="bar s2" style="--v:0"></div><span class="val">0</span></div>
+  </div></div>
+  <div class="row"><label>Дисковая очередь</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0"></div><span class="val">0</span></div>
+    <div class="line"><div class="bar s2" style="--v:1"></div><span class="val">1</span></div>
+  </div></div>
+  <div class="row"><label>Очередь + retry¹</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0"></div><span class="val">0</span></div>
+    <div class="line"><div class="bar s2" style="--v:1"></div><span class="val">1</span></div>
+  </div></div>
+  <div class="row"><label>Очередь + retry¹ + 600 с</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:10"></div><span class="val">10</span></div>
+    <div class="line"><div class="bar s2" style="--v:10"></div><span class="val">10</span></div>
+  </div></div>
+  <div class="unit">Сохранено интервалов из 10  •  C6</div>
+</div>
+<p>¹ Повторные попытки без ограничения по времени. При тайм-ауте экспортера 5 с они не спасли весь поток; с тайм-аутом 600 с, тем же retry и постоянной очередью потерь в двух прогонах не было. Это результат для отказа на пять минут, не универсальная настройка.</p>
+<h3>Интервал опроса влияет на CPU коллектора</h3>
+<p>20 000 рядов. В отличие от инструментации в приложении, коллектор повторяет разбор и отправку при каждом опросе.</p>
+<div class="bars" style="--max:20.3">
+  <div class="legend"><span><i class=""></i>VMAgent</span><span><i class="s2"></i>OTel Collector</span></div>
+  <div class="row"><label>5 с</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:5.2"></div><span class="val">5,2</span></div>
+    <div class="line"><div class="bar s2" style="--v:20.3"></div><span class="val">20,3</span></div>
+  </div></div>
+  <div class="row"><label>15 с</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:2"></div><span class="val">2</span></div>
+    <div class="line"><div class="bar s2" style="--v:7.8"></div><span class="val">7,8</span></div>
+  </div></div>
+  <div class="row"><label>30 с</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:1.2"></div><span class="val">1,2</span></div>
+    <div class="line"><div class="bar s2" style="--v:4.4"></div><span class="val">4,4</span></div>
+  </div></div>
+  <div class="row"><label>60 с</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.9"></div><span class="val">0,9</span></div>
+    <div class="line"><div class="bar s2" style="--v:3"></div><span class="val">3</span></div>
+  </div></div>
+  <div class="unit">CPU, милликоры  •  C2</div>
+</div>
+<p><b>Push и фильтрация.</b> На 200 000 рядов OTLP push вместо scrape снизил CPU Collector с 43,2 до 22,8 милликор, но поднял CPU VMAgent с 5,4 до 10,6. Для Collector удаление половины рядов при опросе стоило 2,8 милликор против 3,5 через filter после приёма. Цена push на стороне источника не измерялась.</p>
+<p><b>Сеть.</b> На реальном тексте метрик Beyla: 17,6 байта на отсчёт у VMAgent в нативном протоколе, 34,0 у него же с Prometheus remote write и 43,0 у Collector. Разницу объясняют сжатие и добавленные метки scope; коэффициент на синтетике нельзя переносить на весь парк.</p>
+<p class="cap">Данные и методика: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/collectors.md">Буферизация C6, интервалы C2, push C3, фильтрация C7z, разбор трафика D1</a>.</p>
+</section>
+<section class="page" id="attributes">
+<p class="kicker">КОЛЛЕКТОРЫ  /  КОНТРАКТ СПАНОВ</p>
+<h1>Для переименования ключей достаточно attributes</h1>
+<p class="lead">Сравнивать процессоры имеет смысл только при одинаковом результате. Оба меняют имена атрибутов, но attributes выполняет фиксированные действия, а transform интерпретирует OTTL и чаще проходит по списку ключей.</p>
+<h3>На одинаковом потоке пятикратное переименование обходится вчетверо дешевле</h3>
+<p>Переигранные спаны PetClinic: в среднем около 11 атрибутов, 100 000 спанов/с. Показана добавка к CPU коллектора без правил, а не полная цена спана.</p>
+<div class="bars" style="--max:1.5">
+  <div class="legend"><span><i class=""></i>attributes</span><span><i class="s2"></i>transform (OTTL)</span></div>
+  <div class="row"><label>1 ключ</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.18"></div><span class="val">0,18</span></div>
+    <div class="line"><div class="bar s2" style="--v:0.38"></div><span class="val">0,38</span></div>
+  </div></div>
+  <div class="row"><label>2 ключа</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.22"></div><span class="val">0,22</span></div>
+    <div class="line"><div class="bar s2" style="--v:0.66"></div><span class="val">0,66</span></div>
+  </div></div>
+  <div class="row"><label>5 ключей</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.37"></div><span class="val">0,37</span></div>
+    <div class="line"><div class="bar s2" style="--v:1.5"></div><span class="val">1,5</span></div>
+  </div></div>
+  <div class="unit">Дополнительный CPU, мкс/спан  •  §10.5</div>
+</div>
+<h3>Чем больше ключей меняется, тем ниже потолок пропускной способности</h3>
+<p>Однородные спаны по 20 атрибутов. Показана потеря максимального потока относительно того же коллектора без правил, не загрузка CPU.</p>
+<div class="bars" style="--max:72">
+  <div class="legend"><span><i class=""></i>attributes</span><span><i class="s2"></i>transform (OTTL)</span></div>
+  <div class="row"><label>10% ключей</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:10"></div><span class="val">10</span></div>
+    <div class="line"><div class="bar s2" style="--v:19"></div><span class="val">19</span></div>
+  </div></div>
+  <div class="row"><label>25%</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:20"></div><span class="val">20</span></div>
+    <div class="line"><div class="bar s2" style="--v:36"></div><span class="val">36</span></div>
+  </div></div>
+  <div class="row"><label>50%</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:33"></div><span class="val">33</span></div>
+    <div class="line"><div class="bar s2" style="--v:54"></div><span class="val">54</span></div>
+  </div></div>
+  <div class="row"><label>75%</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:43"></div><span class="val">43</span></div>
+    <div class="line"><div class="bar s2" style="--v:65"></div><span class="val">65</span></div>
+  </div></div>
+  <div class="row"><label>100%</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:51"></div><span class="val">51</span></div>
+    <div class="line"><div class="bar s2" style="--v:72"></div><span class="val">72</span></div>
+  </div></div>
+  <div class="unit">Снижение максимальной пропускной способности, %  •  §10.6</div>
+</div>
+<div class="panel key"><p style="font-weight:400;font-size:9pt"><b>Как перевести в бюджет.</b> При 100 000 спанов/с пять переименований добавляют около 0,037 ядра с attributes и 0,15 ядра с transform: добавочные мкс/спан × спанов/с ÷ 1 000 000. Это только обработка правил, без приёма, экспорта и резерва.</p></div>
+<p><b>Цена видна и в хвосте задержек.</b> На 20 атрибутах при переименовании половины ключей p99 увеличился на 1,1 мс с attributes и на 3,0 мс с transform. В OTTL проверяйте наличие старого ключа до присваивания: в исследованной версии иначе создавался пустой новый атрибут.</p>
+<p class="cap">Данные и методика: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/07-collector/results.md">Замеры §6.1, §10.5–10.6</a>; <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/07-collector/features.md">Какие преобразования поддерживаются</a>.</p>
+</section>
+<section class="page" id="migration">
+<p class="kicker">КОЛЛЕКТОРЫ  /  МИГРАЦИЯ СХЕМЫ</p>
+<h1>Почему нельзя оценивать миграцию числом правил</h1>
+<p class="lead">Шесть одинаковых переименований могут стоить от 0,26 до 24,2 мкс на спан. На решение влияют механизм обхода схемы, тип операции и уровень, на котором правило применяется.</p>
+<h3>Переход с SemConv 1.24 на 1.41: три реализации</h3>
+<p>Шесть переименований по официальной схеме. Schema processor многократно перестраивает список атрибутов при проходе по блокам изменений.</p>
+<div class="bars" style="--max:24.2">
+  <div class="legend"><span><i class=""></i>Добавка к CPU</span></div>
+  <div class="row"><label>attributes</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.26"></div><span class="val">0,26</span></div>
+  </div></div>
+  <div class="row"><label>transform</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:0.83"></div><span class="val">0,83</span></div>
+  </div></div>
+  <div class="row"><label>schema</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:24.2"></div><span class="val">24,2</span></div>
+  </div></div>
+  <div class="unit">Дополнительный CPU, мкс/спан  •  §10.5</div>
+</div>
+<p>Потеря максимальной пропускной способности: 13%, 30% и 93% соответственно. В этом тесте schema стоил примерно в 29 раз больше CPU, чем transform, за тот же набор переименований.</p>
+<h3>Более крупный пакет уменьшает издержки приёма</h3>
+<p>Базовый конвейер без правил, фиксированные 100 000 спанов/с. Стоимость приёма запроса распределяется на все спаны его пакета.</p>
+<div class="bars" style="--max:4.82">
+  <div class="legend"><span><i class=""></i>Базовая стоимость</span></div>
+  <div class="row"><label>64 спана в запросе</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:4.82"></div><span class="val">4,82</span></div>
+  </div></div>
+  <div class="row"><label>128</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:4.01"></div><span class="val">4,01</span></div>
+  </div></div>
+  <div class="row"><label>256</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:3.14"></div><span class="val">3,14</span></div>
+  </div></div>
+  <div class="row"><label>512</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:2.67"></div><span class="val">2,67</span></div>
+  </div></div>
+  <div class="row"><label>1 024</label><div class="lines">
+    <div class="line"><div class="bar" style="--v:2.51"></div><span class="val">2,51</span></div>
+  </div></div>
+  <div class="unit">CPU, мкс/спан  •  §10.7</div>
+</div>
+<table class="">
+<colgroup><col style="width:35%"><col style="width:65%"></colgroup>
+<tr><th>Что сделать</th><th>Что показал тест</th></tr>
+<tr><td>Простые правила оставить простыми</td><td>В OTTL: константа 0,06 мкс на операцию, regex по всем ключам 0,88. Одно общее условие вместо десяти сократило стоимость на 30% в тесте.</td></tr>
+<tr><td>Разделять потоки только при необходимости</td><td>Миграция на 30 инструкциях: +4,9 мкс/спан и −70% максимального потока. Routing connector добавил около 0,2 мкс/спан и 50–100 МБ RAM.</td></tr>
+<tr><td>Заранее проверить контракт</td><td>Коллектор может переименовать или вычислить поле из имеющихся данных. Он не восстановит отсутствующий атрибут и не перенесёт данные из родительского спана в дочерний обычным OTTL-правилом.</td></tr>
+</table>
+<p class="cap">Граница измерений: otelcol-contrib 0.162.0, 2 выделенных vCPU, воспроизведение спанов и nop-экспортер. Потолок стенда не равен производительности поставки в реальный бэкенд. Перед развёртыванием повторите тест с вашими правилами, пакетами и экспортером.</p>
+<p class="cap">Данные и методика: <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/07-collector/results.md">Стоимость операций, условий, пакетирования и маршрутизации (§10)</a>; <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/07-collector/features.md">Функциональные ограничения (§5)</a>.</p>
+</section>
+<section class="page" id="limits">
+<h2>Границы вывода</h2>
+<table class="">
+<colgroup><col style="width:42%"><col style="width:58%"></colgroup>
+<tr><th>Что ограничивает вывод</th><th>Что это значит для решения</th></tr>
+<tr><td>По одному сервису на рантайм</td><td>Сравнивать относительные надбавки, а не абсолютные числа; на своих сервисах подтвердить пилотом</td></tr>
+<tr><td>100% трассировка, без CPU-квот</td><td>Цифры — верхняя граница; с семплированием на стороне сервиса и лимитами в k8s поведение под нагрузкой нужно перепроверить</td></tr>
+<tr><td>Java-агент: +1,8–1,9 с к старту, +45…+115 МБ RAM на JVM (зависит от метода учёта)</td><td>Учесть в readiness-пробах и лимитах памяти подов; у Go-агента этих затрат нет</td></tr>
+<tr><td>eBPF-трейсы для Java не измерены; Go eBPF — 49% / 91% совпадения ключей / значений атрибутов</td><td>Контракт атрибутов eBPF требует нормализации на коллекторе</td></tr>
+<tr><td>Задержка eBPF при перегрузке, idle-прогоны — 1 повтор</td><td>Различия менее ~3 п.п. между сессиями не разрешены</td></tr>
+<tr><td>.NET — только агент; вендоры — только Java и Go</td><td>Сравнение с Datadog/Dynatrace для .NET и Python пока не подтверждено</td></tr>
+</table>
+<h2 style="margin-top:10pt">Где читать подробности</h2>
+<p class="small">Для просмотра исходных отчётов нужен доступ к репозиторию проекта на GitHub.</p>
+<table class="">
+<colgroup><col style="width:47%"><col style="width:53%"></colgroup>
+<tr><th>Документ</th><th>Что внутри</th></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/README.md">README.md</a></td><td>Цель, постановка, тезисы и сводка результатов</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/summary.md">summary.md</a></td><td>Трейсы: CPU, RAM, задержка, старт по всем рантаймам; что определяет цену</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/summary-metrics-and-traces.md">summary-metrics-and-traces.md</a></td><td>Метрики и трейсы: CPU, RAM, трафик, малые rps, Micrometer, VMAgent или Collector</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/The%20Price%20of%20a%20Span.html">The Price of a Span.html</a></td><td>Статья: цена спана</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/The%20Price%20of%20a%20Metric.html">The Price of a Metric.html</a></td><td>Статья: цена метрики</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/plan/plan.md">plan/plan.md</a></td><td>Полный план работ</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/01-java-agent/results.md">results/01-java-agent/results.md</a></td><td>Java: OTel-агент</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/02-dontet/results.md">results/02-dontet/results.md</a></td><td>.NET: OTel-агент</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/03-java-native/results.md">results/03-java-native/results.md</a></td><td>Java: ручная инструментация против агента</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/04-golang/results.md">results/04-golang/results.md</a></td><td>Go: агент против ручного кода</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/05-python/results.md">results/05-python/results.md</a></td><td>Python: агент против ручного кода</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/06-golang-ebpf/results.md">results/06-golang-ebpf/results.md</a></td><td>Go: агент против eBPF (Beyla), точка безубыточности по RAM</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/07-collector/results.md">results/07-collector/results.md</a>, <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/07-collector/features.md">features.md</a></td><td>Цена переименования атрибутов в OTel Collector</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/08-datadog/results.md">results/08-datadog/results.md</a>, <a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/08-datadog/features.md">features.md</a></td><td>Datadog и Dynatrace против OTel (Java, Go)</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/results.md">results/09-metrics-capturing/results.md</a></td><td>Сбор метрик: агент, eBPF, Micrometer</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/collectors.md">results/09-metrics-capturing/collectors.md</a></td><td>VMAgent против OTel Collector</td></tr>
+<tr><td><a href="https://github.com/alesquire/agent-performance-analysis/blob/dev/results/09-metrics-capturing/ebpf-positioning.md">results/09-metrics-capturing/ebpf-positioning.md</a></td><td>Позиционирование eBPF: где применять, где нет; практика вендоров</td></tr>
+</table>
+<p class="small">Все цифры взяты из документов репозитория на ветке dev. Графики перестроены по таблицам этих документов; диаграммы на рисунках 1 и 2 — синтез выводов README в виде архитектурного правила.</p>
+</section>
+</main>
+</body>
+</html>
