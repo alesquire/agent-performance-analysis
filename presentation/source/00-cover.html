@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Сгенерировано из 00-cover.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как бесплатно подключить наблюдаемость в Java-микросервисе и сколько это стоит?</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="next" href="01-signals.html">Далее →</a>
+    <span class="position">1 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide cover">
+      <header class="slide-header">
+<h1>Как бесплатно подключить наблюдаемость в Java-микросервисе и сколько это стоит?</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p>OpenTelemetry, Spring PetClinic и цена сбора телеметрии.</p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>0:00–0:55</span></summary>
+    <h2>Резюме</h2>
+<p>Наблюдаемость можно подключить без платы за лицензию. Сбор и хранение требуют ресурсов.</p>
+    <h2>Заметки докладчика</h2>
+<p>У PetClinic медленно открывается карточка владельца. Где искать причину? Попросить зал выбрать, что они откроют первым, лог, график или трейс. Обещать ответ в ядрах, памяти и задержке. Бесплатно в названии означает отсутствие платы за лицензию компонентов.</p>
+  </details>
+<section id="contents" class="contents" aria-labelledby="contents-title">
+  <h2 id="contents-title">Содержание</h2>
+  <ol>
+    <li><a href="00-cover.html">Как бесплатно подключить наблюдаемость в Java-микросервисе и сколько это стоит?</a><span> 0:00–0:55</span></li>
+    <li><a href="01-signals.html">Кто задержал карточку Барсика?</a><span> 0:55–2:15</span></li>
+    <li><a href="02-span.html">Из чего складывается трейс</a><span> 2:15–3:15</span></li>
+    <li><a href="03-visits-spans.html">Как из вызова метода получается спан</a><span> 3:15–4:45</span></li>
+    <li><a href="04-context.html">Как найти лог запроса в соседнем сервисе</a><span> 4:45–5:40</span></li>
+    <li><a href="05-micrometer.html">Как Spring собирает метрики</a><span> 5:40–7:05</span></li>
+    <li><a href="06-java-agent.html">Java Agent ставит перехватчики при загрузке классов</a><span> 7:05–8:40</span></li>
+    <li><a href="07-async-jobs.html">Что связывает Kafka, RabbitMQ и фоновые задачи</a><span> 8:40–10:25</span></li>
+    <li><a href="08-ebpf-mechanics.html">Как Beyla получает сигналы через eBPF</a><span> 10:25–12:05</span></li>
+    <li><a href="09-ebpf-java.html">Что проверить у Beyla на Java</a><span> 12:05–13:50</span></li>
+    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 13:50–15:35</span></li>
+    <li><a href="11-benchmark.html">Как мы измерили цену трейсов PetClinic</a><span> 15:35–17:10</span></li>
+    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 17:10–19:00</span></li>
+    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 19:00–21:00</span></li>
+    <li><a href="14-metrics-cost.html">Метрики расходуют CPU даже между выгрузками</a><span> 21:00–22:40</span></li>
+    <li><a href="15-ebpf-coverage.html">Что Beyla увидела в PetClinic</a><span> 22:40–24:20</span></li>
+    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 24:20–26:20</span></li>
+    <li><a href="17-pitfalls.html">Что проверить перед включением на всех pod</a><span> 26:20–28:20</span></li>
+    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 28:20–30:00</span></li>
+  </ol>
+</section>
+</main>
+</body>
+</html>

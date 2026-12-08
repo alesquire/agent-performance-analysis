@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Сгенерировано из 04-context.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как найти лог запроса в соседнем сервисе</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-visits-spans.html">← Назад</a>
+    <a rel="next" href="05-micrometer.html">Далее →</a>
+    <span class="position">5 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как найти лог запроса в соседнем сервисе</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li>HTTP-клиент внедряет W3C <code>traceparent</code> в исходящий запрос.</li>
+<li>Сервер извлекает контекст и создаёт span в том же трейсе.</li>
+<li>Интеграция логирования добавляет ID активного трейса и спана в MDC для вывода через SLF4J и Logback.</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>4:45–5:40</span></summary>
+    <h2>Резюме</h2>
+<p>Контекст нужно перенести через границу сервиса и поместить в локальную запись лога.</p>
+    <h2>Заметки докладчика</h2>
+<p>На примере двух сервисов показать общий trace ID и новый span ID у каждого участка. Пояснить, что MDC относится к локальной записи, а перенос через процесс делается отдельно. Схема с внешним HTTP-вызовом расширяет пример PetClinic для объяснения propagation.</p>
+    <h2>Визуал</h2>
+<p>План визуала — PlantUML sequence diagram с HTTP-границей, заголовком и логом.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://www.w3.org/TR/trace-context/">W3C Trace Context</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

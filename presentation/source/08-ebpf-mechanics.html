@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Сгенерировано из 08-ebpf-mechanics.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как Beyla получает сигналы через eBPF</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="07-async-jobs.html">← Назад</a>
+    <a rel="next" href="09-ebpf-java.html">Далее →</a>
+    <span class="position">9 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Как Beyla получает сигналы через eBPF</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li>Пробы на событиях ядра и в пользовательском коде запускают eBPF-программы.</li>
+<li>Программы обмениваются данными с процессом Beyla через BPF maps и ring buffers.</li>
+<li>Beyla восстанавливает операции и экспортирует RED-метрики и спаны для доступного трафика.</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>10:25–12:05</span></summary>
+    <h2>Резюме</h2>
+<p>Beyla получает события через пробы, часть работы которых исполняется в потоках приложения.</p>
+    <h2>Заметки докладчика</h2>
+<p>Проследить путь события от сетевого вызова до HTTP span. Объяснить, почему часть системного CPU может учитываться в потоке приложения и почему BPF maps нужно искать в метриках памяти ядра или cgroup.</p>
+    <h2>Визуал</h2>
+<p>План визуала — PlantUML-схема Linux, приложения и Beyla.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grafana.com/docs/beyla/latest/introduction/how-beyla-works/">Как работает Beyla</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

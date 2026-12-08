@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Сгенерировано из 17-pitfalls.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что проверить перед включением на всех pod</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="16-custom.html">← Назад</a>
+    <a rel="next" href="18-closing.html">Далее →</a>
+    <span class="position">18 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Доработка</p>
+<h1>Что проверить перед включением на всех pod</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li><strong>Пропавшие спаны</strong> — проверить sampling, очередь, batch и отказы экспорта.</li>
+<li><strong>Дубли и взрыв числа рядов</strong> — выбрать источник HTTP-метрик и ограничить теги.</li>
+<li><strong>Разорванные трейсы</strong> — проверить async, TLS и брокеры сквозным примером.</li>
+<li><strong>Контракт сигналов</strong> — сверить SemConv, имена маршрутов, SQL, ошибки и MDC с требованиями Т-Телеметрии.</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>26:20–28:20</span></summary>
+    <h2>Резюме</h2>
+<p>Перед rollout нужно сверить качество сигналов и нагрузку цепочки экспорта.</p>
+    <h2>Заметки докладчика</h2>
+<p>Разобрать случай из PetClinic: на стенде с дефолтным BatchSpanProcessor потери начались выше примерно 12 300 спанов/с. Увеличение batch и очереди устранило потери в финальной серии. Размер очереди настраивается по бюджету памяти и проверяется при отказе приёмника. Для eBPF отдельно проверить эвристики HTTP/SQL, фоновые задачи, <code>Exception</code>, MDC и бизнес-контекст. При пробеле покрыть операцию в JVM.</p>
+    <h2>Визуал</h2>
+<p>План визуала — таблица «симптом / что подтвердить / где исправить».</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="../../results/01-java-agent/results.md#7-trace-export-the-agents-default-exporter-limit">Очередь и экспорт в PetClinic</a></li>
+<li><a href="../../results/09-metrics-capturing/contracts.md">Контракты метрик</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

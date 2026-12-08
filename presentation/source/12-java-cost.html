@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Сгенерировано из 12-java-cost.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>В PetClinic Java Agent добавил около 10% CPU</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="11-benchmark.html">← Назад</a>
+    <a rel="next" href="13-cost-breakdown.html">Далее →</a>
+    <span class="position">13 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Замеры</p>
+<h1>В PetClinic Java Agent добавил около 10% CPU</h1>
+      </header>
+      <div class="slide-body with-figure">
+        <div class="copy">
+<ul>
+<li><strong>+8,8–10,7% CPU на запрос</strong> и <strong>+58–64 MB RSS</strong>.</li>
+<li><strong>+1,5 с</strong> до первого запроса в среднем.</li>
+<li>При 5 160 запросах/с p99 вырос на <strong>1,87 мс (+70%)</strong>, CPU приложения вырос с <strong>2,26 до 2,48 ядра</strong>.</li>
+</ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="../../results/01-java-agent/images/06-overhead-vs-rate.png" alt="CPU, память и задержки Java Agent"></p>
+</figure>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>17:10–19:00</span></summary>
+    <h2>Резюме</h2>
+<p>В этом стенде агент потребовал примерно на 10% больше CPU на запрос. Рост p99 зависел от нагрузки.</p>
+    <h2>Заметки докладчика</h2>
+<p>Дать размер в ресурсах: при 5 160 запросах/с разница составила 220 millicores. Попросить прикинуть, какая из цифр влияет на лимиты pod и какая на SLO. Объяснить вклад очереди в хвост задержки. На верхней точке было по два прогона на вариант.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="../../results/01-java-agent/results.md#1-summary">Результаты PetClinic</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

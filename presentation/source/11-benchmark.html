@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Сгенерировано из 11-benchmark.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как мы измерили цену трейсов PetClinic</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="10-operator.html">← Назад</a>
+    <a rel="next" href="12-java-cost.html">Далее →</a>
+    <span class="position">12 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Замеры</p>
+<h1>Как мы измерили цену трейсов PetClinic</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li>Spring PetClinic, JDK 25, четыре vCPU приложения.</li>
+<li>k6 подаёт одинаковый поток 1 720, 3 440 или 5 160 запросов в секунду для baseline и агента.</li>
+<li>Java Agent 2.31.1 экспортирует все спаны. Collector принимает и отбрасывает данные.</li>
+<li>CPU приложения делим на число обслуженных запросов. RSS и задержку k6 сравниваем отдельно.</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>15:35–17:10</span></summary>
+    <h2>Резюме</h2>
+<p>Цена инструментации сравнивается с baseline при одинаковом потоке запросов и известном объёме экспорта.</p>
+    <h2>Заметки докладчика</h2>
+<p>Показать границу cgroup. На запрос приходилось в среднем 6,15 спана. У результатов здесь нет цены хранения. Пояснить, почему при разном количестве запросов одинаковый CPU в процентах не даёт честного сравнения.</p>
+    <h2>Визуал</h2>
+<p>План визуала — PlantUML-схема стенда и размещения процессов.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="../../results/01-java-agent/tests.md">Методика замера</a></li>
+<li><a href="../../results/01-java-agent/results.md#2-what-was-measured">Параметры серии</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

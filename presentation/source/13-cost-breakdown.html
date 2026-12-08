@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Сгенерировано из 13-cost-breakdown.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Куда уходят CPU и память Java Agent</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="12-java-cost.html">← Назад</a>
+    <a rel="next" href="14-metrics-cost.html">Далее →</a>
+    <span class="position">14 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Замеры</p>
+<h1>Куда уходят CPU и память Java Agent</h1>
+      </header>
+      <div class="slide-body with-figure">
+        <div class="copy">
+<ul>
+<li>На горячем пути агент перехватывает вызовы, создаёт спаны и атрибуты. SDK ставит спаны в очередь, сериализует и отправляет их. Аллокации увеличивают работу GC.</li>
+<li>Из примерно 60 MB RSS около 24 MB приходится на metaspace и 10 MB на code cache.</li>
+<li>При сопоставимых трейсах ручная интеграция и агент близки по CPU. Агент добавляет больше RSS и дольше стартует.</li>
+</ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="../../results/01-java-agent/images/03-memory.png" alt="Память Java Agent"></p>
+</figure>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>19:00–21:00</span></summary>
+    <h2>Резюме</h2>
+<p>Сопоставимый набор трейсов в PetClinic стоил близко по CPU при двух вариантах интеграции. Отличались память и запуск.</p>
+    <h2>Заметки докладчика</h2>
+<p>Рассказать эпизод из сравнения. Первый вариант с OTel starter показал +54% CPU. Расследование обнаружило обход classpath при построении ссылок PetClinic. После упаковки библиотек OTel в один JAR сравнили близкие наборы спанов и накладные расходы CPU сошлись. Подать историю с вопросом «Что, по-вашему, добавило половину исходных затрат CPU?»</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="../../results/01-java-agent/results.md#4-memory">Цена трейсов Java Agent</a></li>
+<li><a href="../../results/03-java-native/results.md#1-summary">Сравнение со starter и ручными span</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

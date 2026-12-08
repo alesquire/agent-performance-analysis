@@ -9,4 +9,5 @@
 * [Done] [08-datadog](08-datadog)
 * [Done] [09-metrics-capturing](09-metrics-capturing)
 * [Done] [10-victoriametrics](10-victoriametrics)
-* [In Progress] [11-prepare-brief](11-prepare-brief)
+* [Done] [11-prepare-brief](11-prepare-brief)
+* [In Progress] [12-presentation](12-presentation)

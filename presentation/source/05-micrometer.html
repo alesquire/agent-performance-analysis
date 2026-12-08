@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Сгенерировано из 05-micrometer.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как Spring собирает метрики</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="04-context.html">← Назад</a>
+    <a rel="next" href="06-java-agent.html">Далее →</a>
+    <span class="position">6 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как Spring собирает метрики</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li>Actuator настраивает Micrometer и <code>MeterRegistry</code>.</li>
+<li>Биндеры дают метрики JVM, а <code>Observation</code> может давать HTTP-таймеры.</li>
+<li>Prometheus читает scrape endpoint. OTLP-реестр отправляет метрики по расписанию.</li>
+<li>JVM MXBeans служат источником части показателей. <code>JmxMeterRegistry</code> может представлять meter как MBean.</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>5:40–7:05</span></summary>
+    <h2>Резюме</h2>
+<p>Micrometer регистрирует измерения, а реестр определяет способ их выдачи.</p>
+    <h2>Заметки докладчика</h2>
+<p>Показать маршрут запроса до <code>http.server.requests</code> и отдельно показать память JVM. Различить чтение JVM MXBeans и публикацию прикладной метрики через JMX.</p>
+    <h2>Визуал</h2>
+<p>План визуала — PlantUML-схема потоков от Spring Observation и MXBeans к MeterRegistry.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://docs.spring.io/spring-boot/reference/actuator/metrics.html">Spring Boot Actuator Metrics</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

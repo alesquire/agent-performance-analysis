@@ -1,0 +1,167 @@
+<!doctype html>
+<!-- Сгенерировано из 03-visits-spans.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как из вызова метода получается спан</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="02-span.html">← Назад</a>
+    <a rel="next" href="04-context.html">Далее →</a>
+    <span class="position">4 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как из вызова метода получается спан</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-visits-spans.drawio.png" alt="Ручная инструментация в visits-service. Слева код фильтра извлекает родителя из traceparent, записывает HTTP-метод, открывает спан и оборачивает chain.doFilter(). Справа код finishHttp() берёт маршрут из атрибута Spring MVC и код из Servlet-ответа. Внизу показано подключение JDBC-инструментации к DataSource."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>3:15–4:45</span></summary>
+    <h2>Резюме</h2>
+<p>В <code>visits-service</code> добавляем SDK с OTLP-экспортом, Servlet-фильтр и обёртку <code>DataSource</code>. Фильтр заводит HTTP-спан до вызова <code>chain.doFilter()</code>. Метод HTTP известен сразу, шаблон маршрута сообщает Spring MVC, код ответа даёт Servlet-контейнер. JDBC-обёртка повторяет этот приём вокруг <code>executeQuery()</code> и получает родителя из текущего контекста.</p>
+    <h2>Заметки докладчика</h2>
+<p>Возвращаемся к <a href="02-span.html">двум строкам <code>visits-service</code> на таймлайне</a>. Разбираем синхронный <code>GET /pets/visits</code>. Фильтр ниже охватывает проход Servlet-цепочки через Spring MVC. <code>DispatcherServlet</code> находит контроллер, тот вызывает репозиторий, и Hibernate обращается к JDBC.</p>
+<h3>Что добавили в приложение</h3>
+<p>В зависимости добавляем <code>io.opentelemetry:opentelemetry-sdk-extension-autoconfigure</code> и <code>io.opentelemetry:opentelemetry-exporter-otlp</code> версии <code>1.68.0</code>, а также <code>io.opentelemetry.instrumentation:opentelemetry-jdbc:2.34.0-alpha</code>. В демонстрационной конфигурации Servlet-фильтр и JDBC-обёртка отвечают за эти два вида спанов.</p>
+<pre><code class="language-dotenv">OTEL_SERVICE_NAME=visits-service
+OTEL_PROPAGATORS=tracecontext
+OTEL_TRACES_EXPORTER=otlp
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+OTEL_METRICS_EXPORTER=none
+OTEL_LOGS_EXPORTER=none
+</code></pre>
+<p>Публикуем SDK как Spring-бин и отдаём Hibernate обёрнутый <code>DataSource</code>. В примере <code>visitsPool</code> — бин пула, который строим из настроек <code>spring.datasource</code>. Тот же экземпляр SDK передаём фильтру и JDBC-библиотеке.</p>
+<pre><code class="language-java">@Configuration(proxyBeanMethods = false)
+class VisitsTracingConfig {
+    @Bean(destroyMethod = &quot;close&quot;)
+    OpenTelemetrySdk openTelemetry() {
+        return AutoConfiguredOpenTelemetrySdk.initialize()
+                .getOpenTelemetrySdk();
+    }
+
+    @Bean(destroyMethod = &quot;close&quot;)
+    @ConfigurationProperties(&quot;spring.datasource.hikari&quot;)
+    HikariDataSource visitsPool(DataSourceProperties settings) {
+        return settings.initializeDataSourceBuilder()
+                .type(HikariDataSource.class).build();
+    }
+
+    @Bean
+    @Primary
+    DataSource dataSource(OpenTelemetrySdk otel,
+                          @Qualifier(&quot;visitsPool&quot;) DataSource pool) {
+        return JdbcTelemetry.create(otel).wrap(pool);
+    }
+}
+</code></pre>
+<h3>HTTP SERVER вокруг <code>FilterChain.doFilter()</code></h3>
+<p>Класс фильтра — новый компонент Spring Boot. При <code>startSpan()</code> SDK назначает <code>spanId</code> и фиксирует время начала. <code>traceId</code> наследуется от Gateway, если <code>traceparent</code> валиден. <code>makeCurrent()</code> связывает работу внутри <code>doFilter()</code> с этим HTTP-спаном. <code>end()</code> фиксирует время окончания и передаёт записанный спан процессору SDK для экспорта.</p>
+<pre><code class="language-java">@Component
+final class VisitsTraceFilter extends OncePerRequestFilter {
+    private static final TextMapGetter&lt;HttpServletRequest&gt; HEADERS =
+            new TextMapGetter&lt;&gt;() {
+                @Override
+                public Iterable&lt;String&gt; keys(HttpServletRequest req) {
+                    var names = req.getHeaderNames();
+                    return names == null ? List.of() : Collections.list(names);
+                }
+
+                @Override
+                public String get(HttpServletRequest req, String key) {
+                    return req == null ? null : req.getHeader(key);
+                }
+            };
+
+    private final Tracer tracer;
+    private final TextMapPropagator propagator;
+
+    VisitsTraceFilter(OpenTelemetrySdk otel) {
+        tracer = otel.getTracer(&quot;petclinic.visits.http&quot;);
+        propagator = otel.getPropagators().getTextMapPropagator();
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest req) {
+        return !&quot;GET&quot;.equals(req.getMethod())
+                || !(req.getContextPath() + &quot;/pets/visits&quot;).equals(req.getRequestURI());
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
+                                    FilterChain chain) throws ServletException, IOException {
+        Context parent = propagator.extract(Context.current(), req, HEADERS);
+        Span span = tracer.spanBuilder(req.getMethod())
+                .setParent(parent)
+                .setSpanKind(SpanKind.SERVER)
+                .setAttribute(&quot;http.request.method&quot;, req.getMethod())
+                .startSpan();
+
+        boolean failed = false;
+        try (Scope scope = span.makeCurrent()) {
+            chain.doFilter(req, res);
+        } catch (ServletException | IOException | RuntimeException | Error error) {
+            failed = true;
+            span.recordException(error);
+            span.setAttribute(&quot;error.type&quot;, error.getClass().getName());
+            span.setStatus(StatusCode.ERROR);
+            throw error;
+        } finally {
+            try {
+                finishHttp(span, req, res, failed);
+            } finally {
+                span.end();
+            }
+        }
+    }
+
+    private static void finishHttp(Span span, HttpServletRequest req,
+                                   HttpServletResponse res, boolean failed) {
+        Object match = req.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        if (match instanceof String route) {
+            span.setAttribute(&quot;http.route&quot;, route);
+            span.updateName(req.getMethod() + &quot; &quot; + route);
+        }
+
+        if (!failed || res.isCommitted()) {
+            int status = res.getStatus();
+            span.setAttribute(&quot;http.response.status_code&quot;, (long) status);
+            if (status &gt;= 500 &amp;&amp; !failed) {
+                span.setAttribute(&quot;error.type&quot;, Integer.toString(status));
+                span.setStatus(StatusCode.ERROR);
+            }
+        }
+    }
+}
+</code></pre>
+<p>На входе покажите <code>req.getMethod()</code> и заголовок <code>traceparent</code>. Заголовок задаёт родителя, метод становится атрибутом. После вызова раскройте <code>finishHttp()</code>. Spring MVC уже положил сопоставленный шаблон в атрибут запроса, а Servlet-ответ содержит код, например <code>200</code>. При исключении фильтр пишет событие и тип ошибки. Если формирование ответа перешло к контейнеру после выхода из фильтра, окончательный код потребует хука контейнера.</p>
+<h3>JDBC CLIENT вокруг <code>PreparedStatement.executeQuery()</code></h3>
+<p><code>JdbcTelemetry.create(otel).wrap(pool)</code> подменяет <code>DataSource</code>, который получает Hibernate. При подготовке <code>PreparedStatement</code> JDBC-обёртка запоминает SQL. При <code>executeQuery()</code> она берёт родителя из <code>Context.current()</code>, открывает спан <code>CLIENT</code> и извлекает сведения об операции и БД из SQL и метаданных соединения. Возврат драйвера или исключение завершает этот спан. У HTTP и JDBC остаются разные <code>spanId</code> и общий <code>traceId</code>.</p>
+<p>Спросить зал, что нужно знать, чтобы обернуть следующий метод. Нужны точка входа, точка выхода и источники атрибутов. <a href="06-java-agent.html">На слайде про Java Agent</a> возвращаемся к этому приёму и показываем, как агент встраивает такие обработчики на входе и выходе поддерживаемого метода.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/filter/OncePerRequestFilter.html">Spring. OncePerRequestFilter</a></li>
+<li><a href="https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/servlet/HandlerMapping.html#BEST_MATCHING_PATTERN_ATTRIBUTE">Spring MVC. Источник шаблона маршрута</a></li>
+<li><a href="https://opentelemetry.io/docs/languages/java/api/">OpenTelemetry. Java API и контекст</a></li>
+<li><a href="https://opentelemetry.io/docs/languages/java/configuration/">OpenTelemetry. Конфигурация Java SDK</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/http/http-spans/">OpenTelemetry. Атрибуты HTTP-спанов</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/v2.34.0/instrumentation/jdbc/library">OpenTelemetry. JDBC-библиотека 2.34.0</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

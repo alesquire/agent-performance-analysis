@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Сгенерировано из 16-custom.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как добавить бизнес-метрику и собственный span</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="15-ebpf-coverage.html">← Назад</a>
+    <a rel="next" href="17-pitfalls.html">Далее →</a>
+    <span class="position">17 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Доработка</p>
+<h1>Как добавить бизнес-метрику и собственный span</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li>Счётчик <code>petclinic.visits.created</code> через Spring <code>MeterRegistry</code> увеличиваем после успешного сохранения визита.</li>
+<li>Span <code>petclinic.visit.create</code> добавляем через API OpenTelemetry, используемый Java Agent.</li>
+<li>Для счётчика используем ограниченный набор тегов. В span добавляем безопасные бизнес-атрибуты, нужные для диагностики.</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>24:20–26:20</span></summary>
+    <h2>Резюме</h2>
+<p>Бизнес-сигналы добавляются в код в той точке, где приложение знает исход операции.</p>
+    <h2>Заметки докладчика</h2>
+<p>На одном фрагменте кода показать регистрацию <code>Counter</code> один раз и <code>increment()</code> после подтверждённого сохранения. Для span показать <code>startSpan()</code>, <code>makeCurrent()</code> и <code>end()</code> в <code>finally</code>. Обработку <code>Exception</code> обсудить отдельно от сетевого статуса и показать, как подробность исключения зависит от источника сигнала. Бизнес-операция предлагается для демонстрации и отличается от read-only нагрузки бенчмарка.</p>
+    <h2>Визуал</h2>
+<p>План визуала — короткий пример кода и подтверждение результата в Jaeger и Grafana.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/api/">Как расширить Java Agent</a></li>
+<li><a href="https://docs.spring.io/spring-boot/reference/actuator/metrics.html#actuator.metrics.registering-custom">Кастомные метрики Spring</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

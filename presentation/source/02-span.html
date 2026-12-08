@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Сгенерировано из 02-span.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Из чего складывается трейс</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="01-signals.html">← Назад</a>
+    <a rel="next" href="03-visits-spans.html">Далее →</a>
+    <span class="position">3 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Из чего складывается трейс</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./02-petclinic-jaeger.drawio.png" alt="Слева учебный таймлайн Jaeger от 0 до 250 мс. Выделены HTTP SERVER visits-service на 214 мс и дочерний JDBC CLIENT на 196 мс. Справа две карточки. Для VisitResource.read() показаны HTTP-метод GET, маршрут /pets/visits и код 200. Для JDBC-вызова из findByPetIdIn(petIds) показаны операция SELECT, таблица visits и шаблон SQL. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>2:15–3:15</span></summary>
+    <h2>Резюме</h2>
+<p>В учебном трейсе <code>VisitResource.read()</code> обрабатывает <code>GET /pets/visits</code> за 214 мс. Из них 196 мс занимает JDBC-вызов, до которого доходит <code>visitRepository.findByPetIdIn(petIds)</code>. Слева видна вложенность, справа — идентификаторы и атрибуты обоих спанов.</p>
+    <h2>Заметки докладчика</h2>
+<p>Показать тот же запрос, что и на <a href="01-signals.html">схеме PetClinic</a>. На левой панели ноль соответствует входу запроса в Gateway. Для разбора выбираем две последние строки. <code>GET /pets/visits</code> обрабатывается методом <code>VisitResource.read()</code>. Внутри него есть вызов <code>visitRepository.findByPetIdIn(petIds)</code>. Spring Data JPA и Hibernate доводят его до JDBC, где записывается клиентский спан SQL-запроса.</p>
+<p>Попросить зал найти, какая часть HTTP-обработки заняла больше всего времени. В примере обработка с 30 до 244 мс завершилась HTTP-кодом <code>200</code>. Внутри неё с 37 до 233 мс Java-клиент выполнял SQL-запрос. В карточках <code>parentSpanId</code> JDBC-спана заканчивается на <code>0005</code>, как и <code>spanId</code> HTTP-спана.</p>
+<p>У обоих спанов один <code>traceId</code> и один ресурс с <code>service.name=visits-service</code>. Атрибуты описывают конкретный вызов. Для HTTP показываем <code>http.request.method=GET</code>, <code>http.route=/pets/visits</code> и <code>http.response.status_code=200</code>. Для JDBC показываем <code>db.operation.name=SELECT</code>, <code>db.collection.name=visits</code> и упрощённый <code>db.query.text</code> с параметром <code>?</code>. Идентификаторы, SQL и интервалы на иллюстрации учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.</p>
+<p>На <a href="03-visits-spans.html">следующем слайде</a> разбираем, что добавляем в Java-код, чтобы записать эти спаны и их атрибуты.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">PetClinic. Маршрут Visits и вызов <code>findByPetIdIn</code></a></li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/trace/api/">OpenTelemetry Trace API</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/http/http-spans/">OpenTelemetry. Атрибуты HTTP-спанов</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/db/database-spans/#span-definition">OpenTelemetry. Атрибуты клиентских спанов БД</a></li>
+<li><a href="https://www.jaegertracing.io/docs/2.dev/features/#trace-view">Jaeger. Trace View</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

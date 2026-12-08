@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Сгенерировано из 14-metrics-cost.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Метрики расходуют CPU даже между выгрузками</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="13-cost-breakdown.html">← Назад</a>
+    <a rel="next" href="15-ebpf-coverage.html">Далее →</a>
+    <span class="position">15 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Замеры</p>
+<h1>Метрики расходуют CPU даже между выгрузками</h1>
+      </header>
+      <div class="slide-body with-figure">
+        <div class="copy">
+<ul>
+<li>В PetClinic при 3 440 запросах/с Java Agent с одними метриками добавил <strong>8,4% CPU</strong>, Beyla с одними метриками <strong>10,1%</strong> при scrape через VMAgent.</li>
+<li>Под нагрузкой основная работа измеренной Java-инструментации происходила при обработке вызовов.</li>
+<li>В измеренных сценариях Micrometer и агент расходовали сопоставимый CPU и выдавали разные наборы метрик.</li>
+</ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="../../results/09-metrics-capturing/images/results-java-cpu.png" alt="CPU цепочки сбора при 40% нагрузки"></p>
+</figure>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>21:00–22:40</span></summary>
+    <h2>Резюме</h2>
+<p>Даже редкая выгрузка метрик оставляет работу на горячем пути приложения.</p>
+    <h2>Заметки докладчика</h2>
+<p>Уточнить, что Beyla измерялся как eBPF-фильтр без Java-агента и что CPU считается по цепочке сбора. Для Java с OTel Agent и Beyla в одном сервисе показать, почему дублирование HTTP-гистограмм может стоить ресурсов. Связать число рядов с тегами и гистограммой.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="../../results/09-metrics-capturing/results.md">Сбор метрик Java, разделы 2.1, 2.8 и 2.11</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Сгенерировано из 09-ebpf-java.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что проверить у Beyla на Java</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="08-ebpf-mechanics.html">← Назад</a>
+    <a rel="next" href="10-operator.html">Далее →</a>
+    <span class="position">10 / 19</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Что проверить у Beyla на Java</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li>Реактивный Java-код меняет потоки, а HTTP/2 и gRPC мультиплексируют запросы. Проверяем целостность трейса.</li>
+<li>Для TLS и переноса контекста Beyla может использовать языковой агент Java.</li>
+<li>Отдельно проверяем Kafka producer → consumer, доступность группы и полноту атрибутов.</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>12:05–13:50</span></summary>
+    <h2>Резюме</h2>
+<p>В Java качество eBPF-трейса зависит от протокола, runtime и способа передачи контекста.</p>
+    <h2>Заметки докладчика</h2>
+<p>Для HTTPS объяснить, где доступны данные до шифрования, и почему TCP options относятся к HTTP/1 и требуют проверки на конкретном пути через балансировщик. Разделить распознавание протокола и инъекцию контекста. Проверить покрытие RabbitMQ, VictoriaMetrics, Cassandra и Redis по версии и способу сбора. На слайде 16 вернуться к <code>Exception</code>, MDC, фоновым задачам, бизнес-атрибутам и эвристикам HTTP/SQL.</p>
+    <h2>Визуал</h2>
+<p>План визуала — матрица HTTP/1, HTTP/2, gRPC и Kafka с критериями «операция видна», «трейс склеился», «атрибут доступен».</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grafana.com/docs/beyla/latest/requirements-and-security/requirements/">Ограничения Beyla</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/language-agents/">Языковые агенты</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/traces/">Передача контекста</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>
