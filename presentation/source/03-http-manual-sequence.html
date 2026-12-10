@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-manual-sequence.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>HTTP-трассировка вручную</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-flow.html">← Назад</a>
+    <a rel="next" href="03-http-sequence.html">Далее →</a>
+    <span class="position">6 / 23</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>HTTP-трассировка вручную</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-manual-sequence.drawio.png" alt="Синхронный запрос GET /pets/visits. Tomcat вызывает наш Servlet-фильтр. Тот извлекает traceparent, вызывает OpenTelemetry API для старта спана, передаёт запрос Spring MVC и завершает спан при выходе. Пользовательский метод и JDBC показаны отдельно."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>3:51–4:09</span></summary>
+    <h2>Резюме</h2>
+<p>Написанный нами Servlet-фильтр открывает серверный спан перед <code>chain.doFilter(...)</code> и завершает его после выполнения цепочки. Внутри неё Spring MVC вызывает исходный <code>VisitResource.read()</code>.</p>
+    <h2>Заметки докладчика</h2>
+<p>Регистрируем свой Servlet-фильтр и подключаем OpenTelemetry SDK как зависимость приложения. Фильтр извлекает входной контекст из <code>traceparent</code>, запускает <code>tracer.spanBuilder(&quot;GET /pets/visits&quot;).setSpanKind(SpanKind.SERVER)</code> с этим родителем и делает спан текущим через <code>makeCurrent()</code>. Цепочка фильтров передаёт запрос в <code>DispatcherServlet</code>. После её возврата фильтр читает статус ответа, а <code>span.end()</code> вызывается в <code>finally</code>. На схеме показан успешный синхронный запрос.</p>
+<p>Далее тот же запрос и пользовательский метод в <a href="03-http-sequence.html">варианте Spring Boot</a>.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://opentelemetry.io/docs/languages/java/api/">OpenTelemetry Java API. Спаны и контекст</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/http/http-spans/">OpenTelemetry. Серверные HTTP-спаны</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

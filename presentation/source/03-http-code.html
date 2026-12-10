@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-code.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Исходный код Visits</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="02-span.html">← Назад</a>
+    <a rel="next" href="03-http-flow.html">Далее →</a>
+    <span class="position">4 / 23</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Исходный код Visits</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-code.drawio.png" alt="Исходный метод VisitResource.read без изменений. GetMapping задаёт путь pets/visits. Метод передаёт petIds в findByPetIdIn и возвращает new Visits."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>3:15–3:33</span></summary>
+    <h2>Резюме</h2>
+<p><code>VisitResource.read()</code> принимает идентификаторы питомцев, читает визиты через репозиторий и возвращает <code>Visits</code>.</p>
+    <h2>Заметки докладчика</h2>
+<p>Показываем точный фрагмент <code>VisitResource.java</code> для <code>GET /pets/visits</code>. Spring MVC извлекает параметры запроса, вызывает <code>read()</code> и сериализует возвращённый <code>Visits</code>. Вызов репозитория приводит к JDBC-операции из трейса <a href="02-span.html">на слайде 02</a>. Сначала покажем <a href="03-http-flow.html">последовательность запроса без трассировки</a>, затем сравним три способа её подключить.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">Spring PetClinic. Исходный метод VisitResource.read</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

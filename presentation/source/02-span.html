@@ -13,8 +13,8 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="01-signals.html">← Назад</a>
-    <a rel="next" href="03-visits-spans.html">Далее →</a>
-    <span class="position">3 / 20</span>
+    <a rel="next" href="03-http-code.html">Далее →</a>
+    <span class="position">3 / 23</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -37,8 +37,8 @@
 <p>Показать тот же запрос, что и на <a href="01-signals.html">схеме PetClinic</a>. На левой панели ноль соответствует входу запроса в Gateway. Для разбора выбираем две последние строки. <code>GET /pets/visits</code> обрабатывается методом <code>VisitResource.read()</code>. Внутри него есть вызов <code>visitRepository.findByPetIdIn(petIds)</code>. Spring Data JPA и Hibernate доводят его до JDBC, где записывается клиентский спан SQL-запроса.</p>
 <p>Попросить зал найти, какая часть HTTP-обработки заняла больше всего времени. В примере обработка с 30 до 244 мс завершилась HTTP-кодом <code>200</code>. Внутри неё с 37 до 233 мс Java-клиент выполнял SQL-запрос. В карточках <code>parentSpanId</code> JDBC-спана заканчивается на <code>0005</code>, как и <code>spanId</code> HTTP-спана.</p>
 <p>Общий <code>traceId</code> связывает спаны одного запроса. Общий ресурс описывает процесс, который их записал. <code>service.name</code> — имя сервиса, <code>service.instance.id</code> — конкретный экземпляр, <code>process.pid</code> — PID в окружении процесса, <code>process.executable.name</code> — имя исполняемого файла. Для JVM <code>process.runtime.name</code> и <code>process.runtime.version</code> берутся из свойств <code>java.runtime.name</code> и <code>java.runtime.version</code>.</p>
-<p>Карточка спана показывает имя и тип операции, <code>spanId</code>, <code>parentSpanId</code>, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов <code>UNSET</code>. Код <code>200</code> отдельно записан как HTTP-атрибут. Для SQL учебная конфигурация использует MySQL и адрес <code>visits-db</code>. В карточке показаны операция <code>SELECT</code>, таблица <code>visits</code> и упрощённый текст запроса с параметром <code>?</code>. Значения ресурса, идентификаторы, SQL и интервалы учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.</p>
-<p>На следующих слайдах добавим ручные спаны вокруг <a href="03-visits-spans.html">HTTP-обработчика</a> и <a href="03-visits-storage.html">вызова репозитория</a>.</p>
+<p>В карточках поле <code>operation</code> показывает имя спана. У HTTP-спана <code>SERVER</code> имя <code>GET /pets/visits</code>, у JDBC-спана <code>CLIENT</code> — <code>SELECT visits</code>. Карточки также показывают <code>spanId</code>, <code>parentSpanId</code>, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов <code>UNSET</code>. Код <code>200</code> отдельно записан как HTTP-атрибут. Для SQL учебная конфигурация использует MySQL и адрес <code>visits-db</code>. В карточке показаны операция <code>SELECT</code>, таблица <code>visits</code> и упрощённый текст запроса с параметром <code>?</code>. Значения ресурса, идентификаторы, SQL и интервалы учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.</p>
+<p>После <a href="03-http-code.html">исходного метода Visits</a> покажем запрос <a href="03-http-flow.html">без трассировки</a> и сравним его с <a href="03-http-manual-sequence.html">ручным фильтром</a>, <a href="03-http-sequence.html">Spring Boot</a> и <a href="03-http-server-agent.html">Java Agent</a>.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">PetClinic. Маршрут Visits и вызов <code>findByPetIdIn</code></a></li>

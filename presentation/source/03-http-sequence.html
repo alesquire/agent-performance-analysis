@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequence.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>HTTP-трассировка в Spring Boot</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-manual-sequence.html">← Назад</a>
+    <a rel="next" href="03-http-server-agent.html">Далее →</a>
+    <span class="position">7 / 23</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>HTTP-трассировка в Spring Boot</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequence.drawio.png" alt="Диаграмма последовательности Spring Boot. Gateway отправляет запрос с traceparent. Tomcat вызывает фильтр, тот открывает серверный спан через Micrometer. Spring MVC вызывает пользовательский метод, тот обращается к репозиторию и JDBC. При возврате фильтр завершает спан с HTTP-статусом."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>4:09–4:27</span></summary>
+    <h2>Резюме</h2>
+<p>В варианте Spring Boot Servlet-фильтр открывает наблюдение до вызова контроллера и закрывает после возвращения из цепочки. Внутри неё Spring MVC вызывает <code>VisitResource.read()</code>, а репозиторий выполняет JDBC-запрос.</p>
+    <h2>Заметки докладчика</h2>
+<p>Показан успешный синхронный запрос к <code>GET /pets/visits</code>. На входе Tomcat запускает цепочку фильтров. <code>ServerHttpObservationFilter</code> начинает наблюдение. Обработчик Micrometer Tracing извлекает родителя из входящего <code>traceparent</code> и открывает серверный спан. Фильтр затем вызывает <code>chain.doFilter(...)</code>. Стрелка к <code>DispatcherServlet</code> сворачивает остальные фильтры цепочки.</p>
+<p>Spring MVC сопоставляет маршрут, передаёт <code>petIds</code> пользовательскому методу и сериализует возвращённый <code>Visits</code> в JSON. Внутри метода Spring Data JPA и Hibernate вызывают JDBC. У JDBC отдельная граница измерения. Клиентский спан на <a href="02-span.html">слайде 02</a> появляется при включённой JDBC-инструментации.</p>
+<p>Когда цепочка возвращается, наблюдение имеет доступ к HTTP-статусу, и обработчик трассировки завершает спан. Последняя стрелка показывает ответ с точки зрения Gateway. Схема не задаёт точный момент записи сетевых байтов относительно выхода из фильтра.</p>
+<p>При подключённых Actuator и Micrometer Tracing Spring Boot регистрирует HTTP-фильтр. Сравнить с <a href="03-http-manual-sequence.html">ручным Servlet-фильтром</a>, где вызовы API прописаны в нашем коде. Далее тот же запрос обработает <a href="03-http-server-agent.html">Java Agent с Byte Buddy</a>.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://docs.spring.io/spring-framework/reference/integration/observability.html">Spring Framework. HTTP-наблюдения в Servlet-приложениях</a></li>
+<li><a href="https://docs.spring.io/spring-boot/3.5/reference/actuator/tracing.html">Spring Boot. Micrometer Tracing</a></li>
+<li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">Spring PetClinic. Вызов репозитория из VisitResource</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>
