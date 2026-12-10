@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="04-context.html">← Назад</a>
     <a rel="next" href="06-java-agent.html">Далее →</a>
-    <span class="position">6 / 19</span>
+    <span class="position">7 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -22,7 +22,7 @@
         <p class="section">Сигналы</p>
 <h1>Как Spring собирает метрики</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li>Actuator настраивает Micrometer и <code>MeterRegistry</code>.</li>
@@ -30,6 +30,10 @@
 <li>Prometheus читает scrape endpoint. OTLP-реестр отправляет метрики по расписанию.</li>
 <li>JVM MXBeans служат источником части показателей. <code>JmxMeterRegistry</code> может представлять meter как MBean.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./05-micrometer.drawio.png" alt="HTTP Observation и JVM binders передают измерения в MeterRegistry, откуда они доступны через Prometheus, OTLP или JMX."></p>
+</figure>
         </div>
       </div>
     </article>
@@ -40,8 +44,6 @@
 <p>Micrometer регистрирует измерения, а реестр определяет способ их выдачи.</p>
     <h2>Заметки докладчика</h2>
 <p>Показать маршрут запроса до <code>http.server.requests</code> и отдельно показать память JVM. Различить чтение JVM MXBeans и публикацию прикладной метрики через JMX.</p>
-    <h2>Визуал</h2>
-<p>План визуала — PlantUML-схема потоков от Spring Observation и MXBeans к MeterRegistry.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.spring.io/spring-boot/reference/actuator/metrics.html">Spring Boot Actuator Metrics</a></li>

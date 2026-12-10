@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="16-custom.html">← Назад</a>
     <a rel="next" href="18-closing.html">Далее →</a>
-    <span class="position">18 / 19</span>
+    <span class="position">19 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -22,7 +22,7 @@
         <p class="section">Доработка</p>
 <h1>Что проверить перед включением на всех pod</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li><strong>Пропавшие спаны</strong> — проверить sampling, очередь, batch и отказы экспорта.</li>
@@ -30,6 +30,10 @@
 <li><strong>Разорванные трейсы</strong> — проверить async, TLS и брокеры сквозным примером.</li>
 <li><strong>Контракт сигналов</strong> — сверить SemConv, имена маршрутов, SQL, ошибки и MDC с требованиями Т-Телеметрии.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./17-pitfalls.drawio.png" alt="Четыре проверки перед rollout: потери спанов, дубли рядов, разрывы трейсов и несовпадение контракта сигналов."></p>
+</figure>
         </div>
       </div>
     </article>
@@ -40,8 +44,6 @@
 <p>Перед rollout нужно сверить качество сигналов и нагрузку цепочки экспорта.</p>
     <h2>Заметки докладчика</h2>
 <p>Разобрать случай из PetClinic: на стенде с дефолтным BatchSpanProcessor потери начались выше примерно 12 300 спанов/с. Увеличение batch и очереди устранило потери в финальной серии. Размер очереди настраивается по бюджету памяти и проверяется при отказе приёмника. Для eBPF отдельно проверить эвристики HTTP/SQL, фоновые задачи, <code>Exception</code>, MDC и бизнес-контекст. При пробеле покрыть операцию в JVM.</p>
-    <h2>Визуал</h2>
-<p>План визуала — таблица «симптом / что подтвердить / где исправить».</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="../../results/01-java-agent/results.md#7-trace-export-the-agents-default-exporter-limit">Очередь и экспорт в PetClinic</a></li>

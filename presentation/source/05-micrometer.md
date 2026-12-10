@@ -25,7 +25,7 @@ Micrometer регистрирует измерения, а реестр опре
 
 ## Визуал
 
-План визуала — PlantUML-схема потоков от Spring Observation и MXBeans к MeterRegistry.
+![HTTP Observation и JVM binders передают измерения в MeterRegistry, откуда они доступны через Prometheus, OTLP или JMX.](./05-micrometer.drawio.png)
 
 ## Источники
 

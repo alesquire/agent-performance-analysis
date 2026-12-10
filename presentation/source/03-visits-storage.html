@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Сгенерировано из 03-visits-storage.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Трассировка обращения к БД</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-visits-spans.html">← Назад</a>
+    <a rel="next" href="04-context.html">Далее →</a>
+    <span class="position">5 / 20</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Трассировка обращения к БД</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-visits-storage.drawio.png" alt="Слева прямой вызов findByPetIdIn. Справа тот же вызов внутри inSpan. Зелёным выделена добавленная обёртка."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>4:00–4:45</span></summary>
+    <h2>Резюме</h2>
+<p>Добавляем <code>inSpan()</code> вокруг <code>visitRepository.findByPetIdIn(petIds)</code>. Дочерний спан показывает, сколько времени занял вызов репозитория внутри HTTP-обработчика.</p>
+    <h2>Заметки докладчика</h2>
+<p>Обе колонки показывают фрагмент <code>VisitResource.read()</code> внутри обёртки с <a href="03-visits-spans.html">предыдущего слайда</a>. Слева вызов репозитория ещё выполняется напрямую. Справа передаём его в ту же функцию <code>inSpan()</code>. Spring Data JPA предоставляет реализацию <code>findByPetIdIn()</code>.</p>
+<p>В момент вызова <code>inSpan()</code> активен спан <code>VisitResource.read</code>. Поэтому спан <code>VisitRepository.findByPetIdIn</code> получает его <code>spanId</code> как <code>parentSpanId</code>. Этот ручной спан типа <code>INTERNAL</code> измеряет вызов репозитория целиком. При включённой JDBC-инструментации драйвер добавляет вложенный спан <code>CLIENT</code> со своими атрибутами БД, как в примере <a href="02-span.html">на слайде 02</a>.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/model/VisitRepository.java#L30-L34">PetClinic. VisitRepository.findByPetIdIn()</a></li>
+<li><a href="https://opentelemetry.io/docs/languages/java/api/">OpenTelemetry. Java API и контекст</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

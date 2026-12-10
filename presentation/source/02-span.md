@@ -3,18 +3,18 @@ role: "Черновик слайда доклада о наблюдаемост�
 slide: "02"
 section: "Сигналы"
 duration_seconds: 60
-message: "Два спана visits-service связывают обработку GET /pets/visits с JDBC-вызовом из findByPetIdIn. Код ответа виден в HTTP-спане, а операция и запрос к БД — в дочернем спане."
+message: "Два спана описывают разные операции одного процесса visits-service. Ресурс обозначает экземпляр сервиса, процесс и JVM. Поля спана показывают связь, время, статус и атрибуты вызова."
 ---
 
 # Из чего складывается трейс
 
 ## Резюме
 
-В учебном трейсе `VisitResource.read()` обрабатывает `GET /pets/visits` за 214 мс. Из них 196 мс занимает JDBC-вызов, до которого доходит `visitRepository.findByPetIdIn(petIds)`. Слева видна вложенность, справа — идентификаторы и атрибуты обоих спанов.
+В учебном трейсе `VisitResource.read()` обрабатывает `GET /pets/visits` за 214 мс. Из них 196 мс занимает JDBC-вызов из `visitRepository.findByPetIdIn(petIds)`. Оба спана имеют общий ресурс с экземпляром сервиса, PID и параметрами JVM. В каждом спане свои операция, интервал, статус и атрибуты.
 
 ## Слайд
 
-![Слева учебный таймлайн Jaeger от 0 до 250 мс. Выделены HTTP SERVER visits-service на 214 мс и дочерний JDBC CLIENT на 196 мс. Справа две карточки. Для VisitResource.read() показаны HTTP-метод GET, маршрут /pets/visits и код 200. Для JDBC-вызова из findByPetIdIn(petIds) показаны операция SELECT, таблица visits и шаблон SQL. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана.](./02-petclinic-jaeger.drawio.png)
+![Сверху общий ресурс visits-service с именем экземпляра, PID, исполняемым файлом и параметрами OpenJDK. Слева таймлайн Jaeger. Справа HTTP SERVER с интервалом 30–244 мс и атрибутами HTTP/1.1, включая код ответа 200, и JDBC CLIENT с интервалом 37–233 мс, СУБД MySQL, адресом сервера и SQL. У обоих спанов статус UNSET. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана.](./02-petclinic-jaeger.drawio.png)
 
 ## Заметки докладчика
 
@@ -22,14 +22,17 @@ message: "Два спана visits-service связывают обработку
 
 Попросить зал найти, какая часть HTTP-обработки заняла больше всего времени. В примере обработка с 30 до 244 мс завершилась HTTP-кодом `200`. Внутри неё с 37 до 233 мс Java-клиент выполнял SQL-запрос. В карточках `parentSpanId` JDBC-спана заканчивается на `0005`, как и `spanId` HTTP-спана.
 
-У обоих спанов один `traceId` и один ресурс с `service.name=visits-service`. Атрибуты описывают конкретный вызов. Для HTTP показываем `http.request.method=GET`, `http.route=/pets/visits` и `http.response.status_code=200`. Для JDBC показываем `db.operation.name=SELECT`, `db.collection.name=visits` и упрощённый `db.query.text` с параметром `?`. Идентификаторы, SQL и интервалы на иллюстрации учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.
+Общий `traceId` связывает спаны одного запроса. Общий ресурс описывает процесс, который их записал. `service.name` — имя сервиса, `service.instance.id` — конкретный экземпляр, `process.pid` — PID в окружении процесса, `process.executable.name` — имя исполняемого файла. Для JVM `process.runtime.name` и `process.runtime.version` берутся из свойств `java.runtime.name` и `java.runtime.version`.
 
-На [следующем слайде](03-visits-spans.md) разбираем, что добавляем в Java-код, чтобы записать эти спаны и их атрибуты.
+Карточка спана показывает имя и тип операции, `spanId`, `parentSpanId`, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов `UNSET`. Код `200` отдельно записан как HTTP-атрибут. Для SQL учебная конфигурация использует MySQL и адрес `visits-db`. В карточке показаны операция `SELECT`, таблица `visits` и упрощённый текст запроса с параметром `?`. Значения ресурса, идентификаторы, SQL и интервалы учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.
+
+На следующих слайдах добавим ручные спаны вокруг [HTTP-обработчика](03-visits-spans.md) и [вызова репозитория](03-visits-storage.md).
 
 ## Источники
 
 - [PetClinic. Маршрут Visits и вызов `findByPetIdIn`](https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70)
 - [OpenTelemetry Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/)
+- [OpenTelemetry. Атрибуты процесса и среды выполнения](https://opentelemetry.io/docs/specs/semconv/resource/process/)
 - [OpenTelemetry. Атрибуты HTTP-спанов](https://opentelemetry.io/docs/specs/semconv/http/http-spans/)
 - [OpenTelemetry. Атрибуты клиентских спанов БД](https://opentelemetry.io/docs/specs/semconv/db/database-spans/#span-definition)
 - [Jaeger. Trace View](https://www.jaegertracing.io/docs/2.dev/features/#trace-view)

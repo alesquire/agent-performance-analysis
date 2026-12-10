@@ -13,7 +13,7 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="17-pitfalls.html">← Назад</a>
-    <span class="position">19 / 19</span>
+    <span class="position">20 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -21,13 +21,17 @@
         <p class="section">Вывод</p>
 <h1>С чего начать и какой бюджет посчитать</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li>Для первого подключения Spring-сервиса — Java Agent и Collector, один сквозной сценарий в Jaeger и Grafana.</li>
 <li>Для бюджета — CPU на запрос, RSS, p99, старт pod, пропускная способность Collector и хранение.</li>
 <li>Для бизнес-операций — собственные метрики и спаны. Для Beyla — проверка покрытия нужного протокола и цены проб.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./18-closing.drawio.png" alt="Порядок внедрения: собрать один сквозной сценарий, измерить бюджет сервиса и системы сбора, добавить бизнес-сигналы и проверить покрытие Beyla."></p>
+</figure>
         </div>
       </div>
     </article>

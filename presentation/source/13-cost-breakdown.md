@@ -24,7 +24,7 @@ message: "Сопоставимый набор трейсов в PetClinic сто
 
 ## Визуал
 
-![Память Java Agent](../../results/01-java-agent/images/03-memory.png)
+![Путь спана от перехвата до экспорта и измеренная разбивка добавки RSS примерно 60 MB.](./13-cost-breakdown.drawio.png)
 
 ## Источники
 

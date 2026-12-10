@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="06-java-agent.html">← Назад</a>
     <a rel="next" href="08-ebpf-mechanics.html">Далее →</a>
-    <span class="position">8 / 19</span>
+    <span class="position">9 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -22,13 +22,17 @@
         <p class="section">Автоинструментация</p>
 <h1>Что связывает Kafka, RabbitMQ и фоновые задачи</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li>Внутри процесса инструментируемый executor может перенести контекст в другой поток.</li>
 <li>В Kafka и RabbitMQ контекст переносится через заголовки сообщения при наличии подходящей инструментации.</li>
 <li>У вызова Spring Scheduler без входящего контекста может начаться новый трейс.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./07-async-jobs.drawio.png" alt="Три границы контекста: executor переносит его между потоками, брокер через заголовки, Scheduler может начать новый трейс."></p>
+</figure>
         </div>
       </div>
     </article>
@@ -39,8 +43,6 @@
 <p>Для продолжения трейса контекст переносится через поток или сообщение. Планировщик может начать собственный трейс.</p>
     <h2>Заметки докладчика</h2>
 <p>Нарисовать producer, broker и consumer. По модели messaging связь может быть родительской или через span link, особенно для batch. Спросить зал, откуда возьмётся trace ID у ночной задачи. Сверить на демонстрации конкретные версии и формы span для Kafka, RabbitMQ и Spring Scheduling.</p>
-    <h2>Визуал</h2>
-<p>План визуала — диаграмма последовательности для одного сообщения и периодического запуска.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">Поддерживаемые библиотеки Java Agent</a></li>

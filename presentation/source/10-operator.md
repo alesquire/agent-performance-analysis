@@ -24,7 +24,7 @@ Operator внедряет Java Agent при создании pod. Collector пр
 
 ## Визуал
 
-План визуала — минимальный YAML и PlantUML-схема от rollout до интерфейсов.
+![Ресурс Instrumentation и аннотация шаблона pod передаются Operator. После rollout Java Agent отправляет OTLP в Collector.](./10-operator.drawio.png)
 
 ## Источники
 

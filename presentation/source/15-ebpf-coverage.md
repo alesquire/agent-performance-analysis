@@ -24,7 +24,7 @@ message: "В Java-замере Beyla дала сетевые и процессн
 
 ## Визуал
 
-![Пересечение наборов метрик Java Agent и Beyla на PetClinic](../../results/09-metrics-capturing/images/overlap-euler.png)
+![Наборы измеренных метрик: Beyla показывает сообщения HTTP и процесс, Java Agent показывает JVM и пул. Общая метрика — HTTP-гистограмма.](./15-ebpf-coverage.drawio.png)
 
 ## Источники
 

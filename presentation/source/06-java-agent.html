@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="05-micrometer.html">← Назад</a>
     <a rel="next" href="07-async-jobs.html">Далее →</a>
-    <span class="position">7 / 19</span>
+    <span class="position">8 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -22,13 +22,17 @@
         <p class="section">Автоинструментация</p>
 <h1>Java Agent ставит перехватчики при загрузке классов</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li>JVM запускает агент опцией <code>-javaagent</code>.</li>
 <li>Агент находит классы и методы поддерживаемых библиотек и добавляет обработчики Byte Buddy в байткод.</li>
 <li>Обработчики извлекают контекст и атрибуты. SDK создаёт и экспортирует телеметрию.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./06-java-agent.drawio.png" alt="При загрузке класса Byte Buddy добавляет перехватчики входа и выхода. SDK оформляет и экспортирует телеметрию."></p>
+</figure>
         </div>
       </div>
     </article>
@@ -39,8 +43,6 @@
 <p>Java Agent добавляет точки сбора в поддерживаемые библиотеки через трансформацию байткода.</p>
     <h2>Заметки докладчика</h2>
 <p>Разобрать вход и выход обработчика Spring MVC или JDBC. Под сигнатурами понимать правила сопоставления типов и методов, которые зависят от библиотеки и версии. На одном примере провести цепочку от аргумента метода до атрибута span.</p>
-    <h2>Визуал</h2>
-<p>План визуала — PlantUML-схема от загрузчика классов до OTLP-экспортера.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/">Java Agent</a></li>

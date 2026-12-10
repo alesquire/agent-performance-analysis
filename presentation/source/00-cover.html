@@ -13,7 +13,7 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="next" href="01-signals.html">Далее →</a>
-    <span class="position">1 / 19</span>
+    <span class="position">1 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide cover">
@@ -22,25 +22,19 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p>OpenTelemetry, Spring PetClinic и цена сбора телеметрии.</p>
+<p><img src="./00-cover.drawio.png" alt="В PetClinic сигнал проходит от Java-приложения через сбор телеметрии к диагностике и измерению затрат."></p>
         </div>
       </div>
     </article>
   </div>
-  <details class="speaker">
-    <summary>Материалы докладчика <span>0:00–0:55</span></summary>
-    <h2>Резюме</h2>
-<p>Наблюдаемость можно подключить без платы за лицензию. Сбор и хранение требуют ресурсов.</p>
-    <h2>Заметки докладчика</h2>
-<p>У PetClinic медленно открывается карточка владельца. Где искать причину? Попросить зал выбрать, что они откроют первым, лог, график или трейс. Обещать ответ в ядрах, памяти и задержке. Бесплатно в названии означает отсутствие платы за лицензию компонентов.</p>
-  </details>
 <section id="contents" class="contents" aria-labelledby="contents-title">
   <h2 id="contents-title">Содержание</h2>
   <ol>
     <li><a href="00-cover.html">Как бесплатно подключить наблюдаемость в Java-микросервисе и сколько это стоит?</a><span> 0:00–0:55</span></li>
-    <li><a href="01-signals.html">Кто задержал карточку Барсика?</a><span> 0:55–2:15</span></li>
+    <li><a href="01-signals.html">Почему тормозит фронтенд?</a><span> 0:55–2:15</span></li>
     <li><a href="02-span.html">Из чего складывается трейс</a><span> 2:15–3:15</span></li>
-    <li><a href="03-visits-spans.html">Как из вызова метода получается спан</a><span> 3:15–4:45</span></li>
+    <li><a href="03-visits-spans.html">Трассировка HTTP-обработчика</a><span> 3:15–4:00</span></li>
+    <li><a href="03-visits-storage.html">Трассировка обращения к БД</a><span> 4:00–4:45</span></li>
     <li><a href="04-context.html">Как найти лог запроса в соседнем сервисе</a><span> 4:45–5:40</span></li>
     <li><a href="05-micrometer.html">Как Spring собирает метрики</a><span> 5:40–7:05</span></li>
     <li><a href="06-java-agent.html">Java Agent ставит перехватчики при загрузке классов</a><span> 7:05–8:40</span></li>

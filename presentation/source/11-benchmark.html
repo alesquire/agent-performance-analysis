@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="10-operator.html">← Назад</a>
     <a rel="next" href="12-java-cost.html">Далее →</a>
-    <span class="position">12 / 19</span>
+    <span class="position">13 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -22,7 +22,7 @@
         <p class="section">Замеры</p>
 <h1>Как мы измерили цену трейсов PetClinic</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li>Spring PetClinic, JDK 25, четыре vCPU приложения.</li>
@@ -30,6 +30,10 @@
 <li>Java Agent 2.31.1 экспортирует все спаны. Collector принимает и отбрасывает данные.</li>
 <li>CPU приложения делим на число обслуженных запросов. RSS и задержку k6 сравниваем отдельно.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./11-benchmark.drawio.png" alt="k6 подаёт одинаковый поток на два варианта PetClinic. CPU приложения, RSS и p99 измеряются отдельно."></p>
+</figure>
         </div>
       </div>
     </article>
@@ -40,8 +44,6 @@
 <p>Цена инструментации сравнивается с baseline при одинаковом потоке запросов и известном объёме экспорта.</p>
     <h2>Заметки докладчика</h2>
 <p>Показать границу cgroup. На запрос приходилось в среднем 6,15 спана. У результатов здесь нет цены хранения. Пояснить, почему при разном количестве запросов одинаковый CPU в процентах не даёт честного сравнения.</p>
-    <h2>Визуал</h2>
-<p>План визуала — PlantUML-схема стенда и размещения процессов.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="../../results/01-java-agent/tests.md">Методика замера</a></li>

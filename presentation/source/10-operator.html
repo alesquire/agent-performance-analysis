@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="09-ebpf-java.html">← Назад</a>
     <a rel="next" href="11-benchmark.html">Далее →</a>
-    <span class="position">11 / 19</span>
+    <span class="position">12 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -22,13 +22,17 @@
         <p class="section">Подключение</p>
 <h1>Как внедрить Java Agent в Kubernetes</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li>Задать CR <code>Instrumentation</code> с образом агента, OTLP endpoint и sampling.</li>
 <li>Добавить <code>instrumentation.opentelemetry.io/inject-java: &quot;true&quot;</code> в шаблон pod.</li>
 <li>Выпустить новые pod и проверить инъекцию, OTLP и появление сервиса в Jaeger и метрик в Grafana.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./10-operator.drawio.png" alt="Ресурс Instrumentation и аннотация шаблона pod передаются Operator. После rollout Java Agent отправляет OTLP в Collector."></p>
+</figure>
         </div>
       </div>
     </article>
@@ -39,8 +43,6 @@
 <p>Operator внедряет Java Agent при создании pod. Collector принимает и направляет сигналы.</p>
     <h2>Заметки докладчика</h2>
 <p>В примере Operator меняет pod при создании, доставляет агент через init container и добавляет параметры JVM. Для локального объяснения показать эквивалент <code>-javaagent</code>. Collector принимает данные и маршрутизирует их в отдельные хранилища трейсов и метрик.</p>
-    <h2>Визуал</h2>
-<p>План визуала — минимальный YAML и PlantUML-схема от rollout до интерфейсов.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/platforms/kubernetes/operator/automatic/">OpenTelemetry Operator</a></li>

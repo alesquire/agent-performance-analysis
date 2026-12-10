@@ -24,7 +24,7 @@ message: "Даже редкая выгрузка метрик оставляет
 
 ## Визуал
 
-![CPU цепочки сбора при 40% нагрузки](../../results/09-metrics-capturing/images/results-java-cpu.png)
+![На 3 440 запросах в секунду два Java-сценария метрик через VMAgent дали добавку CPU на запрос 8,4% и 10,1%.](./14-metrics-cost.drawio.png)
 
 ## Источники
 

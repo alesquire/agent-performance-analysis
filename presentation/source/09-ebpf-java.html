@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="08-ebpf-mechanics.html">← Назад</a>
     <a rel="next" href="10-operator.html">Далее →</a>
-    <span class="position">10 / 19</span>
+    <span class="position">11 / 20</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -22,13 +22,17 @@
         <p class="section">Автоинструментация</p>
 <h1>Что проверить у Beyla на Java</h1>
       </header>
-      <div class="slide-body">
+      <div class="slide-body with-figure">
         <div class="copy">
 <ul>
 <li>Реактивный Java-код меняет потоки, а HTTP/2 и gRPC мультиплексируют запросы. Проверяем целостность трейса.</li>
 <li>Для TLS и переноса контекста Beyla может использовать языковой агент Java.</li>
 <li>Отдельно проверяем Kafka producer → consumer, доступность группы и полноту атрибутов.</li>
 </ul>
+        </div>
+        <div class="figures">
+<figure><p><img src="./09-ebpf-java.drawio.png" alt="Матрица проверок для HTTP/1.1, HTTP/2, gRPC и Kafka. Строки формулируют критерии, которые нужно подтвердить экспериментом."></p>
+</figure>
         </div>
       </div>
     </article>
@@ -39,8 +43,6 @@
 <p>В Java качество eBPF-трейса зависит от протокола, runtime и способа передачи контекста.</p>
     <h2>Заметки докладчика</h2>
 <p>Для HTTPS объяснить, где доступны данные до шифрования, и почему TCP options относятся к HTTP/1 и требуют проверки на конкретном пути через балансировщик. Разделить распознавание протокола и инъекцию контекста. Проверить покрытие RabbitMQ, VictoriaMetrics, Cassandra и Redis по версии и способу сбора. На слайде 16 вернуться к <code>Exception</code>, MDC, фоновым задачам, бизнес-атрибутам и эвристикам HTTP/SQL.</p>
-    <h2>Визуал</h2>
-<p>План визуала — матрица HTTP/1, HTTP/2, gRPC и Kafka с критериями «операция видна», «трейс склеился», «атрибут доступен».</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://grafana.com/docs/beyla/latest/requirements-and-security/requirements/">Ограничения Beyla</a></li>
