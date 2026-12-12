@@ -24,7 +24,7 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-manual-sequence.drawio.png" alt="Синхронный запрос GET /pets/visits. Tomcat вызывает наш Servlet-фильтр. Тот извлекает traceparent, вызывает OpenTelemetry API для старта спана, передаёт запрос Spring MVC и завершает спан при выходе. Пользовательский метод и JDBC показаны отдельно."></p>
+<p><img src="./03-http-manual-sequence.drawio.png" alt="Слева запрос GET /pets/visits с новым фильтром перед Spring MVC. Справа регистрация фильтра при запуске и его код на каждый запрос. Вызов chain.doFilter передаёт управление в прежнюю цепочку, которая вызывает VisitResource.read."></p>
         </div>
       </div>
     </article>
@@ -32,14 +32,15 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>3:51–4:09</span></summary>
     <h2>Резюме</h2>
-<p>Написанный нами Servlet-фильтр открывает серверный спан перед <code>chain.doFilter(...)</code> и завершает его после выполнения цепочки. Внутри неё Spring MVC вызывает исходный <code>VisitResource.read()</code>.</p>
+<p>При запуске регистрируем свой Servlet-фильтр для <code>/pets/visits</code>. Он открывает серверный спан, вызывает <code>chain.doFilter(...)</code> и завершает спан при выходе. Spring MVC вызывает тот же <code>VisitResource.read()</code>, что и <a href="03-http-flow.html">до подключения трассировки</a>.</p>
     <h2>Заметки докладчика</h2>
-<p>Регистрируем свой Servlet-фильтр и подключаем OpenTelemetry SDK как зависимость приложения. Фильтр извлекает входной контекст из <code>traceparent</code>, запускает <code>tracer.spanBuilder(&quot;GET /pets/visits&quot;).setSpanKind(SpanKind.SERVER)</code> с этим родителем и делает спан текущим через <code>makeCurrent()</code>. Цепочка фильтров передаёт запрос в <code>DispatcherServlet</code>. После её возврата фильтр читает статус ответа, а <code>span.end()</code> вызывается в <code>finally</code>. На схеме показан успешный синхронный запрос.</p>
-<p>Далее тот же запрос и пользовательский метод в <a href="03-http-sequence.html">варианте Spring Boot</a>.</p>
+<p>В верхней части правой колонки показана регистрация при инициализации Servlet-контейнера, например из <code>ServletContextInitializer</code>. <code>filter</code> — экземпляр нашего фильтра. Сопоставление с <code>/pets/visits</code> ставит его в цепочку этого запроса перед объявленными фильтрами. В нижней части показано выполнение фильтра на запросе. <code>propagator</code> читает W3C Trace Context, а <code>HTTP_HEADERS</code> — адаптер чтения заголовков Servlet-запроса. Цепочка передаёт запрос в <code>DispatcherServlet</code>. После её возврата фильтр читает статус ответа, а <code>span.end()</code> вызывается в <code>finally</code>. На схеме показан успешный синхронный запрос.</p>
+<p>Зелёная стрелка <code>chain.doFilter(...)</code> показывает передачу запроса из фильтра в обычную Servlet-цепочку. Следующая зелёная стрелка <code>read(petIds)</code> показывает вызов <code>public Visits read(...)</code> из Spring MVC к <code>VisitResource</code>. Вариант <a href="03-http-sequence.html">Spring Boot</a> вызывает этот же метод.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/languages/java/api/">OpenTelemetry Java API. Спаны и контекст</a></li>
 <li><a href="https://opentelemetry.io/docs/specs/semconv/http/http-spans/">OpenTelemetry. Серверные HTTP-спаны</a></li>
+<li><a href="https://jakarta.ee/specifications/servlet/6.0/apidocs/jakarta.servlet/jakarta/servlet/FilterRegistration.html#addMappingForUrlPatterns(java.util.EnumSet,boolean,java.lang.String...)">Jakarta Servlet. Сопоставление фильтра с URL</a></li>
 </ul>
   </details>
 </main>

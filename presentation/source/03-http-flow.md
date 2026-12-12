@@ -3,7 +3,7 @@ role: "Исходная последовательность HTTP-запроса
 slide: "03a"
 section: "Сигналы"
 duration_seconds: 18
-message: "Показываем исходный путь GET /pets/visits от Gateway до JDBC."
+message: "Показываем исходный HTTP-запрос и метод VisitResource.read()."
 ---
 
 # HTTP-запрос без трассировки
@@ -14,11 +14,11 @@ Tomcat передаёт запрос через цепочку фильтров 
 
 ## Слайд
 
-![Последовательность GET /pets/visits без трассировки. Gateway отправляет запрос в Tomcat, который запускает Servlet-цепочку. DispatcherServlet вызывает VisitResource.read, контроллер обращается к репозиторию и JDBC. Результат возвращается через Spring MVC, цепочку фильтров и Tomcat как HTTP 200 с JSON.](./03-http-flow.drawio.png)
+![Слева последовательность GET /pets/visits без трассировки. Tomcat передаёт запрос через Servlet-цепочку в Spring MVC, который вызывает VisitResource.read и возвращает JSON. Справа исходный метод VisitResource.read.](./03-http-flow.drawio.png)
 
 ## Заметки докладчика
 
-Исходное состояние для сравнения. Показываем тот же успешный синхронный запрос к `visits-service`. Приложение выполняет обычный путь запроса от Tomcat до JDBC, а трассировка внутри `visits-service` выключена. Дорожка Servlet-цепочки сворачивает обычные фильтры. На [следующей диаграмме](03-http-manual-sequence.md) в эту цепочку добавится ручной фильтр трассировки.
+Исходное состояние для сравнения. Трассировка внутри `visits-service` выключена. Дорожка Servlet-цепочки сворачивает обычные фильтры. Зелёная стрелка `read(petIds)` от Spring MVC к `VisitResource` — это вызов метода `public Visits read(...)`, объявленного в правой колонке. На [следующем слайде](03-http-manual-sequence.md) зарегистрируем фильтр для `/pets/visits`. Фильтр продолжит эту же цепочку вызовом `chain.doFilter(...)`.
 
 ## Источники
 

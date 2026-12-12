@@ -24,7 +24,7 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-flow.drawio.png" alt="Последовательность GET /pets/visits без трассировки. Gateway отправляет запрос в Tomcat, который запускает Servlet-цепочку. DispatcherServlet вызывает VisitResource.read, контроллер обращается к репозиторию и JDBC. Результат возвращается через Spring MVC, цепочку фильтров и Tomcat как HTTP 200 с JSON."></p>
+<p><img src="./03-http-flow.drawio.png" alt="Слева последовательность GET /pets/visits без трассировки. Tomcat передаёт запрос через Servlet-цепочку в Spring MVC, который вызывает VisitResource.read и возвращает JSON. Справа исходный метод VisitResource.read."></p>
         </div>
       </div>
     </article>
@@ -34,7 +34,7 @@
     <h2>Резюме</h2>
 <p>Tomcat передаёт запрос через цепочку фильтров в Spring MVC. <code>VisitResource.read()</code> вызывает репозиторий, а Spring MVC возвращает результат в JSON.</p>
     <h2>Заметки докладчика</h2>
-<p>Исходное состояние для сравнения. Показываем тот же успешный синхронный запрос к <code>visits-service</code>. Приложение выполняет обычный путь запроса от Tomcat до JDBC, а трассировка внутри <code>visits-service</code> выключена. Дорожка Servlet-цепочки сворачивает обычные фильтры. На <a href="03-http-manual-sequence.html">следующей диаграмме</a> в эту цепочку добавится ручной фильтр трассировки.</p>
+<p>Исходное состояние для сравнения. Трассировка внутри <code>visits-service</code> выключена. Дорожка Servlet-цепочки сворачивает обычные фильтры. Зелёная стрелка <code>read(petIds)</code> от Spring MVC к <code>VisitResource</code> — это вызов метода <code>public Visits read(...)</code>, объявленного в правой колонке. На <a href="03-http-manual-sequence.html">следующем слайде</a> зарегистрируем фильтр для <code>/pets/visits</code>. Фильтр продолжит эту же цепочку вызовом <code>chain.doFilter(...)</code>.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">Spring PetClinic. Исходный метод VisitResource.read</a></li>
