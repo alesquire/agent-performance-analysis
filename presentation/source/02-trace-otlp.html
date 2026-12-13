@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- Сгенерировано из 02-trace-otlp.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что записываем в HTTP-спан</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="02-span.html">← Назад</a>
+    <a rel="next" href="03-http-code.html">Далее →</a>
+    <span class="position">4 / 24</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Что записываем в HTTP-спан</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./02-http-span-otlp.drawio.png" alt="Стрелки ведут от конфигурации сервиса к resource.attributes, от getTracer к scope.name, от входного контекста и SDK к идентификаторам и времени. Запрос и маршрут Spring MVC дают имя операции и атрибуты HTTP, ответ даёт код 200. Справа серверный спан GET /pets/visits в OTLP JSON."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>2:48–3:21</span></summary>
+    <h2>Резюме</h2>
+<p>Смотрим на серверный спан <code>GET /pets/visits</code> длительностью 714 мс внутри запроса в 750 мс. Справа пример OTLP JSON, слева источники данных. Ресурс описывает сервис и экземпляр, <code>scope</code> указывает модуль инструментации, а сам спан содержит параметры вызова и HTTP-атрибуты.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>Где выполнился запрос.</strong> <code>service.name</code> и <code>service.instance.id</code> позволяют найти сервис и экземпляр. В примере их задаёт конфигурация OpenTelemetry. В OTLP они лежат в <code>resource.attributes</code> и могут относиться к нескольким спанам. <code>scope.name</code> идентифицирует модуль, который записал эти спаны.</li>
+<li><strong>Что произошло в этом запросе.</strong> Пропагатор извлекает из входного <code>traceparent</code> ID трейса и ID родителя. SDK создаёт новый <code>spanId</code> и фиксирует время. <code>kind: 2</code> обозначает серверный спан. Временные отметки показаны как строки с целым числом наносекунд Unix. Разность в этом примере составляет 714 мс.</li>
+<li><strong>Что знаем о HTTP.</strong> На входе доступны метод и схема запроса. Когда Spring MVC сопоставил маршрут, его шаблон <code>/pets/visits</code> можно прочитать через <code>HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE</code>. Метод и шаблон складываются в имя <code>GET /pets/visits</code>. По завершении обработки берём <code>200</code> из ответа. В OTLP значение атрибута имеет тип <code>intValue</code>, который в JSON передаётся строкой.</li>
+<li><strong>Кто соберёт данные.</strong> Начнём с Java-кода, который открывает спан до вызова и дополняет его после. Затем посмотрим, где эти действия выполняют наш фильтр, Spring и OpenTelemetry Java Agent. eBPF считывает доступные поля на точках наблюдения за HTTP. Доступ к данным вроде точного шаблона Spring зависит от инструмента и конфигурации. <a href="03-http-code.html">Код сбора полей</a></li>
+</ul>
+    <h2>Пример OTLP JSON</h2>
+<pre><code class="language-json">{ &quot;resourceSpans&quot;: [{
+  &quot;resource&quot;: { &quot;attributes&quot;: [
+    {&quot;key&quot;:&quot;service.name&quot;,&quot;value&quot;:{&quot;stringValue&quot;:&quot;visits-service&quot;}},
+    {&quot;key&quot;:&quot;service.instance.id&quot;,&quot;value&quot;:{&quot;stringValue&quot;:&quot;visits-7c9d4&quot;}}
+  ] },
+  &quot;scopeSpans&quot;: [{
+    &quot;scope&quot;: {&quot;name&quot;:&quot;petclinic.http&quot;},
+    &quot;spans&quot;: [{
+      &quot;traceId&quot;: &quot;4bf92f3577b34da6a3ce929d0e0e4736&quot;,
+      &quot;parentSpanId&quot;: &quot;0000000000000004&quot;,
+      &quot;spanId&quot;: &quot;0000000000000005&quot;,
+      &quot;startTimeUnixNano&quot;: &quot;1797163200030000000&quot;,
+      &quot;endTimeUnixNano&quot;: &quot;1797163200744000000&quot;,
+      &quot;kind&quot;: 2,
+      &quot;name&quot;: &quot;GET /pets/visits&quot;,
+      &quot;attributes&quot;: [
+        {&quot;key&quot;:&quot;http.request.method&quot;,&quot;value&quot;:{&quot;stringValue&quot;:&quot;GET&quot;}},
+        {&quot;key&quot;:&quot;url.scheme&quot;,&quot;value&quot;:{&quot;stringValue&quot;:&quot;http&quot;}},
+        {&quot;key&quot;:&quot;http.route&quot;,&quot;value&quot;:{&quot;stringValue&quot;:&quot;/pets/visits&quot;}},
+        {&quot;key&quot;:&quot;http.response.status_code&quot;,&quot;value&quot;:{&quot;intValue&quot;:&quot;200&quot;}}
+      ]
+    }]
+  }]
+}] }
+</code></pre>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding">OpenTelemetry. Кодирование OTLP JSON</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-proto/blob/main/opentelemetry/proto/trace/v1/trace.proto">OpenTelemetry. Структура ResourceSpans, ScopeSpans и Span</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/http/http-spans/">OpenTelemetry. Имя спана и HTTP-атрибуты</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/resource/service/">OpenTelemetry. Атрибуты сервиса и экземпляра</a></li>
+<li><a href="https://docs.spring.io/spring-framework/docs/6.2.x/javadoc-api/org/springframework/web/servlet/HandlerMapping.html#BEST_MATCHING_PATTERN_ATTRIBUTE">Spring MVC. Атрибут сопоставленного шаблона</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

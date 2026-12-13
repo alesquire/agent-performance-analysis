@@ -14,7 +14,7 @@ message: "Два спана описывают разные операции о�
 
 ## Слайд
 
-![Слева таймлайн Jaeger. Запрос к Gateway занимает 750 мс. Справа HTTP-спан Visits длится 714 мс, а вложенный JDBC-спан занимает 700 мс. Сверху общий ресурс visits-service. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана.](./02-petclinic-jaeger.drawio.png)
+![Слева таймлайн Jaeger. Запрос к Gateway занимает 750 мс. Справа HTTP-спан Visits длится 714 мс, а вложенный JDBC-спан занимает 700 мс. Внизу общий ресурс visits-service. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана.](./02-petclinic-jaeger.drawio.png)
 
 ## Заметки докладчика
 
@@ -26,7 +26,7 @@ message: "Два спана описывают разные операции о�
 
 В карточках поле `operation` показывает имя спана. У HTTP-спана `SERVER` имя `GET /pets/visits`, у JDBC-спана `CLIENT` — `SELECT visits`. Карточки также показывают `spanId`, `parentSpanId`, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов `UNSET`. Код `200` отдельно записан как HTTP-атрибут. Для SQL учебная конфигурация использует MySQL и адрес `visits-db`. В карточке показаны операция `SELECT`, таблица `visits` и упрощённый текст запроса с параметром `?`. Значения ресурса, идентификаторы, SQL и интервалы учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.
 
-После [исходного метода Visits](03-http-code.md) покажем запрос [без трассировки](03-http-flow.md) и сравним его с [ручным фильтром](03-http-manual-sequence.md), [Spring Boot](03-http-sequence.md) и [Java Agent](03-http-server-agent.md).
+Дальше разберём только серверный HTTP-спан Visits. [Поля спана в OTLP JSON](02-trace-otlp.md)
 
 ## Источники
 
