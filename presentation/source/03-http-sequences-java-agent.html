@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-java-agent.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как работает Java-агент</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequence.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-to-agent.html">Далее →</a>
+    <span class="position">9 / 28</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как работает Java-агент</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-java-agent.drawio.png" alt="При обычном запуске JVM вызывает main() приложения. С опцией -javaagent перед main() выполняется premain() агента. JVM передаёт агенту объект Instrumentation, через который агент регистрирует трансформеры. Один трансформер может применять несколько правил выбора классов и методов."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>5:00–5:18</span></summary>
+    <h2>Резюме</h2>
+<p>Java-агент работает в том же процессе, что и приложение. При запуске с <code>-javaagent</code> JVM сначала вызывает <code>premain()</code> агента и после его завершения передаёт управление в <code>main()</code> приложения. Агент настраивает один или несколько трансформеров и через объект <code>Instrumentation</code> регистрирует их для обработки загружаемых классов.</p>
+    <h2>Заметки докладчика</h2>
+<p>Сравним две строки. При обычном запуске JVM вызывает <code>main()</code> приложения. Опция <code>-javaagent</code> указывает путь к JAR агента. Внутри JAR есть манифест — текстовый файл с настройками. По полю <code>Premain-Class</code> JVM находит класс агента, загружает его и вызывает <code>premain(args, inst)</code>.</p>
+<p>У агента есть правила, которые описывают, какой класс найти, какой метод выбрать и что в него добавить. В ходе <code>premain()</code> агент настраивает один или несколько трансформеров. Трансформер — объект с методом <code>transform()</code>, который принимает байткод класса и может вернуть изменённые байты. Один объект может применять много правил.</p>
+<p>Аргумент <code>inst</code> — это объект <code>Instrumentation</code>, который JVM предоставляет агенту для работы с классами. Через него агент регистрирует трансформеры. После возврата из <code>premain()</code> JVM запускает <code>main()</code> приложения.</p>
+<p>Что сохраняет <code>Instrumentation</code> при регистрации и кто решает, какой класс изменить? <a href="03-http-sequences-to-agent.html">Что остаётся после выхода из premain()?</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/package-summary.html">Java Instrumentation. Порядок запуска агента и приложения</a></li>
+<li><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/Instrumentation.html">Instrumentation. Работа с классами JVM</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

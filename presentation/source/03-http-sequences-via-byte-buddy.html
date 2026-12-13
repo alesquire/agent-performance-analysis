@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-via-byte-buddy.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как Byte Buddy собирает трансформер из правил</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequences-to-agent.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-with-agent.html">Далее →</a>
+    <span class="position">11 / 28</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как Byte Buddy собирает трансформер из правил</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-via-byte-buddy.drawio.png" alt="Слева агент задаёт условия выбора класса и метода и указывает класс обработчиков Advice. Вызов builder.installOn(inst) регистрирует трансформер t2. Справа при вызове t2.transform() Byte Buddy проверяет условия, находит методы и изменяет байткод. Если класс не подходит, t2 возвращает null."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>5:36–5:54</span></summary>
+    <h2>Резюме</h2>
+<p>Byte Buddy — библиотека для изменения Java-байткода. Правило связывает условие выбора класса, условие выбора метода и обработчики входа и выхода. Агент добавляет правила в <code>AgentBuilder</code>, а затем регистрирует собранный трансформер через <code>Instrumentation</code>.</p>
+    <h2>Заметки докладчика</h2>
+<p>Продолжим обход списка из прошлого примера. Первый трансформер вернул <code>null</code>. Пусть второй, <code>t2</code>, — основной трансформер OpenTelemetry. Как он узнал, что искать? На левой половине вернёмся к моменту настройки агента.</p>
+<p>В Byte Buddy объект <code>AgentBuilder</code> собирает правила. Вызов <code>.type(classMatcher)</code> задаёт условие для класса. Следующий вызов <code>.transform(...)</code> описывает изменение. В нашем случае <code>.advice(methodMatcher, adviceClassName)</code> связывает выбранные методы с классом, в котором написаны обработчики входа и выхода. В Byte Buddy их называют Advice.</p>
+<p>Агент может повторить эту настройку для многих библиотек. Затем <code>builder.installOn(inst)</code> создаёт и регистрирует трансформер через уже знакомый <code>Instrumentation</code>. На слайде код сокращён. Опущены создание объекта, параметры регистрации и настройка загрузчиков.</p>
+<p>Справа другой момент времени. При загрузке класса механизм <code>Instrumentation</code> вызывает <code>t2.transform(...)</code> и передаёт байткод. Метод <code>transform</code> у сборщика описывал изменение, а метод <code>transform</code> у зарегистрированного объекта теперь его выполняет. Вызовы обработчиков появятся в байткоде выбранных методов.</p>
+<p>Как заполнить три части правила для знакомого метода Tomcat? <a href="03-http-sequences-with-agent.html">Как трансформер меняет CoyoteAdapter.service()</a></p>
+    <h2>Технические подробности</h2>
+<p>В версии OpenTelemetry Java Agent 2.31.1 из нашего стенда есть и отдельные служебные трансформеры. Два объекта на предыдущей схеме — учебный пример. Число зарегистрированных объектов нельзя получить подсчётом модулей инструментации.</p>
+<p>Внутри основного трансформера агент предварительно проверяет имя и супертипы класса. Если удаётся исключить правила с известными именами, остаются проверки, которые нельзя было упростить. При совпадении имени или нехватке сведений о супертипах агент может передать Byte Buddy полный список правил для проверки. Для CoyoteAdapter есть правило с точным именем. Совпадение имени открывает полный список для проверки, а в байткод попадают только подходящие изменения.</p>
+    <h2>Источники</h2>
+<ul>
+<li><p><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/javaagent-tooling/src/main/java/io/opentelemetry/javaagent/tooling/instrumentation/TypeTransformerImpl.java#L35-L52">OpenTelemetry 2.31.1. Настройка ForAdvice в Byte Buddy</a></p>
+</li>
+<li><p><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/javaagent-tooling/src/main/java/io/opentelemetry/javaagent/tooling/AgentInstaller.java">OpenTelemetry. Сборка и регистрация трансформера в AgentInstaller</a></p>
+</li>
+<li><p><a href="https://javadoc.io/static/net.bytebuddy/byte-buddy/1.18.12/net/bytebuddy/asm/Advice.html">Byte Buddy. Advice и его аннотации</a></p>
+</li>
+<li><p><a href="https://opentelemetry.io/docs/zero-code/java/agent/extensions/">OpenTelemetry Java Agent. Структура модуля инструментации</a></p>
+</li>
+<li><p><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java">OpenTelemetry. Правило выбора метода Tomcat</a></p>
+</li>
+<li><p><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java">OpenTelemetry. Обработчики модуля Tomcat</a></p>
+</li>
+<li><p><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/javaagent-tooling/src/main/java/net/bytebuddy/agent/builder/AgentBuilderUtil.java#L76-L136">OpenTelemetry 2.31.1. Отбор правил по имени класса и супертипам</a></p>
+</li>
+<li><p><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/javaagent-tooling/src/main/java/io/opentelemetry/javaagent/tooling/AgentStarterImpl.java#L123-L137">OpenTelemetry 2.31.1. Служебные трансформеры</a></p>
+</li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

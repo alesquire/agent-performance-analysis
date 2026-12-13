@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как агент находит метод для обёртки</title>
+  <title>Как onEnter() и stopSpan() обрабатывают один запрос</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -14,36 +14,37 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-sequences-with-agent.html">← Назад</a>
     <a rel="next" href="04-context.html">Далее →</a>
-    <span class="position">11 / 26</span>
+    <span class="position">13 / 28</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как агент находит метод для обёртки</h1>
+<h1>Как onEnter() и stopSpan() обрабатывают один запрос</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-server-agent.drawio.png" alt="Слева Http11Processor вызывает тот же CoyoteAdapter.service(req, res). Адаптер выполняет onEnter до цепочки фильтров и stopSpan при выходе. Справа правило выбора метода и псевдокод встроенных вызовов."></p>
+<p><img src="./03-http-server-agent.drawio.png" alt="Слева последовательность для одного HTTP-запроса. CoyoteAdapter вызывает onEnter(), который обращается к AdviceScope.start(). После обработки запроса stopSpan() вызывает state.end(). Справа тот же порядок в псевдокоде и исходный метод VisitResource.read()."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>5:36–5:54</span></summary>
+    <summary>Материалы докладчика <span>6:12–6:30</span></summary>
     <h2>Резюме</h2>
-<p>Для разных HTTP-маршрутов Tomcat вызывает один <code>CoyoteAdapter.service(Request, Response)</code>. В библиотеке инструментаций OpenTelemetry модуль Tomcat хранит правило выбора этого класса и метода и код перехвата. При загрузке подходящего класса Byte Buddy добавляет вызовы Advice. Перехватчик получает запрос и ответ через аргументы метода.</p>
+<p>Класс уже загружен. Когда <code>Http11Processor</code> вызывает <code>CoyoteAdapter.service(req, res)</code>, срабатывает <code>onEnter()</code>. Внутри цепочки Spring MVC вызывает <code>VisitResource.read()</code>. На выходе из <code>service()</code> обработчик <code>stopSpan()</code> получает сохранённое состояние и ответ.</p>
     <h2>Заметки докладчика</h2>
-<p>В ручном фильтре мы сами выбрали момент до и после <code>chain.doFilter()</code>. В примере с агентом перехватываем знакомый вызов <code>CoyoteAdapter.service(req, res)</code> раньше в стеке. Для этого входа авторы модуля один раз описали, какой метод искать и что извлекать из его аргументов. Аналогичные правила и перехватчики собираются в библиотеке инструментирования для поддерживаемых серверов и фреймворков.</p>
-<p>При запуске с <code>-javaagent</code> агент регистрирует трансформер. Когда JVM загружает <code>org.apache.catalina.connector.CoyoteAdapter</code>, правило проверяет публичный <code>service</code> и типы двух аргументов <code>org.apache.coyote.Request</code> и <code>org.apache.coyote.Response</code>. Byte Buddy добавляет вызовы Advice. У других контейнеров и версий правила могут выбирать другие точки.</p>
-<p>На каждом запросе <code>onEnter</code> получает оба аргумента, проверяет <code>shouldStart</code> и при необходимости открывает спан. Код Tomcat запускает цепочку, внутри которой Spring MVC вызывает <code>read()</code>. На выходе <code>stopSpan</code> получает ответ, сохранённый контекст и возможное исключение. Для синхронного запроса этот путь даёт HTTP-метод, входной контекст и статус ответа. Конкретный маршрут дополняет отдельная интеграция со Spring MVC. <a href="04-context.html">Как спан связывается с Gateway</a></p>
+<p>Проследим один успешный синхронный запрос. Класс уже преобразован. Повторно вызывать трансформер для запроса не требуется.</p>
+<p>На входе <code>service()</code> вызывает <code>onEnter(req, res)</code>. Этот обработчик делегирует работу <code>AdviceScope.start(req, res)</code>. Если нужно начать спан, код агента создаёт его, делает контекст текущим и возвращает объект <code>state</code> типа <code>AdviceScope</code>.</p>
+<p>Tomcat передаёт управление по цепочке фильтров в Spring MVC. Внутри выполняется знакомый <code>read()</code>. В ответе появляется статус 200. Конкретный маршрут дополняет отдельная интеграция со Spring MVC.</p>
+<p>На выходе <code>service()</code> вызывает <code>stopSpan(req, res, error, state)</code>. При успешном ответе <code>error</code> равен <code>null</code>. Если <code>state</code> существует, обработчик вызывает <code>state.end(req, res, error)</code>. Так один и тот же объект связывает начало и завершение спана. <a href="04-context.html">Как спан связывается с Gateway</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">OpenTelemetry Java Agent. Поддерживаемые серверы и фреймворки</a></li>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/extensions/">OpenTelemetry Java Agent. Byte Buddy Advice</a></li>
 <li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/docs/contributing/using-instrumenter-api.md">OpenTelemetry. Instrumenter API</a></li>
-<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java">Правила выбора класса и метода Tomcat</a></li>
-<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java">Tomcat 10. Реализация Advice</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java">Правила выбора класса и метода Tomcat</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java">Tomcat 10. Реализация Advice</a></li>
 </ul>
   </details>
 </main>

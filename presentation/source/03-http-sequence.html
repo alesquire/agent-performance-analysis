@@ -13,8 +13,8 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-manual-sequence.html">← Назад</a>
-    <a rel="next" href="03-http-sequences-to-agent.html">Далее →</a>
-    <span class="position">8 / 26</span>
+    <a rel="next" href="03-http-sequences-java-agent.html">Далее →</a>
+    <span class="position">8 / 28</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -36,7 +36,7 @@
     <h2>Заметки докладчика</h2>
 <p>Пройдите слева направо по нижней таблице. В ручной версии мы явно вызываем <code>startSpan()</code>, <code>makeCurrent()</code> и <code>end()</code>. В варианте с Spring MVC и Actuator Spring Boot регистрирует фильтр, а настроенный Micrometer Tracing подключает к реестру наблюдений обработчик входящих запросов <code>PropagatingReceiverTracingObservationHandler</code>. В таблице показаны соответствующие этапы работы со спаном.</p>
 <p>На первом входе <code>createOrFetchObservation</code> создаёт и запускает наблюдение. Реестр уведомляет обработчик через <code>onStart</code>. Тот извлекает контекст и открывает серверный спан. Внутри <code>openScope()</code> он доступен контроллеру. После записи JSON фильтр вызывает <code>stop()</code>, и обработчик получает <code>onStop</code>. На схеме успешный синхронный путь, имена переменных сокращены.</p>
-<p>Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит свой контракт, а в начале диаграммы останется тот же <code>CoyoteAdapter.service(req, res)</code>. Сам адаптер уже получает запрос и ответ. Как один раз описать обёртку и подключать её в сервисах с поддерживаемой версией Tomcat? <a href="03-http-sequences-to-agent.html">Вопрос и ответ про переход к агенту</a></p>
+<p>Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит свой контракт, а в начале диаграммы останется тот же <code>CoyoteAdapter.service(req, res)</code>. Сам адаптер уже получает запрос и ответ. Как добавить код в метод библиотеки, если приложение уже собрано? <a href="03-http-sequences-java-agent.html">Как работает Java-агент</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.spring.io/spring-framework/reference/integration/observability.html">Spring Framework. HTTP-наблюдения в Servlet-приложениях</a></li>
