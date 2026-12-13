@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как агент собирает метрики пула HikariCP</title>
+  <title>Два способа записывать метрики</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,11 +20,11 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Автоинструментация</p>
-<h1>Как агент собирает метрики пула HikariCP</h1>
+<h1>Два способа записывать метрики</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./06-metrics-pool.drawio.png" alt="Advice подставляет фабрику трекеров. При сборе функция агента вызывает getActiveConnections() и getIdleConnections(). Для пула visits агент передаёт 8 занятых и 2 свободных соединения."></p>
+<p><img src="./06-metrics-pool.drawio.png" alt="Слева агент получает PoolStats и регистрирует функцию через batchCallback(). При сборе SDK вызывает её и получает 8 занятых и 2 свободных соединения. Справа Advice на CoyoteAdapter.service() запускает запись при завершении запроса, и count HTTP-гистограммы растёт на один."></p>
         </div>
       </div>
     </article>
@@ -32,17 +32,23 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>10:07–10:25</span></summary>
     <h2>Резюме</h2>
-<p>Агент инструментирует <code>HikariPool.setMetricsTrackerFactory(...)</code>. При создании пула он подключает трекер OpenTelemetry. Через <code>batchCallback()</code> трекер регистрирует функцию чтения <code>PoolStats</code>.</p>
+<p>В HikariCP агент читает готовое состояние пула при сборе. В Tomcat агент добавляет запись измерения при завершении HTTP-запроса.</p>
     <h2>Заметки докладчика</h2>
-<p>При создании <code>HikariPool</code> вызывается <code>setMetricsTrackerFactory(...)</code>. Входной Advice передаёт фабрику, которая подключает трекер OpenTelemetry. В методе <code>OpenTelemetryMetricsTrackerFactory.create()</code> агент получает имя пула и объект <code>PoolStats</code> для чтения его состояния.</p>
-<p>На предыдущем слайде мы создали <code>connections</code> через <code>meter.upDownCounterBuilder(...).buildObserver()</code>. Теперь связываем его с функцией опроса через <code>meter.batchCallback()</code>. При каждом сборе SDK вызывает эту функцию. Переменная <code>stats</code> указывает на <code>PoolStats</code>. В агенте вызовы <code>Meter</code> выполняет вспомогательный класс <code>DbConnectionPoolMetrics</code> через методы <code>connections()</code> и <code>batchCallback()</code>.</p>
-<p>Значения <code>getActiveConnections()</code> и <code>getIdleConnections()</code> передаются через <code>connections.record()</code> с атрибутами одного пула и разными состояниями. В нашем срезе заняты 8 соединений и свободны 2. Всего открыто 10. У настроенного верхнего предела пула есть своя метрика <code>db.client.connection.max</code>.</p>
-<p>Для показанных имён в Java Agent 2.31.1 задаём <code>OTEL_SEMCONV_STABILITY_OPT_IN=database</code>. <a href="06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a></p>
+<p><strong>Читаем готовое состояние.</strong> HikariCP уже ведёт статистику пула. Агент получает <code>PoolStats</code> через API фабрики трекеров, подключаемой в <code>setMetricsTrackerFactory()</code>. В примере <code>stats</code> — этот объект, а <code>connections</code> — наблюдатель из предыдущего слайда. В агенте 2.31.1 для имени <code>db.client.connection.count</code> используется настройка <code>OTEL_SEMCONV_STABILITY_OPT_IN=database</code>.</p>
+<p><code>Meter.batchCallback()</code> регистрирует функцию и указывает, в какие наблюдатели она может писать. При каждом сборе SDK вызывает функцию. Она считывает занятые и свободные соединения и передаёт два значения одному наблюдателю <code>connections</code> с разными атрибутами. Через ту же функцию можно писать и в другие наблюдатели. Например, в агенте она также читает число потоков, ожидающих соединение. На слайде вызов <code>Meter</code> показан напрямую. В агенте вызов выполняется через <code>DbConnectionPoolMetrics.batchCallback()</code>.</p>
+<p><strong>Оборачиваем вызов метода.</strong> При завершении синхронного запроса Advice на <code>CoyoteAdapter.service()</code> приводит к вызову <code>HttpServerMetrics.onEnd()</code>. Он записывает одно измерение в HTTP-гистограмму. Для числа запросов используем поле <code>count</code>. При каждом измерении оно увеличивается на единицу. Делим прирост <code>count</code> на длительность интервала в секундах и получаем средний RPS. На предыдущих слайдах ту же величину выводили из отдельного счётчика приложения.</p>
+<p>Оба способа могут использоваться в одной библиотеке. Например, трекер HikariCP передаёт состояние пула при опросе и увеличивает счётчик таймаутов при событии <code>recordConnectionTimeout()</code>.</p>
+<p><a href="06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a></p>
     <h2>Источники</h2>
 <ul>
-<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/hikaricp/v3_0/HikariPoolInstrumentation.java">OpenTelemetry Agent 2.31.1. HikariPoolInstrumentation</a></li>
-<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTrackerFactory.java">OpenTelemetry Agent 2.31.1. Регистрация функции опроса</a></li>
-<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api-incubator/src/main/java/io/opentelemetry/instrumentation/api/incubator/semconv/db/DbConnectionPoolMetrics.java">OpenTelemetry Agent 2.31.1. Имя инструмента и атрибуты состояний</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/api/all/src/main/java/io/opentelemetry/api/metrics/Meter.java#L113-L140">OpenTelemetry Java API 1.65.0. Регистрация Meter.batchCallback()</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/SdkMeter.java#L115-L139">OpenTelemetry Java SDK. Порядок вызовов callback и collect</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/hikaricp/v3_0/HikariPoolInstrumentation.java">OpenTelemetry Agent 2.31.1. Advice на методе установки фабрики</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTrackerFactory.java">OpenTelemetry Agent 2.31.1. Регистрация опроса PoolStats</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api-incubator/src/main/java/io/opentelemetry/instrumentation/api/incubator/semconv/db/DbConnectionPoolMetrics.java">OpenTelemetry Agent 2.31.1. Имена инструментов пула</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTracker.java">OpenTelemetry Agent 2.31.1. Счётчик таймаутов HikariCP</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java">OpenTelemetry Agent 2.31.1. Advice на входе и выходе Tomcat service()</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api/src/main/java/io/opentelemetry/instrumentation/api/semconv/http/HttpServerMetrics.java">OpenTelemetry Agent 2.31.1. Запись в HTTP-гистограмму</a></li>
 </ul>
   </details>
 </main>

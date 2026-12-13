@@ -37,7 +37,7 @@ message: "Через Meter создаём инструменты. Код при�
 
 Для сравнения CPU и пула на слайде показан общий вариант Java API с `buildObserver()` и `batchCallback()`. Модуль CPU в Java Agent 2.31.1 объединяет создание инструмента и регистрацию функции в одном вызове `buildWithCallback()`. Загрузку процесса он получает через `OperatingSystemMXBean.getProcessCpuLoad()`.
 
-[Как агент собирает метрики пула HikariCP](06-metrics-pool.md)
+[Как агент подключает запись метрик в HikariCP и Tomcat](06-metrics-pool.md)
 
 ## Источники
 

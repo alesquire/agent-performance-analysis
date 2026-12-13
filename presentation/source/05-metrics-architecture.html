@@ -46,7 +46,7 @@
 <p><strong>6. SDK читает хранилища.</strong> Стрелка <code>collect()</code> направлена от сборщика к <code>MetricStorage</code> и показывает направление вызова. Внутри SDK метод <code>SdkMeter.collectAll()</code> вызывает <code>collect()</code> у каждого хранилища после возврата функций опроса. Хранилище возвращает данные сборщику. В них уже учтены накопленные приращения HTTP-счётчика и свежие наблюдения JVM и пула.</p>
 <p><strong>7. Экспортёр отправляет точки.</strong> <code>PeriodicMetricReader</code> передаёт собранные данные экспортёру. Тот отправляет их в OpenTelemetry Collector по OTLP/HTTP.</p>
 <p>Для сравнения CPU и пула на слайде показан общий вариант Java API с <code>buildObserver()</code> и <code>batchCallback()</code>. Модуль CPU в Java Agent 2.31.1 объединяет создание инструмента и регистрацию функции в одном вызове <code>buildWithCallback()</code>. Загрузку процесса он получает через <code>OperatingSystemMXBean.getProcessCpuLoad()</code>.</p>
-<p><a href="06-metrics-pool.html">Как агент собирает метрики пула HikariCP</a></p>
+<p><a href="06-metrics-pool.html">Как агент подключает запись метрик в HikariCP и Tomcat</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/api/all/src/main/java/io/opentelemetry/api/OpenTelemetry.java#L92">OpenTelemetry Java API. Получение Meter по имени источника инструментации</a></li>
