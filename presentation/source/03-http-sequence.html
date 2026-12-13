@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как Spring Boot и Micrometer добавляют спан</title>
+  <title>Разные контроллеры проходят через один фильтр</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,11 +20,11 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как Spring Boot и Micrometer добавляют спан</h1>
+<h1>Разные контроллеры проходят через один фильтр</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-sequence.drawio.png" alt="Слева события onStart и onStop. Справа фильтр Spring добавляет создание Observation, openScope и stop вокруг цепочки с исходным read()."></p>
+<p><img src="./03-http-sequence.drawio.png" alt="Слева события onStart и onStop. Справа фильтр Spring оборачивает FilterChain.doFilter(ServletRequest, ServletResponse) с помощью Observation. Разные методы контроллеров проходят через эту цепочку."></p>
         </div>
       </div>
     </article>
@@ -32,10 +32,11 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>4:42–5:00</span></summary>
     <h2>Резюме</h2>
-<p>Фильтр Spring управляет <code>Observation</code>. Обработчик Micrometer Tracing открывает и завершает спан по событиям наблюдения.</p>
+<p><code>VisitResource.read(petIds)</code> и <code>VisitResource.create(...)</code> выполняются внутри одной HTTP-цепочки. Spring подключает фильтр вокруг <code>FilterChain.doFilter(ServletRequest, ServletResponse)</code>. Через <code>Observation</code> Micrometer открывает и завершает спаны для запросов, которые проходят через фильтр.</p>
     <h2>Заметки докладчика</h2>
 <p>Сравните строки со знаком <code>+</code> с ручным фильтром. Куда исчез <code>startSpan()</code>? При автоконфигурации Spring MVC с Actuator фильтр <code>ServerHttpObservationFilter</code> работает с реестром наблюдений. При настроенном Micrometer Tracing в реестре есть обработчик входящих запросов <code>PropagatingReceiverTracingObservationHandler</code>. Само наличие фильтра ещё не гарантирует трассировку.</p>
-<p>На первом входе <code>createOrFetchObservation</code> создаёт и запускает наблюдение. Реестр уведомляет обработчик через <code>onStart</code>. Тот извлекает контекст и открывает серверный спан. Внутри <code>openScope()</code> он доступен контроллеру. После записи JSON фильтр вызывает <code>stop()</code>, и обработчик получает <code>onStop</code>. На схеме успешный синхронный путь, имена переменных сокращены. <a href="03-http-server-agent.html">Теперь подключим агент</a>.</p>
+<p>На первом входе <code>createOrFetchObservation</code> создаёт и запускает наблюдение. Реестр уведомляет обработчик через <code>onStart</code>. Тот извлекает контекст и открывает серверный спан. Внутри <code>openScope()</code> он доступен контроллеру. После записи JSON фильтр вызывает <code>stop()</code>, и обработчик получает <code>onStop</code>. На схеме успешный синхронный путь, имена переменных сокращены.</p>
+<p>Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит контракт, через который доступны запрос и ответ. Tomcat тоже имеет общий метод, через который эти запросы входят в контейнер. Если заранее записать его сигнатуру и код обёртки, агент сможет подключить её при загрузке класса. <a href="03-http-server-agent.html">Правило агента для Tomcat</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.spring.io/spring-framework/reference/integration/observability.html">Spring Framework. HTTP-наблюдения в Servlet-приложениях</a></li>

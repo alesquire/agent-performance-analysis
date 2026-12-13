@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как Java Agent меняет байткод Tomcat</title>
+  <title>Как агент находит метод для обёртки</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,11 +20,11 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как Java Agent меняет байткод Tomcat</h1>
+<h1>Как агент находит метод для обёртки</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-server-agent.drawio.png" alt="Слева вызовы Advice. Справа в псевдокоде CoyoteAdapter.service добавлены onEnter и stopSpan вокруг вызова цепочки Tomcat. Исходный read() остаётся прежним."></p>
+<p><img src="./03-http-server-agent.drawio.png" alt="Слева последовательность HTTP-вызова после установки Advice. Справа правило агента выбирает CoyoteAdapter.service(Request, Response), а псевдокод показывает, где добавляются onEnter и stopSpan и какие аргументы они получают."></p>
         </div>
       </div>
     </article>
@@ -32,11 +32,11 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>5:00–5:18</span></summary>
     <h2>Резюме</h2>
-<p>В Tomcat 10 агент встраивает вызовы <code>onEnter()</code> и <code>stopSpan()</code> в метод <code>CoyoteAdapter.service()</code>.</p>
+<p>Для разных HTTP-маршрутов Tomcat вызывает один <code>CoyoteAdapter.service(Request, Response)</code>. В библиотеке инструментаций OpenTelemetry модуль Tomcat хранит правило выбора этого класса и метода и код перехвата. При загрузке подходящего класса Byte Buddy добавляет вызовы Advice. Перехватчик получает запрос и ответ через аргументы метода.</p>
     <h2>Заметки докладчика</h2>
-<p>При запуске с <code>-javaagent</code> агент регистрирует трансформер. При загрузке класса правило выбирает <code>org.apache.catalina.connector.CoyoteAdapter</code> и публичный метод <code>service(Request, Response)</code>. Byte Buddy добавляет вызовы Advice. Исходники Tomcat и PetClinic остаются прежними.</p>
-<p>При каждом подходящем запросе <code>onEnter</code> проверяет <code>shouldStart</code>. Если спан нужен, код агента открывает его и сохраняет контекст и область действия в <code>AdviceScope</code>. Белая строка передаёт управление цепочке Tomcat. Зелёным раскрыт вызов <code>read()</code> глубже в стеке. При выходе Byte Buddy передаёт сохранённое состояние и возможное исключение в <code>stopSpan</code>. Справа псевдокод синхронного пути. Дорожка Advice обозначает вызовы внутри Tomcat.</p>
-<p>Это альтернативы для одного HTTP-спана. Свой фильтр мы регистрировали сами, фильтр Spring подключила автоконфигурация, а агент изменил байткод контейнера. Как этот спан связывается с Gateway? <a href="04-context.html">Посмотрим на контекст</a>.</p>
+<p>В ручном фильтре мы сами выбрали момент до и после <code>chain.doFilter()</code>. Автоматизация начинается с повторяемой точки вызова. В этом примере разные контроллеры вызываются глубже в стеке, а общий вход Tomcat уже получает <code>Request</code> и <code>Response</code>. Для этого входа авторы модуля один раз описали, какой метод искать и что извлекать из его аргументов. Аналогичные правила и перехватчики собираются в библиотеке инструментирования для поддерживаемых серверов и фреймворков.</p>
+<p>При запуске с <code>-javaagent</code> агент регистрирует трансформер. Когда JVM загружает <code>org.apache.catalina.connector.CoyoteAdapter</code>, правило проверяет публичный <code>service</code> и типы двух аргументов <code>org.apache.coyote.Request</code> и <code>org.apache.coyote.Response</code>. Byte Buddy добавляет вызовы Advice. У других контейнеров и версий правила могут выбирать другие точки.</p>
+<p>На каждом запросе <code>onEnter</code> получает оба аргумента, проверяет <code>shouldStart</code> и при необходимости открывает спан. Код Tomcat запускает цепочку, внутри которой Spring MVC вызывает <code>read()</code>. На выходе <code>stopSpan</code> получает ответ, сохранённый контекст и возможное исключение. Для синхронного запроса этот путь даёт HTTP-метод, входной контекст и статус ответа. Конкретный маршрут дополняет отдельная интеграция со Spring MVC. <a href="04-context.html">Как спан связывается с Gateway</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">OpenTelemetry Java Agent. Поддерживаемые серверы и фреймворки</a></li>

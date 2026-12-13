@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как Spring MVC вызывает read() без трассировки</title>
+  <title>Где обернуть вызов read()</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,7 +20,7 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как Spring MVC вызывает read() без трассировки</h1>
+<h1>Где обернуть вызов read()</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
@@ -32,10 +32,10 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>4:06–4:24</span></summary>
     <h2>Резюме</h2>
-<p>Вызов <code>chain.doFilter()</code> охватывает и работу контроллера, и сериализацию ответа.</p>
+<p>Spring MVC вызывает <code>read(petIds)</code> и получает <code>Visits</code>. Servlet-фильтр оборачивает <code>chain.doFilter()</code>, внутри которого выполняются и контроллер, и сериализация. До вызова цепочки фильтр может прочитать HTTP-запрос, а после возврата — статус ответа.</p>
     <h2>Заметки докладчика</h2>
-<p>Проследите зелёные стрелки. Метод уже вернул <code>Visits</code>, а Spring MVC ещё предстоит записать JSON. На синхронном пути управление вернётся в фильтр после обеих операций. Справа раскрыт вызов <code>chain.doFilter()</code>. Зелёный фрагмент взят из <code>VisitResource.java</code> и остаётся в своём классе. На следующих слайдах знаком <code>+</code> отмечены строки, которые добавляет инструментирование.</p>
-<p>Где поставить начало и конец спана? <a href="03-http-manual-sequence.html">Добавим фильтр</a> и обернём вызов цепочки.</p>
+<p>Проследите зелёные стрелки. Spring MVC получает <code>petIds</code> из запроса, передаёт их в <code>read()</code> и забирает <code>Visits</code>. Здесь можно перехватить Java-аргументы, возвращаемое значение или исключение. Затем Spring MVC сериализует результат. На синхронном пути управление вернётся в фильтр после обеих операций, и фильтр прочитает статус ответа. Справа раскрыт вызов <code>chain.doFilter()</code>. На следующих слайдах знаком <code>+</code> отмечены строки инструментации.</p>
+<p>Для HTTP-спана выберем границу цепочки. Добавим код до <code>chain.doFilter()</code> и после возврата. <a href="03-http-manual-sequence.html">Ручная инструментация в фильтре</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">Spring PetClinic. Исходный метод VisitResource.read</a></li>
