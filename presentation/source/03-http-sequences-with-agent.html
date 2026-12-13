@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-with-agent.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как JVM подключает агент и выполняет Advice</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequences-to-agent.html">← Назад</a>
+    <a rel="next" href="03-http-server-agent.html">Далее →</a>
+    <span class="position">10 / 26</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как JVM подключает агент и выполняет Advice</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-with-agent.drawio.png" alt="Слева механизм запуска JVM с Java Agent. JVM вызывает premain, агент регистрирует трансформер, Byte Buddy меняет байткод при совпадении сигнатуры. Справа сокращённый Advice с аннотациями входа, выхода, доступа к аргументам, состоянию и исключению."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>5:18–5:36</span></summary>
+    <h2>Резюме</h2>
+<p>Опция <code>-javaagent</code> указывает JVM на JAR агента. JVM вызывает <code>premain</code> до <code>main</code> приложения и передаёт объект <code>Instrumentation</code>. Агент регистрирует трансформер. При загрузке <code>CoyoteAdapter</code> Byte Buddy применяет правило для его метода <code>service(Request, Response)</code>. С этого момента обработчики Advice получают аргументы метода, состояние спана и возможное исключение.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>Что означает запуск с агентом.</strong> В манифесте JAR агента указан <code>Premain-Class</code>. Перед вызовом <code>main</code> JVM вызывает <code>premain(String args, Instrumentation inst)</code>. Объект <code>Instrumentation</code> позволяет агенту зарегистрировать трансформер классов. Команда на слайде предполагает, что приложение лежит в <code>visits.jar</code>.</li>
+<li><strong>Что делает Byte Buddy.</strong> Эта Java-библиотека описывает и применяет преобразования байткода. OpenTelemetry поставляет правило выбора класса и метода, а Byte Buddy применяет его при загрузке подходящего класса. Код перехвата встраивается или вызывается в зависимости от конфигурации Advice. В модуле Tomcat обработчики вызываются с <code>inline = false</code>.</li>
+<li><strong>Что такое Advice.</strong> Это Java-обработчики, которые Byte Buddy связывает с входом и выходом метода. <code>@Advice.Argument(0)</code> и <code>@Advice.Argument(1)</code> дают аргументы целевого вызова. Входной обработчик открывает спан и сохраняет состояние. <code>@Advice.Enter</code> передаёт это состояние обработчику выхода, а <code>@Advice.Thrown</code> даёт исключение, если оно вышло из метода. На слайде сокращены имена и вспомогательные операции модуля Tomcat.</li>
+</ul>
+<p>Покажите на следующей диаграмме тот же HTTP-запрос через перехваченный метод. <a href="03-http-server-agent.html">Что происходит на входе и выходе CoyoteAdapter.service()</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/package-summary.html">Java Instrumentation. Запуск агента из командной строки</a></li>
+<li><a href="https://javadoc.io/static/net.bytebuddy/byte-buddy/1.17.8/net/bytebuddy/asm/Advice.html">Byte Buddy. Advice и его аннотации</a></li>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/extensions/">OpenTelemetry Java Agent. Структура модуля инструментации</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java">OpenTelemetry. Обработчики модуля Tomcat</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

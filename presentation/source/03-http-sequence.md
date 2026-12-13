@@ -3,26 +3,26 @@ role: "Подробная последовательность синхронн�
 slide: "03c"
 section: "Сигналы"
 duration_seconds: 18
-message: "Spring использует общую Servlet-цепочку для разных маршрутов. Именно повторяющийся вызов с известными типами запроса и ответа можно инструментировать один раз."
+message: "Spring Boot автоматически регистрирует ServerHttpObservationFilter. Вокруг того же chain.doFilter() Micrometer Tracing открывает спан, делает его текущим и завершает."
 ---
 
-# Разные контроллеры проходят через один фильтр
+# Spring Boot подключает готовую обёртку
 
 ## Резюме
 
-`VisitResource.read(petIds)` и `VisitResource.create(...)` выполняются внутри одной HTTP-цепочки. Spring подключает фильтр вокруг `FilterChain.doFilter(ServletRequest, ServletResponse)`. Через `Observation` Micrometer открывает и завершает спаны для запросов, которые проходят через фильтр.
+При включённой автоконфигурации Servlet-наблюдений Spring Boot регистрирует `ServerHttpObservationFilter`. Фильтр оборачивает тот же `chain.doFilter()`, что и в ручном примере. При настроенном Micrometer Tracing спан открывается на `onStart()`, становится текущим в `openScope()` и завершается на `onStop()`.
 
 ## Слайд
 
-![Слева события onStart и onStop. Справа фильтр Spring оборачивает FilterChain.doFilter(ServletRequest, ServletResponse) с помощью Observation. Разные методы контроллеров проходят через эту цепочку.](./03-http-sequence.drawio.png)
+![Http11Processor вызывает CoyoteAdapter.service(req, res). Spring Boot регистрирует ServerHttpObservationFilter. Таблица связывает startSpan, makeCurrent и end ручного фильтра с onStart, openScope и onStop в Spring.](./03-http-sequence.drawio.png)
 
 ## Заметки докладчика
 
-Сравните строки со знаком `+` с ручным фильтром. Куда исчез `startSpan()`? При автоконфигурации Spring MVC с Actuator фильтр `ServerHttpObservationFilter` работает с реестром наблюдений. При настроенном Micrometer Tracing в реестре есть обработчик входящих запросов `PropagatingReceiverTracingObservationHandler`. Само наличие фильтра ещё не гарантирует трассировку.
+Пройдите слева направо по нижней таблице. В ручной версии мы явно вызываем `startSpan()`, `makeCurrent()` и `end()`. В варианте с Spring MVC и Actuator Spring Boot регистрирует фильтр, а настроенный Micrometer Tracing подключает к реестру наблюдений обработчик входящих запросов `PropagatingReceiverTracingObservationHandler`. В таблице показаны соответствующие этапы работы со спаном.
 
 На первом входе `createOrFetchObservation` создаёт и запускает наблюдение. Реестр уведомляет обработчик через `onStart`. Тот извлекает контекст и открывает серверный спан. Внутри `openScope()` он доступен контроллеру. После записи JSON фильтр вызывает `stop()`, и обработчик получает `onStop`. На схеме успешный синхронный путь, имена переменных сокращены.
 
-Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит контракт, через который доступны запрос и ответ. Tomcat тоже имеет общий метод, через который эти запросы входят в контейнер. Если заранее записать его сигнатуру и код обёртки, агент сможет подключить её при загрузке класса. [Правило агента для Tomcat](03-http-server-agent.md)
+Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит свой контракт, а в начале диаграммы останется тот же `CoyoteAdapter.service(req, res)`. Сам адаптер уже получает запрос и ответ. Как один раз описать обёртку и подключать её в сервисах с поддерживаемой версией Tomcat? [Вопрос и ответ про переход к агенту](03-http-sequences-to-agent.md)
 
 ## Источники
 

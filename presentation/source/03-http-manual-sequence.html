@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как мы добавляем спан в Servlet-фильтре</title>
+  <title>Мы оборачиваем запрос своим фильтром</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -14,17 +14,17 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-flow.html">← Назад</a>
     <a rel="next" href="03-http-sequence.html">Далее →</a>
-    <span class="position">7 / 24</span>
+    <span class="position">7 / 26</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как мы добавляем спан в Servlet-фильтре</h1>
+<h1>Мы оборачиваем запрос своим фильтром</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-manual-sequence.drawio.png" alt="Слева последовательность вызовов. Справа вокруг chain.doFilter добавлены извлечение контекста, startSpan, makeCurrent и end. Зелёным показан исходный read()."></p>
+<p><img src="./03-http-manual-sequence.drawio.png" alt="Http11Processor вызывает CoyoteAdapter.service(req, res). В цепочке наш Servlet-фильтр оборачивает chain.doFilter. Таблица сравнивает открытие спана, область текущего контекста и завершение спана в ручном фильтре и Spring Boot."></p>
         </div>
       </div>
     </article>
@@ -34,9 +34,9 @@
     <h2>Резюме</h2>
 <p>Вручную добавляем код вокруг <code>chain.doFilter(req, res)</code>. Он читает контекст из запроса, открывает спан и завершает его при выходе. Эту обёртку можно использовать для других маршрутов, потому что Servlet-фильтр получает те же типы запроса и ответа.</p>
     <h2>Заметки докладчика</h2>
-<p>При запуске регистрируем Servlet-фильтр для <code>/pets/visits</code>. На запросе <code>propagator.extract</code> читает родительский контекст из заголовков через адаптер <code>HTTP_HEADERS</code>. С валидным <code>traceparent</code> новый серверный спан продолжает трейс Gateway.</p>
+<p>При запуске регистрируем Servlet-фильтр для <code>/pets/visits</code>. Запрос входит через знакомый <code>CoyoteAdapter.service(req, res)</code>. Фильтр срабатывает потом, внутри Servlet-цепочки. В нём <code>propagator.extract</code> читает родительский контекст из заголовков через адаптер <code>HTTP_HEADERS</code>. С валидным <code>traceparent</code> новый серверный спан продолжает трейс Gateway.</p>
 <p>Белая строка запускает прежнюю цепочку. Зелёным показан <code>read()</code> из контроллера. Пока открыт <code>Scope</code>, инструментированный код ниже по стеку может найти текущий спан. Закрытие <code>Scope</code> восстанавливает предыдущий контекст. Сам спан завершает <code>end()</code>. Запись статуса и ошибки опущена в сокращённом примере.</p>
-<p>Фильтр сейчас привязан к одному маршруту. Если подключить его к другому маршруту, <code>chain.doFilter(req, res)</code> сохранит тот же контракт. Меняться будут выбранный контроллер и его аргументы. Для общего фильтра имя спана берём из реального метода HTTP и сопоставленного шаблона. <a href="03-http-sequence.html">Где Spring ставит общую обёртку</a></p>
+<p>Сравним три действия в нижней таблице. В этом примере мы сами пишем и регистрируем фильтр. Spring Boot может автоматически зарегистрировать готовый фильтр для той же Servlet-цепочки. Там те же действия выполняет Micrometer Tracing через события наблюдения. <a href="03-http-sequence.html">Как Spring Boot подключает обёртку</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/languages/java/api/">OpenTelemetry Java API. Спаны и контекст</a></li>

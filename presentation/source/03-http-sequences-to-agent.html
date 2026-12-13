@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-to-agent.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как поставить одну обёртку в разных сервисах?</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequence.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-with-agent.html">Далее →</a>
+    <span class="position">9 / 26</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как поставить одну обёртку в разных сервисах?</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-to-agent.drawio.png" alt="Ответ на вопрос об общей обёртке. Библиотека правил описывает сигнатуру метода и Advice. JVM запускает Java Agent через -javaagent. При загрузке класса Byte Buddy добавляет вызовы Advice. На каждом HTTP-запросе Advice открывает и завершает спан."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>5:00–5:18</span></summary>
+    <h2>Резюме</h2>
+<p>Мы знаем, какие вызовы оборачивать для HTTP-спана. Например, Tomcat принимает разные маршруты через <code>CoyoteAdapter.service(Request, Response)</code>, где доступны запрос и ответ. Соберём библиотеку правил, в которой для каждого поддерживаемого метода есть признаки для поиска и код перехвата. JVM запускает Java Agent через <code>-javaagent</code>. При загрузке подходящего класса Byte Buddy добавляет вызовы Advice вокруг метода.</p>
+    <h2>Заметки докладчика</h2>
+<p>Начните с вопроса из заголовка. В ручном фильтре мы сами добавили код до и после вызова. Вернитесь к общей для предыдущих диаграмм стрелке <code>Http11Processor → CoyoteAdapter.service(req, res)</code>. Здесь уже есть нужные аргументы. Можно один раз описать, как узнать этот метод и что сделать на его входе и выходе.</p>
+<ul>
+<li><p><strong>Библиотека правил.</strong> В OpenTelemetry Java Agent это модули инструментации для поддерживаемых библиотек и версий. Правило выбирает класс, имя метода и типы аргументов. Связанный с ним <code>Advice</code> получает нужные аргументы и вызывает код трассировки.</p>
+</li>
+<li><p><strong>Java Agent.</strong> Опция запуска поручает JVM загрузить JAR агента и вызвать его <code>premain</code> до старта приложения. Агент регистрирует трансформер классов. Пример команды, если оба JAR лежат в текущей папке.</p>
+<pre><code class="language-powershell">java -javaagent:opentelemetry-javaagent.jar -jar petclinic-visits-service.jar
+</code></pre>
+</li>
+<li><p><strong>Byte Buddy.</strong> Библиотека работает с байткодом класса. При совпадении с правилом она добавляет вызовы Advice в метод. На запросе входной Advice извлекает контекст и открывает спан. При выходе Advice читает результат обработки и завершает спан.</p>
+</li>
+</ul>
+<p>Теперь разделим два момента. Сначала JVM запускает агент и Byte Buddy добавляет перехватчик при загрузке класса. Затем этот Advice выполняется при каждом вызове метода. <a href="03-http-sequences-with-agent.html">Что происходит при запуске JVM и при вызове метода</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/extensions/">OpenTelemetry Java Agent. Модули, правила сопоставления и Advice</a></li>
+<li><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/package-summary.html">Java Instrumentation. Запуск агента из командной строки</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java">OpenTelemetry. Правило выбора метода Tomcat</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

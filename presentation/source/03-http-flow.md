@@ -3,20 +3,22 @@ role: "Исходная последовательность HTTP-запроса
 slide: "03a"
 section: "Сигналы"
 duration_seconds: 18
-message: "Выбираем точку оборачивания по доступным данным. Spring MVC видит аргументы и результат read(), Servlet-фильтр видит запрос и HTTP-ответ."
+message: "Сначала Tomcat вызывает CoyoteAdapter.service(Request, Response). Глубже в цепочке фильтр видит HTTP-запрос и ответ, а Spring MVC видит аргументы и результат read()."
 ---
 
 # Где обернуть вызов read()
 
 ## Резюме
 
-Spring MVC вызывает `read(petIds)` и получает `Visits`. Servlet-фильтр оборачивает `chain.doFilter()`, внутри которого выполняются и контроллер, и сериализация. До вызова цепочки фильтр может прочитать HTTP-запрос, а после возврата — статус ответа.
+В Tomcat `Http11Processor` вызывает `CoyoteAdapter.service(Request, Response)`, и запрос входит в цепочку контейнера. Дальше Spring MVC вызывает `read(petIds)` и получает `Visits`. Servlet-фильтр оборачивает `chain.doFilter()`, внутри которого выполняются и контроллер, и сериализация.
 
 ## Слайд
 
-![Слева ход запроса без трассировки. Справа внутри chain.doFilter показан исходный read() из VisitResource.java. После возврата из цепочки JSON уже записан.](./03-http-flow.drawio.png)
+![Слева ход запроса без трассировки. Http11Processor вызывает CoyoteAdapter.service(req, res), после чего Tomcat выполняет цепочку фильтров. Справа исходный read() из VisitResource.java.](./03-http-flow.drawio.png)
 
 ## Заметки докладчика
+
+Начните с голубой стрелки. `Http11Processor` разбирает HTTP/1.1 и вызывает `getAdapter().service(request, response)`. Здесь работает `org.apache.catalina.connector.CoyoteAdapter`, внутренний Java-класс Tomcat. Он получает `org.apache.coyote.Request` и `org.apache.coyote.Response` и передаёт запрос в конвейер контейнера. Стрелка к фильтрам сворачивает промежуточные вызовы Tomcat. Этот же вход увидим в каждом следующем варианте.
 
 Проследите зелёные стрелки. Spring MVC получает `petIds` из запроса, передаёт их в `read()` и забирает `Visits`. Здесь можно перехватить Java-аргументы, возвращаемое значение или исключение. Затем Spring MVC сериализует результат. На синхронном пути управление вернётся в фильтр после обеих операций, и фильтр прочитает статус ответа. Справа раскрыт вызов `chain.doFilter()`. На следующих слайдах знаком `+` отмечены строки инструментации.
 
@@ -25,3 +27,5 @@ Spring MVC вызывает `read(petIds)` и получает `Visits`. Servlet
 ## Источники
 
 - [Spring PetClinic. Исходный метод VisitResource.read](https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70)
+- [Apache Tomcat. Вызов адаптера в Http11Processor](https://github.com/apache/tomcat/blob/10.1.x/java/org/apache/coyote/http11/Http11Processor.java)
+- [Apache Tomcat. Реализация CoyoteAdapter.service](https://github.com/apache/tomcat/blob/10.1.x/java/org/apache/catalina/connector/CoyoteAdapter.java)

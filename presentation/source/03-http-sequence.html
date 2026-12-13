@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Разные контроллеры проходят через один фильтр</title>
+  <title>Spring Boot подключает готовую обёртку</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -13,18 +13,18 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-manual-sequence.html">← Назад</a>
-    <a rel="next" href="03-http-server-agent.html">Далее →</a>
-    <span class="position">8 / 24</span>
+    <a rel="next" href="03-http-sequences-to-agent.html">Далее →</a>
+    <span class="position">8 / 26</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Разные контроллеры проходят через один фильтр</h1>
+<h1>Spring Boot подключает готовую обёртку</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-sequence.drawio.png" alt="Слева события onStart и onStop. Справа фильтр Spring оборачивает FilterChain.doFilter(ServletRequest, ServletResponse) с помощью Observation. Разные методы контроллеров проходят через эту цепочку."></p>
+<p><img src="./03-http-sequence.drawio.png" alt="Http11Processor вызывает CoyoteAdapter.service(req, res). Spring Boot регистрирует ServerHttpObservationFilter. Таблица связывает startSpan, makeCurrent и end ручного фильтра с onStart, openScope и onStop в Spring."></p>
         </div>
       </div>
     </article>
@@ -32,11 +32,11 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>4:42–5:00</span></summary>
     <h2>Резюме</h2>
-<p><code>VisitResource.read(petIds)</code> и <code>VisitResource.create(...)</code> выполняются внутри одной HTTP-цепочки. Spring подключает фильтр вокруг <code>FilterChain.doFilter(ServletRequest, ServletResponse)</code>. Через <code>Observation</code> Micrometer открывает и завершает спаны для запросов, которые проходят через фильтр.</p>
+<p>При включённой автоконфигурации Servlet-наблюдений Spring Boot регистрирует <code>ServerHttpObservationFilter</code>. Фильтр оборачивает тот же <code>chain.doFilter()</code>, что и в ручном примере. При настроенном Micrometer Tracing спан открывается на <code>onStart()</code>, становится текущим в <code>openScope()</code> и завершается на <code>onStop()</code>.</p>
     <h2>Заметки докладчика</h2>
-<p>Сравните строки со знаком <code>+</code> с ручным фильтром. Куда исчез <code>startSpan()</code>? При автоконфигурации Spring MVC с Actuator фильтр <code>ServerHttpObservationFilter</code> работает с реестром наблюдений. При настроенном Micrometer Tracing в реестре есть обработчик входящих запросов <code>PropagatingReceiverTracingObservationHandler</code>. Само наличие фильтра ещё не гарантирует трассировку.</p>
+<p>Пройдите слева направо по нижней таблице. В ручной версии мы явно вызываем <code>startSpan()</code>, <code>makeCurrent()</code> и <code>end()</code>. В варианте с Spring MVC и Actuator Spring Boot регистрирует фильтр, а настроенный Micrometer Tracing подключает к реестру наблюдений обработчик входящих запросов <code>PropagatingReceiverTracingObservationHandler</code>. В таблице показаны соответствующие этапы работы со спаном.</p>
 <p>На первом входе <code>createOrFetchObservation</code> создаёт и запускает наблюдение. Реестр уведомляет обработчик через <code>onStart</code>. Тот извлекает контекст и открывает серверный спан. Внутри <code>openScope()</code> он доступен контроллеру. После записи JSON фильтр вызывает <code>stop()</code>, и обработчик получает <code>onStop</code>. На схеме успешный синхронный путь, имена переменных сокращены.</p>
-<p>Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит контракт, через который доступны запрос и ответ. Tomcat тоже имеет общий метод, через который эти запросы входят в контейнер. Если заранее записать его сигнатуру и код обёртки, агент сможет подключить её при загрузке класса. <a href="03-http-server-agent.html">Правило агента для Tomcat</a></p>
+<p>Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит свой контракт, а в начале диаграммы останется тот же <code>CoyoteAdapter.service(req, res)</code>. Сам адаптер уже получает запрос и ответ. Как один раз описать обёртку и подключать её в сервисах с поддерживаемой версией Tomcat? <a href="03-http-sequences-to-agent.html">Вопрос и ответ про переход к агенту</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.spring.io/spring-framework/reference/integration/observability.html">Spring Framework. HTTP-наблюдения в Servlet-приложениях</a></li>

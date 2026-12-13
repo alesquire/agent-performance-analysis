@@ -12,9 +12,9 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequence.html">← Назад</a>
+    <a rel="prev" href="03-http-sequences-with-agent.html">← Назад</a>
     <a rel="next" href="04-context.html">Далее →</a>
-    <span class="position">9 / 24</span>
+    <span class="position">11 / 26</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -24,17 +24,17 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-server-agent.drawio.png" alt="Слева последовательность HTTP-вызова после установки Advice. Справа правило агента выбирает CoyoteAdapter.service(Request, Response), а псевдокод показывает, где добавляются onEnter и stopSpan и какие аргументы они получают."></p>
+<p><img src="./03-http-server-agent.drawio.png" alt="Слева Http11Processor вызывает тот же CoyoteAdapter.service(req, res). Адаптер выполняет onEnter до цепочки фильтров и stopSpan при выходе. Справа правило выбора метода и псевдокод встроенных вызовов."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>5:00–5:18</span></summary>
+    <summary>Материалы докладчика <span>5:36–5:54</span></summary>
     <h2>Резюме</h2>
 <p>Для разных HTTP-маршрутов Tomcat вызывает один <code>CoyoteAdapter.service(Request, Response)</code>. В библиотеке инструментаций OpenTelemetry модуль Tomcat хранит правило выбора этого класса и метода и код перехвата. При загрузке подходящего класса Byte Buddy добавляет вызовы Advice. Перехватчик получает запрос и ответ через аргументы метода.</p>
     <h2>Заметки докладчика</h2>
-<p>В ручном фильтре мы сами выбрали момент до и после <code>chain.doFilter()</code>. Автоматизация начинается с повторяемой точки вызова. В этом примере разные контроллеры вызываются глубже в стеке, а общий вход Tomcat уже получает <code>Request</code> и <code>Response</code>. Для этого входа авторы модуля один раз описали, какой метод искать и что извлекать из его аргументов. Аналогичные правила и перехватчики собираются в библиотеке инструментирования для поддерживаемых серверов и фреймворков.</p>
+<p>В ручном фильтре мы сами выбрали момент до и после <code>chain.doFilter()</code>. В примере с агентом перехватываем знакомый вызов <code>CoyoteAdapter.service(req, res)</code> раньше в стеке. Для этого входа авторы модуля один раз описали, какой метод искать и что извлекать из его аргументов. Аналогичные правила и перехватчики собираются в библиотеке инструментирования для поддерживаемых серверов и фреймворков.</p>
 <p>При запуске с <code>-javaagent</code> агент регистрирует трансформер. Когда JVM загружает <code>org.apache.catalina.connector.CoyoteAdapter</code>, правило проверяет публичный <code>service</code> и типы двух аргументов <code>org.apache.coyote.Request</code> и <code>org.apache.coyote.Response</code>. Byte Buddy добавляет вызовы Advice. У других контейнеров и версий правила могут выбирать другие точки.</p>
 <p>На каждом запросе <code>onEnter</code> получает оба аргумента, проверяет <code>shouldStart</code> и при необходимости открывает спан. Код Tomcat запускает цепочку, внутри которой Spring MVC вызывает <code>read()</code>. На выходе <code>stopSpan</code> получает ответ, сохранённый контекст и возможное исключение. Для синхронного запроса этот путь даёт HTTP-метод, входной контекст и статус ответа. Конкретный маршрут дополняет отдельная интеграция со Spring MVC. <a href="04-context.html">Как спан связывается с Gateway</a></p>
     <h2>Источники</h2>
