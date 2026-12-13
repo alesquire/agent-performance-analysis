@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>HTTP-трассировка в Spring Boot</title>
+  <title>Как Spring Boot и Micrometer добавляют спан</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,11 +20,11 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>HTTP-трассировка в Spring Boot</h1>
+<h1>Как Spring Boot и Micrometer добавляют спан</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-sequence.drawio.png" alt="Слева диаграмма запроса с трассировкой Spring Boot. Tomcat вызывает фильтр, Micrometer открывает спан, Spring MVC выполняет пользовательский метод. Справа сокращённый код ServerHttpObservationFilter для синхронного пути."></p>
+<p><img src="./03-http-sequence.drawio.png" alt="Слева события onStart и onStop. Справа фильтр Spring добавляет создание Observation, openScope и stop вокруг цепочки с исходным read()."></p>
         </div>
       </div>
     </article>
@@ -32,18 +32,17 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>4:09–4:27</span></summary>
     <h2>Резюме</h2>
-<p>В варианте Spring Boot Servlet-фильтр открывает наблюдение до вызова контроллера и закрывает после возвращения из цепочки. Внутри неё Spring MVC вызывает <code>VisitResource.read()</code>.</p>
+<p>Фильтр Spring управляет <code>Observation</code>. Обработчик Micrometer Tracing открывает и завершает спан по событиям наблюдения.</p>
     <h2>Заметки докладчика</h2>
-<p>Показан успешный синхронный запрос к <code>GET /pets/visits</code>. На входе Tomcat запускает цепочку фильтров. <code>ServerHttpObservationFilter</code> начинает наблюдение. Обработчик Micrometer Tracing извлекает родителя из входящего <code>traceparent</code> и открывает серверный спан. Фильтр затем вызывает <code>chain.doFilter(...)</code>. Стрелка к <code>DispatcherServlet</code> сворачивает остальные фильтры цепочки.</p>
-<p>Spring MVC сопоставляет маршрут, передаёт <code>petIds</code> пользовательскому методу и сериализует возвращённый <code>Visits</code> в JSON. Справа сокращённый фрагмент <code>ServerHttpObservationFilter</code> для успешного синхронного пути. <code>createOrFetchObservation()</code> запускает наблюдение при его создании. <code>observation.stop()</code> завершает его при выходе.</p>
-<p>Когда цепочка возвращается, наблюдение имеет доступ к HTTP-статусу, и обработчик трассировки завершает спан. Последняя стрелка показывает ответ с точки зрения Gateway. Схема не задаёт точный момент записи сетевых байтов относительно выхода из фильтра.</p>
-<p>При подключённых Actuator и Micrometer Tracing Spring Boot регистрирует HTTP-фильтр. Сравнить с <a href="03-http-manual-sequence.html">ручным Servlet-фильтром</a>, где вызовы API прописаны в нашем коде. Далее тот же запрос обработает <a href="03-http-server-agent.html">Java Agent с Byte Buddy</a>.</p>
+<p>Сравните строки со знаком <code>+</code> с ручным фильтром. Куда исчез <code>startSpan()</code>? При автоконфигурации Spring MVC с Actuator фильтр <code>ServerHttpObservationFilter</code> работает с реестром наблюдений. При настроенном Micrometer Tracing в реестре есть обработчик входящих запросов <code>PropagatingReceiverTracingObservationHandler</code>. Само наличие фильтра ещё не гарантирует трассировку.</p>
+<p>На первом входе <code>createOrFetchObservation</code> создаёт и запускает наблюдение. Реестр уведомляет обработчик через <code>onStart</code>. Тот извлекает контекст и открывает серверный спан. Внутри <code>openScope()</code> он доступен контроллеру. После записи JSON фильтр вызывает <code>stop()</code>, и обработчик получает <code>onStop</code>. На схеме успешный синхронный путь, имена переменных сокращены. <a href="03-http-server-agent.html">Теперь подключим агент</a>.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.spring.io/spring-framework/reference/integration/observability.html">Spring Framework. HTTP-наблюдения в Servlet-приложениях</a></li>
 <li><a href="https://github.com/spring-projects/spring-framework/blob/v6.2.0/spring-web/src/main/java/org/springframework/web/filter/ServerHttpObservationFilter.java#L95-L146">Spring Framework 6.2.0. Код ServerHttpObservationFilter</a></li>
 <li><a href="https://docs.spring.io/spring-boot/3.5/reference/actuator/tracing.html">Spring Boot. Micrometer Tracing</a></li>
 <li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">Spring PetClinic. Вызов репозитория из VisitResource</a></li>
+<li><a href="https://docs.micrometer.io/tracing/reference/configuring.html">Micrometer Tracing. Регистрация обработчиков Observation</a></li>
 </ul>
   </details>
 </main>

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>HTTP-трассировка через Java Agent</title>
+  <title>Как Java Agent меняет байткод Tomcat</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,11 +20,11 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>HTTP-трассировка через Java Agent</h1>
+<h1>Как Java Agent меняет байткод Tomcat</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-server-agent.drawio.png" alt="Слева последовательность GET /pets/visits с Java Agent. Входной и выходной Advice окружают обработчик Spring MVC. Справа схема кода Advice с вызовами Instrumenter.start и Instrumenter.end."></p>
+<p><img src="./03-http-server-agent.drawio.png" alt="Слева вызовы Advice. Справа в псевдокоде CoyoteAdapter.service добавлены onEnter и stopSpan вокруг вызова цепочки Tomcat. Исходный read() остаётся прежним."></p>
         </div>
       </div>
     </article>
@@ -32,16 +32,18 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>4:27–4:45</span></summary>
     <h2>Резюме</h2>
-<p>При запуске с <code>-javaagent</code> Byte Buddy добавляет обработчики входа и выхода в поддерживаемый серверный код. Встроенный в агент SDK открывает и закрывает серверный спан вокруг обработки запроса.</p>
+<p>В Tomcat 10 агент встраивает вызовы <code>onEnter()</code> и <code>stopSpan()</code> в метод <code>CoyoteAdapter.service()</code>.</p>
     <h2>Заметки докладчика</h2>
-<p>Агент выбирает поддерживаемые классы серверной инфраструктуры Tomcat и добавляет Advice через Byte Buddy. Дорожка Advice показывает встроенный в серверный байткод код, а стрелки от Tomcat обозначают точки выполнения на входе и выходе. Входной обработчик вызывает <code>Instrumenter.start()</code> и делает контекст текущим. На успешном синхронном пути обработчик выхода передаёт результат в <code>Instrumenter.end()</code>.</p>
-<p>После входного Advice Tomcat продолжает обычную обработку запроса через Servlet-цепочку. Spring MVC сообщает шаблон маршрута для имени HTTP-спана и вызывает <code>VisitResource.read()</code>. Справа схематичный фрагмент Advice. Передача аргументов и сохранение контекста между входом и выходом сокращены.</p>
-<p>Варианты показаны как альтернативы для одного запроса. В Spring вход и выход обрабатывает фильтр, у Java Agent — встроенные обработчики серверного кода. Точные точки перехвата зависят от контейнера и версии агента.</p>
+<p>При запуске с <code>-javaagent</code> агент регистрирует трансформер. При загрузке класса правило выбирает <code>org.apache.catalina.connector.CoyoteAdapter</code> и публичный метод <code>service(Request, Response)</code>. Byte Buddy добавляет вызовы Advice. Исходники Tomcat и PetClinic остаются прежними.</p>
+<p>При каждом подходящем запросе <code>onEnter</code> проверяет <code>shouldStart</code>. Если спан нужен, код агента открывает его и сохраняет контекст и область действия в <code>AdviceScope</code>. Белая строка передаёт управление цепочке Tomcat. Зелёным раскрыт вызов <code>read()</code> глубже в стеке. При выходе Byte Buddy передаёт сохранённое состояние и возможное исключение в <code>stopSpan</code>. Справа псевдокод синхронного пути. Дорожка Advice обозначает вызовы внутри Tomcat.</p>
+<p>Это альтернативы для одного HTTP-спана. Свой фильтр мы регистрировали сами, фильтр Spring подключила автоконфигурация, а агент изменил байткод контейнера. Как этот спан связывается с Gateway? <a href="04-context.html">Посмотрим на контекст</a>.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">OpenTelemetry Java Agent. Поддерживаемые серверы и фреймворки</a></li>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/extensions/">OpenTelemetry Java Agent. Byte Buddy Advice</a></li>
 <li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/docs/contributing/using-instrumenter-api.md">OpenTelemetry. Instrumenter API</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java">Правила выбора класса и метода Tomcat</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java">Tomcat 10. Реализация Advice</a></li>
 </ul>
   </details>
 </main>

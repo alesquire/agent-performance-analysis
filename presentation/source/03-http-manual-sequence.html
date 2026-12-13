@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>HTTP-трассировка вручную</title>
+  <title>Как мы добавляем спан в Servlet-фильтре</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,11 +20,11 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>HTTP-трассировка вручную</h1>
+<h1>Как мы добавляем спан в Servlet-фильтре</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-manual-sequence.drawio.png" alt="Слева запрос GET /pets/visits с новым фильтром перед Spring MVC. Справа регистрация фильтра при запуске и его код на каждый запрос. Вызов chain.doFilter передаёт управление в прежнюю цепочку, которая вызывает VisitResource.read."></p>
+<p><img src="./03-http-manual-sequence.drawio.png" alt="Слева последовательность вызовов. Справа вокруг chain.doFilter добавлены извлечение контекста, startSpan, makeCurrent и end. Зелёным показан исходный read()."></p>
         </div>
       </div>
     </article>
@@ -32,10 +32,10 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>3:51–4:09</span></summary>
     <h2>Резюме</h2>
-<p>При запуске регистрируем свой Servlet-фильтр для <code>/pets/visits</code>. Он открывает серверный спан, вызывает <code>chain.doFilter(...)</code> и завершает спан при выходе. Spring MVC вызывает тот же <code>VisitResource.read()</code>, что и <a href="03-http-flow.html">до подключения трассировки</a>.</p>
+<p>В своём фильтре вызываем <code>startSpan()</code>, делаем спан текущим и завершаем его в <code>finally</code>.</p>
     <h2>Заметки докладчика</h2>
-<p>В верхней части правой колонки показана регистрация при инициализации Servlet-контейнера, например из <code>ServletContextInitializer</code>. <code>filter</code> — экземпляр нашего фильтра. Сопоставление с <code>/pets/visits</code> ставит его в цепочку этого запроса перед объявленными фильтрами. В нижней части показано выполнение фильтра на запросе. <code>propagator</code> читает W3C Trace Context, а <code>HTTP_HEADERS</code> — адаптер чтения заголовков Servlet-запроса. Цепочка передаёт запрос в <code>DispatcherServlet</code>. После её возврата фильтр читает статус ответа, а <code>span.end()</code> вызывается в <code>finally</code>. На схеме показан успешный синхронный запрос.</p>
-<p>Зелёная стрелка <code>chain.doFilter(...)</code> показывает передачу запроса из фильтра в обычную Servlet-цепочку. Следующая зелёная стрелка <code>read(petIds)</code> показывает вызов <code>public Visits read(...)</code> из Spring MVC к <code>VisitResource</code>. Вариант <a href="03-http-sequence.html">Spring Boot</a> вызывает этот же метод.</p>
+<p>При запуске регистрируем Servlet-фильтр для <code>/pets/visits</code>. На запросе <code>propagator.extract</code> читает родительский контекст из заголовков через адаптер <code>HTTP_HEADERS</code>. С валидным <code>traceparent</code> новый серверный спан продолжает трейс Gateway.</p>
+<p>Белая строка запускает прежнюю цепочку. Зелёным показан тот же метод <code>read()</code> из контроллера. Пока открыт <code>Scope</code>, инструментированный код ниже по стеку может найти текущий спан. Закрытие <code>Scope</code> восстанавливает предыдущий контекст. Сам спан завершает <code>end()</code>. Пример сокращён, запись статуса и ошибки опущена. <a href="03-http-sequence.html">Что из этого сделает Spring?</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/languages/java/api/">OpenTelemetry Java API. Спаны и контекст</a></li>

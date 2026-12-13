@@ -1,0 +1,185 @@
+import { access, readdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const sourceDirectory = new URL('../source/', import.meta.url);
+
+async function loadMarked() {
+  try {
+    return await import('marked');
+  } catch (error) {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+    const pointer = join(homedir(), '.cache', 'codex-runtimes', 'codex-primary-runtime', 'selected-framework');
+    try {
+      const runtime = (await readFile(pointer, 'utf8')).trim();
+      const entry = join(runtime, 'dependencies', 'node', 'node_modules', 'marked', 'lib', 'marked.esm.js');
+      const bundled = await readFile(entry);
+      return await import('data:text/javascript;base64,' + bundled.toString('base64'));
+    } catch (cause) {
+      throw new Error('Для сборки установите Marked по инструкции из README.md.', { cause });
+    }
+  }
+}
+
+function escapeHtml(text) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
+const { Marked } = await loadMarked();
+const markdown = new Marked({
+  renderer: {
+    html({ text }) {
+      return escapeHtml(text);
+    },
+  },
+});
+
+function parseSlide(file, source, cover) {
+  const frontMatter = source.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+  if (!frontMatter) throw new Error(file + ': требуется front matter');
+  const duration = Number(frontMatter[1].match(/^duration_seconds:\s*(\d+)\s*$/m)?.[1]);
+  const section = frontMatter[1].match(/^section: *"([^"\r\n]+)" *$/m)?.[1];
+  if (!Number.isSafeInteger(duration) || duration < 1 || !section) {
+    throw new Error(file + ': проверьте duration_seconds и section');
+  }
+
+  const tokens = markdown.lexer(source.slice(frontMatter[0].length));
+  const title = tokens.find((token) => token.type !== 'space');
+  if (title?.type !== 'heading' || title.depth !== 1) {
+    throw new Error(file + ': требуется заголовок первого уровня');
+  }
+  const sections = new Map();
+  let current;
+  for (const token of tokens.slice(tokens.indexOf(title) + 1)) {
+    if (token.type === 'heading' && token.depth === 2) {
+      if (sections.has(token.text)) throw new Error(file + ': повтор заголовка ' + token.text);
+      sections.set(token.text, []);
+      current = sections.get(token.text);
+    } else if (current) {
+      current.push(token);
+    } else if (token.type !== 'space') {
+      throw new Error(file + ': поместите текст после заголовка раздела');
+    }
+  }
+
+  const body = sections.get('Слайд') ?? [];
+  if (!cover && !body.some((token) => token.type !== 'space')) throw new Error(file + ': раздел «Слайд» пуст');
+  const visuals = sections.get('Визуал') ?? [];
+  const figures = visuals.filter(isStandaloneImage);
+  return {
+    file,
+    output: file.replace(/\.md$/, '.html'),
+    title,
+    section,
+    duration,
+    body,
+    figures,
+    details: [...sections].filter(([name]) => name !== 'Слайд').map(([name, content]) => [
+      name, name === 'Визуал' ? content.filter((token) => !isStandaloneImage(token)) : content,
+    ]),
+  };
+}
+
+function isStandaloneImage(token) {
+  return token.type === 'paragraph' && token.tokens.length === 1 && token.tokens[0].type === 'image';
+}
+
+async function resolveLinks(slide, slideLinks) {
+  const source = new URL(slide.file, sourceDirectory);
+  const localTargets = new Set();
+  markdown.walkTokens([slide.title, ...slide.body, ...slide.figures, ...slide.details.flatMap(([, content]) => content)], (token) => {
+    if (token.type !== 'link' && token.type !== 'image') return;
+    const href = token.href.trim();
+    if (href.startsWith('#')) return;
+    if (/^(https?:|mailto:)/i.test(href)) {
+      if (token.type === 'image') throw new Error(slide.file + ': сохраните изображение в репозитории');
+      return;
+    }
+    if (/^(?:[a-z][a-z0-9+.-]*:|[\\/])/i.test(href)) {
+      throw new Error(slide.file + ': требуется относительный путь: ' + href);
+    }
+
+    const target = new URL(href, source);
+    const localFile = new URL(target);
+    localFile.hash = '';
+    localFile.search = '';
+    const slideLink = token.type === 'link' && slideLinks.get(localFile.href);
+    if (slideLink) token.href = slideLink + target.search + target.hash;
+    localTargets.add(localFile);
+  });
+  for (const target of localTargets) {
+    try {
+      await access(target);
+    } catch (cause) {
+      throw new Error(slide.file + ': путь не найден: ' + fileURLToPath(target), { cause });
+    }
+  }
+}
+
+function clock(seconds) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function renderPage(slide, index, slides) {
+  const previous = slides[index - 1];
+  const next = slides[index + 1];
+  const cover = index === 0;
+  const title = markdown.parser([slide.title]);
+  const body = markdown.parser(slide.body);
+  const figures = slide.figures.map((figure) => '<figure>' + markdown.parser([figure]) + '</figure>').join('\n');
+  const slideBody = body || figures ? '      <div class="slide-body' + (figures ? ' with-figure' : '') + '">\n'
+    + '        <div class="copy">\n' + body + '        </div>\n'
+    + (figures ? '        <div class="figures">\n' + figures + '\n        </div>\n' : '')
+    + '      </div>\n' : '';
+  const details = slide.details.filter(([, tokens]) => tokens.some((token) => token.type !== 'space'))
+    .map(([name, tokens]) => '    <h2>' + escapeHtml(name) + '</h2>\n' + markdown.parser(tokens)).join('');
+  const contents = cover ? '<section id="contents" class="contents" aria-labelledby="contents-title">\n'
+    + '  <h2 id="contents-title">Содержание</h2>\n  <ol>\n'
+    + slides.map((entry) => '    <li><a href="' + entry.output + '">' + escapeHtml(entry.title.text)
+      + '</a><span> ' + clock(entry.start) + '–' + clock(entry.start + entry.duration) + '</span></li>').join('\n')
+    + '\n  </ol>\n</section>\n' : '';
+  const navigation = [
+    '<a href="' + slides[0].output + '#contents">Содержание</a>',
+    previous ? '<a rel="prev" href="' + previous.output + '">← Назад</a>' : '',
+    next ? '<a rel="next" href="' + next.output + '">Далее →</a>' : '',
+  ].filter(Boolean).join('\n    ');
+
+  return '<!doctype html>\n'
+    + '<!-- Сгенерировано из ' + slide.file + ' -->\n'
+    + '<html lang="ru">\n<head>\n'
+    + '  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+    + '  <meta name="description" content="Слайд доклада о наблюдаемости Java">\n'
+    + '  <title>' + escapeHtml(slide.title.text) + '</title>\n'
+    + '  <link rel="stylesheet" href="../renderer/slides.css">\n'
+    + '</head>\n<body>\n<main class="page">\n'
+    + '  <nav class="navigation" aria-label="Навигация по слайдам">\n    ' + navigation
+    + '\n    <span class="position">' + (index + 1) + ' / ' + slides.length + '</span>\n  </nav>\n'
+    + '  <div class="frame">\n    <article class="slide' + (cover ? ' cover' : '') + '">\n'
+    + '      <header class="slide-header">\n'
+    + (cover ? '' : '        <p class="section">' + escapeHtml(slide.section) + '</p>\n')
+    + title + '      </header>\n'
+    + slideBody + '    </article>\n  </div>\n'
+    + (details ? '  <details class="speaker">\n    <summary>Материалы докладчика <span>' + clock(slide.start)
+      + '–' + clock(slide.start + slide.duration) + '</span></summary>\n' + details + '  </details>\n' : '')
+    + contents + '</main>\n</body>\n</html>\n';
+}
+
+const files = (await readdir(sourceDirectory)).filter((file) => /^\d{2}-[a-z0-9-]+\.md$/.test(file)).sort();
+if (files.length === 0) throw new Error('В presentation/source нет Markdown-слайдов');
+const slides = await Promise.all(files.map(async (file, index) => {
+  const source = await readFile(new URL(file, sourceDirectory), 'utf8');
+  return parseSlide(file, source, index === 0);
+}));
+const slideLinks = new Map(slides.map((slide) => [new URL(slide.file, sourceDirectory).href, slide.output]));
+await Promise.all(slides.map((slide) => resolveLinks(slide, slideLinks)));
+
+let elapsed = 0;
+for (const slide of slides) {
+  slide.start = elapsed;
+  elapsed += slide.duration;
+}
+const pages = slides.map((slide, index) => renderPage(slide, index, slides));
+await Promise.all(slides.map((slide, index) => writeFile(new URL(slide.output, sourceDirectory), pages[index], 'utf8')));
+console.log('HTML: ' + slides.length + ' слайдов, ' + clock(elapsed) + ' · ' + fileURLToPath(sourceDirectory));

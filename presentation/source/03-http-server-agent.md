@@ -3,29 +3,31 @@ role: "Последовательность HTTP-запроса с OpenTelemetry
 slide: "03d"
 section: "Сигналы"
 duration_seconds: 18
-message: "Агент вставляет обработчики в серверный байткод и использует свой SDK."
+message: "В Tomcat 10 агент встраивает вызовы onEnter() и stopSpan() в метод CoyoteAdapter.service()."
 ---
 
-# HTTP-трассировка через Java Agent
+# Как Java Agent меняет байткод Tomcat
 
 ## Резюме
 
-При запуске с `-javaagent` Byte Buddy добавляет обработчики входа и выхода в поддерживаемый серверный код. Встроенный в агент SDK открывает и закрывает серверный спан вокруг обработки запроса.
+В Tomcat 10 агент встраивает вызовы `onEnter()` и `stopSpan()` в метод `CoyoteAdapter.service()`.
 
 ## Слайд
 
-![Слева последовательность GET /pets/visits с Java Agent. Входной и выходной Advice окружают обработчик Spring MVC. Справа схема кода Advice с вызовами Instrumenter.start и Instrumenter.end.](./03-http-server-agent.drawio.png)
+![Слева вызовы Advice. Справа в псевдокоде CoyoteAdapter.service добавлены onEnter и stopSpan вокруг вызова цепочки Tomcat. Исходный read() остаётся прежним.](./03-http-server-agent.drawio.png)
 
 ## Заметки докладчика
 
-Агент выбирает поддерживаемые классы серверной инфраструктуры Tomcat и добавляет Advice через Byte Buddy. Дорожка Advice показывает встроенный в серверный байткод код, а стрелки от Tomcat обозначают точки выполнения на входе и выходе. Входной обработчик вызывает `Instrumenter.start()` и делает контекст текущим. На успешном синхронном пути обработчик выхода передаёт результат в `Instrumenter.end()`.
+При запуске с `-javaagent` агент регистрирует трансформер. При загрузке класса правило выбирает `org.apache.catalina.connector.CoyoteAdapter` и публичный метод `service(Request, Response)`. Byte Buddy добавляет вызовы Advice. Исходники Tomcat и PetClinic остаются прежними.
 
-После входного Advice Tomcat продолжает обычную обработку запроса через Servlet-цепочку. Spring MVC сообщает шаблон маршрута для имени HTTP-спана и вызывает `VisitResource.read()`. Справа схематичный фрагмент Advice. Передача аргументов и сохранение контекста между входом и выходом сокращены.
+При каждом подходящем запросе `onEnter` проверяет `shouldStart`. Если спан нужен, код агента открывает его и сохраняет контекст и область действия в `AdviceScope`. Белая строка передаёт управление цепочке Tomcat. Зелёным раскрыт вызов `read()` глубже в стеке. При выходе Byte Buddy передаёт сохранённое состояние и возможное исключение в `stopSpan`. Справа псевдокод синхронного пути. Дорожка Advice обозначает вызовы внутри Tomcat.
 
-Варианты показаны как альтернативы для одного запроса. В Spring вход и выход обрабатывает фильтр, у Java Agent — встроенные обработчики серверного кода. Точные точки перехвата зависят от контейнера и версии агента.
+Это альтернативы для одного HTTP-спана. Свой фильтр мы регистрировали сами, фильтр Spring подключила автоконфигурация, а агент изменил байткод контейнера. Как этот спан связывается с Gateway? [Посмотрим на контекст](04-context.md).
 
 ## Источники
 
 - [OpenTelemetry Java Agent. Поддерживаемые серверы и фреймворки](https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/)
 - [OpenTelemetry Java Agent. Byte Buddy Advice](https://opentelemetry.io/docs/zero-code/java/agent/extensions/)
 - [OpenTelemetry. Instrumenter API](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/docs/contributing/using-instrumenter-api.md)
+- [Правила выбора класса и метода Tomcat](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java)
+- [Tomcat 10. Реализация Advice](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/main/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java)

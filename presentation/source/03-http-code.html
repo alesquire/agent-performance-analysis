@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Исходный код Visits</title>
+  <title>Откуда берутся поля HTTP-спана</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -20,24 +20,36 @@
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Исходный код Visits</h1>
+<h1>Откуда берутся поля HTTP-спана</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-code.drawio.png" alt="Исходный метод VisitResource.read без изменений. GetMapping задаёт путь pets/visits. Метод передаёт petIds в findByPetIdIn и возвращает new Visits."></p>
+<p><img src="./03-http-code.drawio.png" alt="Слева исходный метод VisitResource.read() и пояснения к имени трейсера, traceId, spanId и длительности. Справа два фрагмента OpenTelemetry API. До вызова создаём серверный спан с именем GET. После вызова читаем шаблон Spring MVC, меняем имя на GET /pets/visits, записываем HTTP-код 200 и завершаем спан."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>3:15–3:33</span></summary>
+    <summary>Материалы докладчика <span>2:48–3:33</span></summary>
     <h2>Резюме</h2>
-<p><code>VisitResource.read()</code> принимает идентификаторы питомцев, читает визиты через репозиторий и возвращает <code>Visits</code>.</p>
+<p>Слева исходный <code>VisitResource.read()</code>. Справа два отдельных фрагмента OpenTelemetry API. Код берёт метод из запроса, дополняет имя спана шаблоном маршрута Spring MVC и записывает код ответа. SDK присваивает идентификаторы и фиксирует время начала и окончания спана.</p>
     <h2>Заметки докладчика</h2>
-<p>Показываем точный фрагмент <code>VisitResource.java</code> для <code>GET /pets/visits</code>. Spring MVC извлекает параметры запроса, вызывает <code>read()</code> и сериализует возвращённый <code>Visits</code>. Вызов репозитория приводит к JDBC-операции из трейса <a href="02-span.html">на слайде 02</a>. Сначала покажем <a href="03-http-flow.html">последовательность запроса без трассировки</a>, затем сравним три способа её подключить.</p>
+<ul>
+<li><strong>Имя трейсера.</strong> <code>petclinic.http</code> выбирает автор примера. Это стабильное имя компонента, который записывает спаны. OpenTelemetry хранит его в <code>InstrumentationScope</code>. Имя сервиса <code>visits-service</code> приходит отдельно в атрибуте ресурса <code>service.name</code>.</li>
+<li><strong>Имя спана и HTTP-метод.</strong> <code>request.getMethod()</code> сразу даёт <code>GET</code>. Позже Spring MVC сопоставляет запрос с <code>@GetMapping(&quot;pets/visits&quot;)</code> и сохраняет шаблон <code>/pets/visits</code> в атрибуте запроса. Код читает его после обработки, записывает <code>http.route</code> и вызовом <code>updateName()</code> получает <code>GET /pets/visits</code>. Из запроса <code>GET /pets/visits?petId=8</code> в имя попадёт шаблон маршрута без параметров. Если Spring не нашёл шаблон, спан сохранит имя <code>GET</code>.</li>
+<li><strong>Результат.</strong> Контроллер возвращает объект <code>Visits</code>. После подготовки ответа <code>response.getStatus()</code> даёт HTTP-код, в нашем примере <code>200</code>. Код записывает его числом в <code>http.response.status_code</code>. У статуса OpenTelemetry своё поле. Для успешного HTTP-ответа в примере оно остаётся <code>UNSET</code>.</li>
+<li><strong>Идентификаторы.</strong> Пропагатор извлекает <code>parent</code> из входного <code>traceparent</code>. При <code>startSpan()</code> SDK наследует <code>traceId</code> и связывает новый спан с ID родителя. Без валидного родителя SDK создаёт новый <code>traceId</code>. У нового спана всегда свой <code>spanId</code>. Оба значения можно прочитать через <code>span.getSpanContext()</code>. <code>makeCurrent()</code> делает этот контекст доступным коду ниже по стеку, а <code>scope.close()</code> восстанавливает предыдущий контекст.</li>
+<li><strong>Время.</strong> При этих вызовах SDK фиксирует начало в <code>startSpan()</code> и конец в <code>end()</code>. HTTP-спан Visits занимает 714 мс между отметками 30 и 744 мс на общем таймлайне запроса в 750 мс. Внутри него JDBC-вызов занимает 700 мс. <a href="02-span.html">Таймлайн HTTP-спана</a></li>
+</ul>
+<p>Справа показаны два фрагмента для успешного синхронного запроса. Где в стеке появятся эти вызовы и где обработать исключение? <a href="03-http-flow.html">Путь запроса без трассировки</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">Spring PetClinic. Исходный метод VisitResource.read</a></li>
+<li><a href="https://opentelemetry.io/docs/languages/java/api/#span">OpenTelemetry Java API. Спаны и контекст</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/trace/api/">OpenTelemetry. Имя трейсера, контекст и время спана</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/trace/sdk/#id-generators">OpenTelemetry. Генерация идентификаторов в SDK</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/http/http-spans/">OpenTelemetry. Имя и атрибуты HTTP-спана</a></li>
+<li><a href="https://docs.spring.io/spring-framework/docs/6.2.x/javadoc-api/org/springframework/web/servlet/HandlerMapping.html#BEST_MATCHING_PATTERN_ATTRIBUTE">Spring MVC. Атрибут сопоставленного шаблона</a></li>
 </ul>
   </details>
 </main>
