@@ -1,31 +1,33 @@
 ---
-role: "Инструментация HikariCP через фабрику MetricsTrackerFactory и периодический сбор SDK"
+role: "Подключение OpenTelemetry к HikariCP и опрос PoolStats"
 slide: "06b"
 section: "Автоинструментация"
 duration_seconds: 18
-message: "Агент подключает трекер при настройке пула. Трекер читает состояние при сборе и записывает ожидание при выдаче соединения."
+message: "При создании пула агент регистрирует функцию чтения числа занятых и свободных соединений."
 ---
 
 # Как агент собирает метрики пула HikariCP
 
 ## Резюме
 
-Агент инструментирует `HikariPool.setMetricsTrackerFactory(...)`. При настройке пула Advice подключает OpenTelemetry-трекер. Трекер регистрирует чтение состояния пула при сборе SDK и получает события выдачи соединений.
+Агент инструментирует `HikariPool.setMetricsTrackerFactory(...)`. При создании пула он подключает трекер OpenTelemetry. Через `batchCallback()` трекер регистрирует функцию чтения `PoolStats`.
 
 ## Слайд
 
-![Advice подключает трекер HikariCP. При сборе SDK читает число занятых, свободных соединений и ожидающих потоков. При выдаче соединения трекер записывает время ожидания.](./06-metrics-pool.drawio.png)
+![Advice подставляет фабрику трекеров. При сборе функция агента вызывает getActiveConnections() и getIdleConnections(). Для пула visits агент передаёт 8 занятых и 2 свободных соединения.](./06-metrics-pool.drawio.png)
 
 ## Заметки докладчика
 
-Вызов `setMetricsTrackerFactory(...)` выполняется при создании `HikariPool`. Advice подставляет фабрику с OpenTelemetry-трекером. При сборе метрик зарегистрированный обработчик читает `PoolStats`. Значения `getActiveConnections()` и `getIdleConnections()` идут в `db.client.connection.count` с состояниями `used` и `idle`. `getPendingThreads()` даёт число потоков, ожидающих соединение, для `db.client.connection.pending_requests`.
+При создании `HikariPool` вызывается `setMetricsTrackerFactory(...)`. Входной Advice передаёт фабрику, которая подключает трекер OpenTelemetry. В методе `OpenTelemetryMetricsTrackerFactory.create()` агент получает имя пула и объект `PoolStats` для чтения его состояния.
 
-У событий другая точка записи. Когда HikariCP выдаёт соединение, `recordConnectionAcquiredNanos()` получает время ожидания. Трекер записывает его в гистограмму `db.client.connection.wait_time`. Таймаут вызывает `recordConnectionTimeout()` и увеличивает счётчик. Имена в примере соответствуют настройке `database` с предыдущего слайда.
+На предыдущем слайде мы создали `connections` через `meter.upDownCounterBuilder(...).buildObserver()`. Теперь связываем его с функцией опроса через `meter.batchCallback()`. При каждом сборе SDK вызывает эту функцию. Переменная `stats` указывает на `PoolStats`. В агенте вызовы `Meter` выполняет вспомогательный класс `DbConnectionPoolMetrics` через методы `connections()` и `batchCallback()`.
 
-Если SQL выполняется быстро, а запрос всё равно медленный, проверяем длительность ожидания и число ожидающих потоков. [Как отправить метрики в OpenTelemetry Collector](06-metrics-to-collector.md)
+Значения `getActiveConnections()` и `getIdleConnections()` передаются через `connections.record()` с атрибутами одного пула и разными состояниями. В нашем срезе заняты 8 соединений и свободны 2. Всего открыто 10. У настроенного верхнего предела пула есть своя метрика `db.client.connection.max`.
+
+Для показанных имён в Java Agent 2.31.1 задаём `OTEL_SEMCONV_STABILITY_OPT_IN=database`. [Как отправить метрики в OpenTelemetry Collector](06-metrics-to-collector.md)
 
 ## Источники
 
 - [OpenTelemetry Agent 2.31.1. HikariPoolInstrumentation](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/hikaricp/v3_0/HikariPoolInstrumentation.java)
-- [OpenTelemetry Agent 2.31.1. OpenTelemetryMetricsTrackerFactory](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTrackerFactory.java)
-- [OpenTelemetry Agent 2.31.1. OpenTelemetryMetricsTracker](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTracker.java)
+- [OpenTelemetry Agent 2.31.1. Регистрация функции опроса](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTrackerFactory.java)
+- [OpenTelemetry Agent 2.31.1. Имя инструмента и атрибуты состояний](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api-incubator/src/main/java/io/opentelemetry/instrumentation/api/incubator/semconv/db/DbConnectionPoolMetrics.java)

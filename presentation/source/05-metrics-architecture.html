@@ -5,44 +5,66 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как устроен сбор метрик в Java-приложении</title>
+  <title>Как Java SDK записывает и читает метрики</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="04-context.html">← Назад</a>
-    <a rel="next" href="05-micrometer.html">Далее →</a>
-    <span class="position">22 / 39</span>
+    <a rel="prev" href="05-metric-model.html">← Назад</a>
+    <a rel="next" href="06-metrics-pool.html">Далее →</a>
+    <span class="position">23 / 37</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как устроен сбор метрик в Java-приложении</h1>
+<h1>Как Java SDK записывает и читает метрики</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./05-metrics-architecture.drawio.png" alt="Слева три источника метрик: Java Agent, код приложения и JVM через JMX. В центре хранилище агрегатов OpenTelemetry SDK. Справа PeriodicMetricReader собирает точки, а OTLP-экспортёр отправляет их за пределы процесса в OpenTelemetry Collector."></p>
+<p><img src="./05-metrics-architecture.drawio.png" alt="Получаем Meter и создаём инструменты. После каждого HTTP-запроса приложение увеличивает счётчик. Раз в 30 секунд PeriodicMetricReader запускает сбор. SDK вызывает функции опроса JVM и HikariCP, затем читает MetricStorage через collect(). Стрелка вызова идёт от сборщика к хранилищу. Экспортёр отправляет точки в Collector."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>9:31–9:49</span></summary>
+    <summary>Материалы докладчика <span>9:49–10:07</span></summary>
     <h2>Резюме</h2>
-<p>Внутри приложения OpenTelemetry SDK хранит агрегаты метрик в памяти. Агент и код приложения записывают измерения. Часть показателей JVM поступает из MXBeans при сборе. <code>PeriodicMetricReader</code> забирает точки и передаёт их экспортёру, который отправляет их по OTLP в OpenTelemetry Collector.</p>
+<p>Через <code>Meter</code> создаём счётчик запросов и наблюдатели для JVM и HikariCP. Счётчик получает приращение после каждого запроса. Наблюдатели получают значения при сборе. SDK читает данные из хранилищ <code>MetricStorage</code> и передаёт их экспортёру.</p>
     <h2>Заметки докладчика</h2>
-<p>В центре схемы SDK, который хранит состояние в памяти процесса. Для счётчика это накопленное значение, для гистограммы — число измерений, сумма и распределение по диапазонам. Состояние ведётся отдельно для каждого набора атрибутов.</p>
-<p>Слева три источника. Код агента записывает длительности HTTP- и JDBC-вызовов при их завершении. Код приложения может получить <code>Meter</code> из того же OpenTelemetry и записать собственное измерение, например увеличить счётчик обработанных визитов.</p>
-<p>Для части показателей JVM, например числа потоков, агент регистрирует функцию чтения. Когда SDK собирает метрики, функция читает локальный <code>ThreadMXBean</code> через интерфейс управления JVM и отдаёт текущее значение. Такую метрику можно получить и между HTTP-запросами.</p>
-<p>Справа <code>PeriodicMetricReader</code> запускает сбор по расписанию. SDK вызывает зарегистрированные функции чтения и формирует точки из состояния инструментов. OTLP-экспортёр отправляет точки в Collector за пределами процесса. <a href="05-micrometer.html">Как измерения Java превращаются в метрики</a></p>
+<p><strong>1. Получаем Meter.</strong> При инициализации приложения вызываем <code>openTelemetry.getMeter(&quot;petclinic&quot;)</code> и повторно используем полученный объект. Имя <code>petclinic</code> обозначает источник инструментации. В одном процессе может быть несколько <code>Meter</code>. Например, библиотеки агента получают их под собственными именами.</p>
+<p><strong>2. Создаём инструменты.</strong> Через <code>Meter</code> задаём имя метрики и тип инструмента. Объект, который возвращается в Java, зависит от способа записи.</p>
+<ul>
+<li>Для HTTP метод <code>counterBuilder(...).build()</code> возвращает счётчик <code>LongCounter</code>. Его сохраняем в переменной <code>requests</code>.</li>
+<li>Для CPU и пула <code>buildObserver()</code> возвращает объект для записи наблюдений. В примерах это <code>ObservableDoubleMeasurement</code> для <code>cpu</code> и <code>ObservableLongMeasurement</code> для <code>connections</code>. Через <code>meter.batchCallback()</code> регистрируем функцию, которая при сборе передаст наблюдения этим объектам.</li>
+</ul>
+<p><strong>3. Приложение записывает измерение по событию.</strong> После каждого HTTP-запроса приложение вызывает <code>requests.add(1, attrs)</code>. В <code>attrs</code> входят метод и маршрут. SDK сразу обновляет сумму для этого набора атрибутов. После одного запроса к <code>GET /pets/visits</code> было 12 000, стало 12 001. После 600 запросов получим 12 600, как на <a href="05-metric-model.html">предыдущем слайде</a>. Такие записи повторяются независимо от таймера.</p>
+<p><strong>4. Срабатывает таймер.</strong> В примере <code>OTEL_METRIC_EXPORT_INTERVAL=30000</code> задаёт интервал в миллисекундах. Раз в 30 секунд <code>PeriodicMetricReader</code> запускает сбор. SDK определяет время точек. Для каждого <code>SdkMeter</code> выполняются шаги 5 и 6.</p>
+<p><strong>5. SDK вызывает функции опроса.</strong> Пунктирная стрелка показывает вызов функций агента, зарегистрированных при создании инструментов. Агент получает загрузку CPU через JMX и читает состояние HikariCP. Внутри этих функций <code>record()</code> передаёт текущие значения в SDK. Для CPU это 0,25, то есть 25 %. Для пула <code>visits</code> получаем два ряда по атрибуту состояния — 8 занятых и 2 свободных соединения.</p>
+<p><strong>6. SDK читает хранилища.</strong> Стрелка <code>collect()</code> направлена от сборщика к <code>MetricStorage</code> и показывает направление вызова. Внутри SDK метод <code>SdkMeter.collectAll()</code> вызывает <code>collect()</code> у каждого хранилища после возврата функций опроса. Хранилище возвращает данные сборщику. В них уже учтены накопленные приращения HTTP-счётчика и свежие наблюдения JVM и пула.</p>
+<p><strong>7. Экспортёр отправляет точки.</strong> <code>PeriodicMetricReader</code> передаёт собранные данные экспортёру. Тот отправляет их в OpenTelemetry Collector по OTLP/HTTP.</p>
+<p>Для сравнения CPU и пула на слайде показан общий вариант Java API с <code>buildObserver()</code> и <code>batchCallback()</code>. Модуль CPU в Java Agent 2.31.1 объединяет создание инструмента и регистрацию функции в одном вызове <code>buildWithCallback()</code>. Загрузку процесса он получает через <code>OperatingSystemMXBean.getProcessCpuLoad()</code>.</p>
+<p><a href="06-metrics-pool.html">Как агент собирает метрики пула HikariCP</a></p>
     <h2>Источники</h2>
 <ul>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/api/all/src/main/java/io/opentelemetry/api/OpenTelemetry.java#L92">OpenTelemetry Java API. Получение Meter по имени источника инструментации</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/api/all/src/main/java/io/opentelemetry/api/metrics/Meter.java">Meter. Создание инструментов и регистрация batchCallback</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/api/all/src/main/java/io/opentelemetry/api/metrics/DoubleGaugeBuilder.java">DoubleGaugeBuilder. Варианты buildWithCallback и buildObserver</a></li>
 <li><a href="https://opentelemetry.io/docs/specs/otel/metrics/sdk/#metricreader">OpenTelemetry Metrics SDK. Сбор точек и вызов функций наблюдения</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/SdkMeterProvider.java#L210-L219">Java SDK 1.65.0. Когда SdkMeterProvider получает время сбора</a></li>
 <li><a href="https://opentelemetry.io/docs/languages/java/sdk/#metricreader">OpenTelemetry Java SDK. PeriodicMetricReader и экспортёр</a></li>
-<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/runtime-telemetry/library/src/main/java/io/opentelemetry/instrumentation/runtimetelemetry/internal/Threads.java">OpenTelemetry Agent 2.31.1. Чтение потоков через ThreadMXBean</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/runtime-telemetry/library/src/main/java/io/opentelemetry/instrumentation/runtimetelemetry/internal/Cpu.java#L76-L88">OpenTelemetry Java Agent 2.31.1. Регистрация Gauge и вызов record()</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/runtime-telemetry/library/src/main/java/io/opentelemetry/instrumentation/runtimetelemetry/internal/CpuMethods.java#L32-L52">Чтение getProcessCpuLoad() через OperatingSystemMXBean</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/internal/state/MetricStorage.java">OpenTelemetry Java SDK 1.65.0. Интерфейс MetricStorage</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/internal/state/WriteableMetricStorage.java">Интерфейс синхронной записи WriteableMetricStorage</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/SdkLongCounter.java#L25-L53">SdkLongCounter.add() передаёт приращение в WriteableMetricStorage.recordLong()</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/internal/state/AsynchronousMetricStorage.java#L133-L142">Запись значения из функции наблюдения в AsynchronousMetricStorage</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/SdkMeter.java#L115-L150">Порядок вызовов в SdkMeter.collectAll()</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/sdk/metrics/src/main/java/io/opentelemetry/sdk/metrics/export/PeriodicMetricReader.java#L199-L209">Вызов экспортёра в PeriodicMetricReader</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api-incubator/src/main/java/io/opentelemetry/instrumentation/api/incubator/semconv/db/DbConnectionPoolMetrics.java">Java Agent 2.31.1. Создание инструмента пула</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTrackerFactory.java">Java Agent 2.31.1. Опрос HikariCP</a></li>
 </ul>
   </details>
 </main>

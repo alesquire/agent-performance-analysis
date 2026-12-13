@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Сгенерировано из 05-metric-model.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Физика метрики</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="04-context.html">← Назад</a>
+    <a rel="next" href="05-metrics-architecture.html">Далее →</a>
+    <span class="position">22 / 37</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Физика метрики</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./05-metric-model.drawio.png" alt="Таблица сравнивает имя, тип, метки, значение и время для HTTP и JDBC. Счётчик вырос на 600 за 30 секунд, в среднем 20 запросов в секунду. В пуле занято 8 соединений и свободно 2. Под таблицей показана одна строка Prometheus для HTTP-счётчика."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>9:31–9:49</span></summary>
+    <h2>Резюме</h2>
+<p>В текстовом формате Prometheus строка <code>name{label=&quot;value&quot;} value [timestamp]</code> показывает имя, метки, значение и время точки. На примерах <code>visits-service</code> читаем частоту HTTP-запросов и число открытых соединений JDBC.</p>
+    <h2>Заметки докладчика</h2>
+<p>Сравним две колонки таблицы. Для HTTP нас интересует прирост счётчика за интервал, а для JDBC — состояние пула в один момент. Под таблицей показана вторая точка HTTP-счётчика. До фигурных скобок стоит имя, внутри — метки, после скобок — значение. Последнее поле с временем точки необязательно. Здесь <code>1767268830000</code> — время в миллисекундах Unix, 1 января 2026 года, 12:00:30 UTC. Тип метрики в Prometheus задают отдельно через <code># TYPE</code>.</p>
+<p><strong>HTTP.</strong> Для одного экземпляра сервиса сравним два последовательных сбора по одному маршруту. У обеих точек одинаковы имя и метки. В 12:00:00 UTC счётчик показывал 12 000 запросов, в 12:00:30 — 12 600. Прирост составил 600 за 30 секунд. В среднем сервис завершал 20 запросов в секунду. Счётчик за это время не сбрасывался.</p>
+<p><strong>JDBC.</strong> У двух точек совпадают время и имя пула <code>visits</code>. Различается метка состояния. Значение <code>used</code> даёт 8 занятых соединений, <code>idle</code> — 2 свободных. Всего в этот момент открыто 10 соединений. Значение каждого ряда может увеличиваться и уменьшаться, поэтому в Prometheus это <code>gauge</code>.</p>
+<p>Числа выбраны для примера. На следующем слайде увидим те же метрики в Java API. При переводе в показанный формат точки в именах заменяются подчёркиваниями, а к имени счётчика добавляется <code>_total</code>. Нашему счётчику приложения <code>petclinic.http.requests</code> соответствует <code>petclinic_http_requests_total</code>. Наблюдаемый счётчик пула <code>db.client.connection.count</code> в Java создаётся как <code>ObservableUpDownCounter</code>. Java SDK отправляет данные в OpenTelemetry Collector по OTLP.</p>
+<p><a href="05-metrics-architecture.html">Как Java SDK записывает и читает метрики</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://prometheus.io/docs/instrumenting/exposition_formats/#text-based-format">Prometheus. Текстовый формат метрик</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/compatibility/prometheus_and_openmetrics/">OpenTelemetry. Преобразование метрик в формат Prometheus</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api-incubator/src/main/java/io/opentelemetry/instrumentation/api/incubator/semconv/db/DbConnectionPoolMetrics.java">OpenTelemetry Java Agent 2.31.1. Инструменты и атрибуты пула</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

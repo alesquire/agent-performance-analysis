@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="06-metrics-pool.html">← Назад</a>
     <a rel="next" href="07-async-jobs.html">Далее →</a>
-    <span class="position">27 / 39</span>
+    <span class="position">25 / 37</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -30,11 +30,11 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>13:25–13:43</span></summary>
+    <summary>Материалы докладчика <span>10:25–10:43</span></summary>
     <h2>Резюме</h2>
 <p>Java SDK периодически отправляет агрегированные метрики по OTLP/HTTP. Collector принимает их в отдельном конвейере <code>metrics</code> и отдаёт настроенному экспортёру.</p>
     <h2>Заметки докладчика</h2>
-<p>Запускаем приложение с <code>-javaagent</code>. Передаём четыре переменные слайда в окружение процесса. <code>otel-collector</code> — имя Collector, доступное приложению. Адрес указан для сигнала <code>metrics</code>, поэтому URL содержит <code>/v1/metrics</code>. Интервал 30 секунд выбран в примере. При завершении HTTP или SQL SDK обновляет гистограмму, а экспортёр отправляет её точки при очередном сборе.</p>
+<p>Запускаем приложение с <code>-javaagent</code>. Передаём четыре переменные слайда в окружение процесса. <code>otel-collector</code> — имя Collector, доступное приложению. Адрес указан для сигнала <code>metrics</code>, поэтому URL содержит <code>/v1/metrics</code>. В примере каждые 30 секунд SDK собирает значение счётчика HTTP-запросов и текущее состояние пула HikariCP. Экспортёр отправляет точки в Collector.</p>
 <p>Минимальная конфигурация Collector для проверки доставки в отдельном окружении. <code>debug</code> выводит принятые точки в лог. При штатном развёртывании выбираем экспортёр для целевого хранилища.</p>
 <pre><code class="language-yaml">receivers:
   otlp:

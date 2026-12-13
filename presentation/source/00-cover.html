@@ -13,7 +13,7 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="next" href="01-signals.html">Далее →</a>
-    <span class="position">1 / 39</span>
+    <span class="position">1 / 37</span>
   </nav>
   <div class="frame">
     <article class="slide cover">
@@ -51,24 +51,22 @@
     <li><a href="03-jdbc-span-lifecycle.html">Как JDBC Advice получает SQL и создаёт спан</a><span> 8:00–8:18</span></li>
     <li><a href="03-jdbc-which-methods.html">Какие вызовы JDBC видит агент</a><span> 8:18–8:36</span></li>
     <li><a href="04-context.html">Как найти лог запроса в соседнем сервисе</a><span> 8:36–9:31</span></li>
-    <li><a href="05-metrics-architecture.html">Как устроен сбор метрик в Java-приложении</a><span> 9:31–9:49</span></li>
-    <li><a href="05-micrometer.html">Как измерения Java превращаются в метрики</a><span> 9:49–11:14</span></li>
-    <li><a href="06-java-agent.html">Как агент измеряет HTTP-запрос</a><span> 11:14–12:49</span></li>
-    <li><a href="06-metrics-jdbc.html">Как агент измеряет длительность SQL-вызова</a><span> 12:49–13:07</span></li>
-    <li><a href="06-metrics-pool.html">Как агент собирает метрики пула HikariCP</a><span> 13:07–13:25</span></li>
-    <li><a href="06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a><span> 13:25–13:43</span></li>
-    <li><a href="07-async-jobs.html">Что связывает Kafka, RabbitMQ и фоновые задачи</a><span> 13:43–15:28</span></li>
-    <li><a href="08-ebpf-mechanics.html">Как Beyla получает сигналы через eBPF</a><span> 15:28–17:08</span></li>
-    <li><a href="09-ebpf-java.html">Что проверить у Beyla на Java</a><span> 17:08–18:53</span></li>
-    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 18:53–20:38</span></li>
-    <li><a href="11-benchmark.html">Как мы измерили цену трейсов PetClinic</a><span> 20:38–22:13</span></li>
-    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 22:13–24:03</span></li>
-    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 24:03–26:03</span></li>
-    <li><a href="14-metrics-cost.html">Сколько CPU стоит сбор метрик через Collector</a><span> 26:03–27:43</span></li>
-    <li><a href="15-ebpf-coverage.html">Что Beyla увидела в PetClinic</a><span> 27:43–29:23</span></li>
-    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 29:23–31:23</span></li>
-    <li><a href="17-pitfalls.html">Что проверить перед включением на всех pod</a><span> 31:23–33:23</span></li>
-    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 33:23–34:30</span></li>
+    <li><a href="05-metric-model.html">Физика метрики</a><span> 9:31–9:49</span></li>
+    <li><a href="05-metrics-architecture.html">Как Java SDK записывает и читает метрики</a><span> 9:49–10:07</span></li>
+    <li><a href="06-metrics-pool.html">Как агент собирает метрики пула HikariCP</a><span> 10:07–10:25</span></li>
+    <li><a href="06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a><span> 10:25–10:43</span></li>
+    <li><a href="07-async-jobs.html">Что связывает Kafka, RabbitMQ и фоновые задачи</a><span> 10:43–12:28</span></li>
+    <li><a href="08-ebpf-mechanics.html">Как Beyla получает сигналы через eBPF</a><span> 12:28–14:08</span></li>
+    <li><a href="09-ebpf-java.html">Что проверить у Beyla на Java</a><span> 14:08–15:53</span></li>
+    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 15:53–17:38</span></li>
+    <li><a href="11-benchmark.html">Как мы измерили цену трейсов PetClinic</a><span> 17:38–19:13</span></li>
+    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 19:13–21:03</span></li>
+    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 21:03–23:03</span></li>
+    <li><a href="14-metrics-cost.html">Сколько CPU стоит сбор метрик через Collector</a><span> 23:03–24:43</span></li>
+    <li><a href="15-ebpf-coverage.html">Что Beyla увидела в PetClinic</a><span> 24:43–26:23</span></li>
+    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 26:23–28:23</span></li>
+    <li><a href="17-pitfalls.html">Что проверить перед включением на всех pod</a><span> 28:23–30:23</span></li>
+    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 30:23–31:30</span></li>
   </ol>
 </section>
 </main>

@@ -29,11 +29,14 @@ task: 12-presentation
 - [x] Добавить перед блоком про Java-агент слайд с вопросом об автоматической обёртке вызовов. [Переходный слайд](../../presentation/source/03-http-sequences-auto-instrumentation.html)
 - [x] Сопоставить ручную обёртку, прокси Spring Boot и Advice агента для JDBC-вызова PetClinic. [Инструментация JDBC](../../presentation/source/03-jdbc-instrumentation.html)
 - [x] Отдельно разобрать общее правило для JDBC-драйверов, передачу SQL между обработчиками и покрытие методов агентом. [Правило JDBC](../../presentation/source/03-jdbc-rules.html) · [Покрытие методов](../../presentation/source/03-jdbc-which-methods.html)
-- [x] Разобрать агрегацию метрик в Java SDK, инструментацию HTTP, JDBC и HikariCP и отправку по OTLP в OpenTelemetry Collector. Для сравнения стоимости использовать Java-замеры в режиме OTLP push. [Начало блока метрик](../../presentation/source/05-micrometer.html)
-- [x] Показать архитектуру сбора метрик в процессе Java. Источники подают измерения в SDK, а сборщик по расписанию передаёт агрегированные точки экспортёру. [Архитектура сбора метрик](../../presentation/source/05-metrics-architecture.html)
+- [x] Показать [метрики HTTP и пула JDBC](../../presentation/source/05-metric-model.html) в текстовом формате Prometheus. Сохранить отправку по OTLP в OpenTelemetry Collector. По просьбе автора убрать прежние слайды 24–26. После схемы SDK перейти к [инструментации HikariCP](../../presentation/source/06-metrics-pool.html).
+- [x] На слайде [Физика метрики](../../presentation/source/05-metric-model.html) сопоставить HTTP и JDBC в таблице и показать один пример строки Prometheus для HTTP-счётчика. Связать поля с вызовами на [схеме Java SDK](../../presentation/source/05-metrics-architecture.html).
+- [x] Сохранить расположение и связи блоков [слайда 23](../../presentation/source/05-metrics-architecture.html). Слева три источника, в центре `MetricStorage`, справа сбор и экспорт. Править структуру блоков только по указанию автора. В тексте различить создание инструмента, запись по событию и опрос при сборе.
 - [ ] Собрать и проверить PowerPoint.
 
 Слайды удаляем только по прямому распоряжению автора.
+
+Во всех примерах Java явно указываем типы переменных. Объявления через `var` запрещены.
 
 Не добавляем на слайды служебные подписи о сокращении кода и расположении элементов. Новые понятия объясняем при первом появлении, если они нужны для следующего шага рассказа.
 
