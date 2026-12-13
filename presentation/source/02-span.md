@@ -10,7 +10,7 @@ message: "Два спана описывают разные операции о�
 
 ## Резюме
 
-В учебном трейсе запрос к Gateway занимает 750 мс. Вложенный HTTP-спан `GET /pets/visits` длится 714 мс, из которых 700 мс занимает JDBC-вызов из `visitRepository.findByPetIdIn(petIds)`. HTTP- и JDBC-спаны Visits имеют общий ресурс с экземпляром сервиса, PID и параметрами JVM.
+Запрос к Gateway занимает 750 мс. Вложенный HTTP-спан `GET /pets/visits` длится 714 мс, из которых 700 мс занимает JDBC-вызов из `visitRepository.findByPetIdIn(petIds)`. HTTP- и JDBC-спаны Visits имеют общий ресурс с экземпляром сервиса, PID и параметрами JVM.
 
 ## Слайд
 
@@ -24,7 +24,7 @@ message: "Два спана описывают разные операции о�
 
 Общий `traceId` связывает спаны одного запроса. Общий ресурс описывает процесс, который их записал. `service.name` — имя сервиса, `service.instance.id` — конкретный экземпляр, `process.pid` — PID в окружении процесса, `process.executable.name` — имя исполняемого файла. Для JVM `process.runtime.name` и `process.runtime.version` берутся из свойств `java.runtime.name` и `java.runtime.version`.
 
-В карточках поле `operation` показывает имя спана. У HTTP-спана `SERVER` имя `GET /pets/visits`, у JDBC-спана `CLIENT` — `SELECT visits`. Карточки также показывают `spanId`, `parentSpanId`, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов `UNSET`. Код `200` отдельно записан как HTTP-атрибут. Для SQL учебная конфигурация использует MySQL и адрес `visits-db`. В карточке показаны операция `SELECT`, таблица `visits` и упрощённый текст запроса с параметром `?`. Значения ресурса, идентификаторы, SQL и интервалы учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.
+В карточках поле `operation` показывает имя спана. У HTTP-спана `SERVER` имя `GET /pets/visits`, у JDBC-спана `CLIENT` — `SELECT visits`. Карточки также показывают `spanId`, `parentSpanId`, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов `UNSET`. Код `200` отдельно записан как HTTP-атрибут. JDBC-вызов идёт в MySQL по адресу `visits-db`. В карточке показаны операция `SELECT`, таблица `visits` и текст запроса с параметром `?`. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.
 
 Дальше разберём только серверный HTTP-спан Visits. [Поля спана в OTLP JSON](02-trace-otlp.md)
 

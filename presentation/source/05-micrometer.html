@@ -5,48 +5,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как Spring собирает метрики</title>
+  <title>Как измерения Java превращаются в метрики</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="04-context.html">← Назад</a>
+    <a rel="prev" href="05-metrics-architecture.html">← Назад</a>
     <a rel="next" href="06-java-agent.html">Далее →</a>
-    <span class="position">17 / 30</span>
+    <span class="position">23 / 39</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как Spring собирает метрики</h1>
+<h1>Как измерения Java превращаются в метрики</h1>
       </header>
-      <div class="slide-body with-figure">
+      <div class="slide-body">
         <div class="copy">
-<ul>
-<li>Actuator настраивает Micrometer и <code>MeterRegistry</code>.</li>
-<li>Биндеры дают метрики JVM, а <code>Observation</code> может давать HTTP-таймеры.</li>
-<li>Prometheus читает scrape endpoint. OTLP-реестр отправляет метрики по расписанию.</li>
-<li>JVM MXBeans служат источником части показателей. <code>JmxMeterRegistry</code> может представлять meter как MBean.</li>
-</ul>
-        </div>
-        <div class="figures">
-<figure><p><img src="./05-micrometer.drawio.png" alt="HTTP Observation и JVM binders передают измерения в MeterRegistry, откуда они доступны через Prometheus, OTLP или JMX."></p>
-</figure>
+<p><img src="./05-micrometer.drawio.png" alt="Агент измеряет вызов, Java SDK агрегирует данные, Collector принимает метрики. Два измерения 0,100 и 0,714 секунды дают count 2 и sum 0,814 секунды."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>8:01–9:26</span></summary>
+    <summary>Материалы докладчика <span>9:49–11:14</span></summary>
     <h2>Резюме</h2>
-<p>Micrometer регистрирует измерения, а реестр определяет способ их выдачи.</p>
+<p>Инструментация передаёт длительность и атрибуты операции в OpenTelemetry Metrics API. SDK группирует измерения по атрибутам и обновляет гистограмму. По расписанию экспортёр отправляет точки метрик в OpenTelemetry Collector.</p>
     <h2>Заметки докладчика</h2>
-<p>Показать маршрут запроса до <code>http.server.requests</code> и отдельно показать память JVM. Различить чтение JVM MXBeans и публикацию прикладной метрики через JMX.</p>
+<p>Для трейса каждый вызов может дать отдельный спан. Для метрики длительность отдельного вызова поступает в гистограмму. Инструментация получает инструмент через <code>Meter</code> и записывает измерение через <code>Histogram.record(value, attributes)</code>. На примере две длительности относятся к одному методу, шаблону маршрута и статусу. SDK обновляет число записей, сумму и количество измерений по диапазонам.</p>
+<p>Из разницы накопительного <code>count</code> между двумя точками и длины интервала получаем запросы в секунду. При дельта-экспорте <code>count</code> уже относится к интервалу. Для доли ошибок делим число ответов с нужными статусами на число всех ответов в том же интервале.</p>
+<p>Для событий вроде таймаута есть <code>Counter.add(1)</code>. Для состояния пула SDK может вызывать зарегистрированную функцию при сборе. Оба вида точек идут в тот же Collector. <a href="06-java-agent.html">Как агент измеряет HTTP-запрос</a></p>
     <h2>Источники</h2>
 <ul>
-<li><a href="https://docs.spring.io/spring-boot/reference/actuator/metrics.html">Spring Boot Actuator Metrics</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/metrics/api/">OpenTelemetry Metrics API. Инструменты и измерения</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/metrics/data-model/#histogram">OpenTelemetry Metrics Data Model. Histogram</a></li>
 </ul>
   </details>
 </main>

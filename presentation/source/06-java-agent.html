@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Java Agent ставит перехватчики при загрузке классов</title>
+  <title>Как агент измеряет HTTP-запрос</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -13,40 +13,34 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="05-micrometer.html">← Назад</a>
-    <a rel="next" href="07-async-jobs.html">Далее →</a>
-    <span class="position">18 / 30</span>
+    <a rel="next" href="06-metrics-jdbc.html">Далее →</a>
+    <span class="position">24 / 39</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Автоинструментация</p>
-<h1>Java Agent ставит перехватчики при загрузке классов</h1>
+<h1>Как агент измеряет HTTP-запрос</h1>
       </header>
-      <div class="slide-body with-figure">
+      <div class="slide-body">
         <div class="copy">
-<ul>
-<li>JVM запускает агент опцией <code>-javaagent</code>.</li>
-<li>Агент находит классы и методы поддерживаемых библиотек и добавляет обработчики Byte Buddy в байткод.</li>
-<li>Обработчики извлекают контекст и атрибуты. SDK создаёт и экспортирует телеметрию.</li>
-</ul>
-        </div>
-        <div class="figures">
-<figure><p><img src="./06-java-agent.drawio.png" alt="При загрузке класса Byte Buddy добавляет перехватчики входа и выхода. SDK оформляет и экспортирует телеметрию."></p>
-</figure>
+<p><img src="./06-java-agent.drawio.png" alt="Вход в service фиксирует время, Spring MVC сопоставляет маршрут, выход даёт статус. HttpServerMetrics записывает длительность в секундах с методом, маршрутом и HTTP-статусом."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>9:26–11:01</span></summary>
+    <summary>Материалы докладчика <span>11:14–12:49</span></summary>
     <h2>Резюме</h2>
-<p>Java Agent добавляет точки сбора в поддерживаемые библиотеки через трансформацию байткода.</p>
+<p>Знакомая обёртка <code>CoyoteAdapter.service()</code> даёт точку входа и выхода. В синхронном пути HTTP-инструментация сохраняет время начала, получает данные ответа и записывает длительность в <code>http.server.request.duration</code>.</p>
     <h2>Заметки докладчика</h2>
-<p>Разобрать вход и выход обработчика Spring MVC или JDBC. Под сигнатурами понимать правила сопоставления типов и методов, которые зависят от библиотеки и версии. На одном примере провести цепочку от аргумента метода до атрибута span.</p>
+<p>Вернёмся к знакомому Tomcat Advice. При входе код запускает <code>Instrumenter</code>. Его обработчик измерений <code>HttpServerMetrics.onStart()</code> сохраняет время начала и атрибуты, доступные на входе. Пока работает приложение, фреймворк определяет шаблон маршрута. При завершении синхронного запроса <code>Instrumenter.end()</code> обрабатывает ответ. <code>HttpServerMetrics.onEnd()</code> объединяет доступные атрибуты и вызывает <code>DoubleHistogram.record()</code> с разницей времени в секундах. Слайд показывает основные строки этого расчёта.</p>
+<p>Для примера целевой набор атрибутов — метод <code>GET</code>, шаблон <code>/pets/visits</code> и статус 200. Маршрут берём из интеграции с фреймворком, если он доступен. Шаблон маршрута позволяет агрегировать обращения к одному обработчику. Гистограмма показывает распределение длительности, а её <code>count</code> даёт число завершённых запросов в этой группе.</p>
+<p>Как тот же механизм измеряет JDBC? <a href="06-metrics-jdbc.html">Длительность SQL-вызова</a></p>
     <h2>Источники</h2>
 <ul>
-<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/">Java Agent</a></li>
-<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">Поддерживаемые библиотеки</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api/src/main/java/io/opentelemetry/instrumentation/api/semconv/http/HttpServerMetrics.java">OpenTelemetry Agent 2.31.1. HttpServerMetrics</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#http-server">OpenTelemetry. Метрики HTTP-сервера</a></li>
 </ul>
   </details>
 </main>

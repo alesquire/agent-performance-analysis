@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Сгенерировано из 03-jdbc-instrumentation.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Где обернуть вызов JDBC</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-server-agent.html">← Назад</a>
+    <a rel="next" href="03-jdbc-rules.html">Далее →</a>
+    <span class="position">17 / 39</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Где обернуть вызов JDBC</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-jdbc-instrumentation.drawio.png" alt="На sequence-диаграмме три цветных интервала. Первый охватывает вызов findByPetIdIn в VisitResource. Второй охватывает executeQuery в прокси JDBC. Третий охватывает выполнение executeQuery в драйвере, включая обмен с MySQL."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>7:24–7:42</span></summary>
+    <h2>Резюме</h2>
+<p>Внутри HTTP-запроса <code>VisitResource.read()</code> вызывает <code>visitRepository.findByPetIdIn(petIds)</code>. Hibernate выполняет SELECT через <code>PreparedStatement.executeQuery()</code>. На одной sequence-диаграмме показаны три границы: ручная обёртка репозитория в приложении, обёртка JDBC-вызова в прокси Spring Boot и код на входе и выходе JDBC-драйвера.</p>
+    <h2>Заметки докладчика</h2>
+<p>На таймлайне <code>SELECT visits</code> занимает 700 мс. Это время JDBC-вызова со стороны клиента, включая обмен с БД. <a href="02-span.html">Структура трейса</a></p>
+<ul>
+<li><strong>Вручную в приложении.</strong> В <code>VisitResource.read()</code> можем вызвать <code>startSpan()</code> перед <code>findByPetIdIn()</code> и завершить спан в <code>finally</code>. Такой спан измеряет весь вызов репозитория, включая работу JPA. Для точного JDBC-спана свою обёртку можно поставить в точке 2, на <code>DataSource</code> и возвращаемые JDBC-объекты. Тогда оборачиваем уже <code>executeQuery()</code>.</li>
+<li><strong>Spring Boot.</strong> В PetClinic подключена зависимость <code>datasource-micrometer-spring-boot</code>. Она позволяет Spring Boot обернуть <code>DataSource</code> в прокси. Когда Hibernate вызывает метод на проксированном JDBC-объекте, слушатель запускает <code>Observation</code> перед выполнением и останавливает после. При настроенном Micrometer Tracing обработчик наблюдения создаёт и завершает спан.</li>
+<li><strong>OpenTelemetry Agent.</strong> Агент меняет байткод метода в реализации JDBC-драйвера. Код на входе и выходе управляет спаном.</li>
+</ul>
+<p>Схема показывает возможное место обёртки. Три варианта рассматриваются по отдельности. Как агент находит метод, если у каждой БД свой JDBC-драйвер? <a href="03-jdbc-rules.html">Одно правило для разных JDBC-драйверов</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="../../external/spring-petclinic-microservices/spring-petclinic-visits-service/pom.xml">PetClinic. Зависимости visits-service</a></li>
+<li><a href="https://jdbc-observations.github.io/datasource-micrometer/docs/current/docs/html/">Datasource Micrometer. Прокси DataSource и наблюдения JDBC</a></li>
+<li><a href="https://github.com/hibernate/hibernate-orm/blob/main/hibernate-core/src/main/java/org/hibernate/sql/results/jdbc/internal/DeferredResultSetAccess.java">Hibernate ORM. Подготовка и выполнение SELECT через PreparedStatement</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

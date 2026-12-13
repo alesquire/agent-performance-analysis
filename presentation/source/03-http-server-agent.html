@@ -13,8 +13,8 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-sequences-with-bytecode.html">← Назад</a>
-    <a rel="next" href="04-context.html">Далее →</a>
-    <span class="position">15 / 30</span>
+    <a rel="next" href="03-jdbc-instrumentation.html">Далее →</a>
+    <span class="position">16 / 39</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -30,7 +30,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>6:48–7:06</span></summary>
+    <summary>Материалы докладчика <span>7:06–7:24</span></summary>
     <h2>Резюме</h2>
 <p>Класс уже загружен. Когда <code>Http11Processor</code> вызывает <code>CoyoteAdapter.service(req, res)</code>, встроенный код вызывает <code>AdviceScope.start()</code>. Внутри цепочки Spring MVC вызывает <code>VisitResource.read()</code>. На выходе из <code>service()</code> вызов <code>state.end()</code> завершает спан с данными ответа.</p>
     <h2>Заметки докладчика</h2>

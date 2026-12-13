@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Сгенерировано из 03-jdbc-which-methods.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Какие вызовы JDBC видит агент</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-jdbc-span-lifecycle.html">← Назад</a>
+    <a rel="next" href="04-context.html">Далее →</a>
+    <span class="position">20 / 39</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Какие вызовы JDBC видит агент</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-jdbc-which-methods.drawio.png" alt="Методы JDBC сгруппированы по результату. executeQuery и executeUpdate создают спан запроса, executeBatch и executeLargeBatch создают спан пакета. prepareStatement, addBatch и похожие методы меняют состояние. commit, rollback и getConnection дают опциональные спаны. Методы ResultSet вне показанных правил."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>8:18–8:36</span></summary>
+    <h2>Резюме</h2>
+<p>Обычное выполнение запроса и пакетное выполнение имеют свои обработчики. Подготовка запроса и часть служебных методов сохраняют состояние. JDBC-модуль также поддерживает опциональные спаны для транзакций и получения соединения.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>Запрос.</strong> У <code>PreparedStatement</code> проверяются публичные <code>execute*()</code> без аргументов. У обычного <code>Statement</code> SQL приходит первым аргументом, поэтому правило выбирает публичные <code>execute*</code>, у которых первый аргумент имеет тип <code>String</code>. Дополнительные параметры в перегрузках могут различаться.</li>
+<li><strong>Пакет.</strong> <code>executeBatch()</code> и <code>executeLargeBatch()</code> оборачивает <code>ExecuteBatchAdvice</code>. Вызовы <code>addBatch()</code> и <code>clearBatch()</code> меняют состояние пакета без отдельного спана.</li>
+<li><strong>Состояние.</strong> <code>Driver.connect(url, properties)</code> запоминает сведения о соединении. <code>prepareStatement()</code> и <code>prepareCall()</code> связывают SQL с JDBC-объектом. У поддержанных перегрузок <code>setInt()</code>, <code>setString()</code> и других методов сбор значений зависит от настройки захвата параметров. Её значение по умолчанию выключено. <code>clearParameters()</code> и <code>Statement.close()</code> очищают состояние.</li>
+<li><strong>Опциональные спаны.</strong> <code>Connection.commit()</code> и <code>rollback()</code> требуют включения спанов транзакций. Для <code>DataSource.getConnection()</code> есть отдельный модуль <code>jdbc-datasource</code>, по умолчанию выключенный. Даже после включения он создаёт спан только при действующем родительском контексте и прохождении проверки <code>shouldStart()</code>.</li>
+<li><strong>Вне этих правил.</strong> <code>ResultSet.next()</code>, <code>getString()</code> и <code>ResultSet.close()</code> не получают собственных спанов от этих JDBC-правил. Методы драйвера вне совпадающих сигнатур, например <code>setBinaryStream()</code>, также не получают показанный Advice.</li>
+</ul>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/StatementInstrumentation.java">OpenTelemetry 2.31.1. Statement и пакетные операции</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/PreparedStatementInstrumentation.java">OpenTelemetry 2.31.1. PreparedStatement и привязка параметров</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/JdbcSingletons.java">OpenTelemetry 2.31.1. Настройки JDBC по умолчанию</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/datasource/DataSourceInstrumentationModule.java">OpenTelemetry 2.31.1. Модуль jdbc-datasource</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

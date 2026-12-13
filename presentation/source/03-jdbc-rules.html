@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Сгенерировано из 03-jdbc-rules.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Одно правило для разных JDBC-драйверов</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-jdbc-instrumentation.html">← Назад</a>
+    <a rel="next" href="03-jdbc-span-lifecycle.html">Далее →</a>
+    <span class="position">18 / 39</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Одно правило для разных JDBC-драйверов</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-jdbc-rules.drawio.png" alt="Три JDBC-драйвера связаны общим интерфейсом PreparedStatement. Для подходящих реализаций публичных методов execute без аргументов применяется PreparedStatementAdvice. Пакетные методы обрабатываются отдельно."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>7:42–8:00</span></summary>
+    <h2>Резюме</h2>
+<p>JDBC-модуль OpenTelemetry Agent выбирает классы, реализующие <code>java.sql.PreparedStatement</code>. Это позволяет применять <code>PreparedStatementAdvice</code> к стандартным JDBC-вызовам драйверов MySQL, PostgreSQL и Oracle.</p>
+    <h2>Заметки докладчика</h2>
+<p>В HTTP-примере агент искал класс по имени <code>CoyoteAdapter</code>. Здесь правило выбирает реализацию по интерфейсу. <code>ClientPreparedStatement</code> у MySQL и <code>PgPreparedStatement</code> у PostgreSQL подходят. У Oracle <code>OraclePreparedStatement</code> расширяет стандартный JDBC-интерфейс, а правило применяется к подходящим методам его реализации.</p>
+<p><code>methodMatcher</code> выбирает публичный метод без аргументов, имя которого начинается с <code>execute</code>. Включены, например, <code>executeQuery()</code>, <code>executeUpdate()</code>, <code>executeLargeUpdate()</code> и <code>execute()</code>. Для <code>executeBatch()</code> и <code>executeLargeBatch()</code> действует отдельное правило. Byte Buddy добавляет код общего обработчика в байткод конкретного класса драйвера.</p>
+<p>В коде этого же правила отдельно учтён класс SQLite, на котором объявлены некоторые JDBC-методы. У агента также бывают отдельные интеграции с компонентами конкретного производителя, например метрики Oracle UCP. Для стандартного JDBC-спана запроса используется общий Advice.</p>
+<p>Откуда обработчик берёт SQL, если <code>executeQuery()</code> вызывается без аргументов? <a href="03-jdbc-span-lifecycle.html">Как JDBC Advice получает SQL и создаёт спан</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/PreparedStatementInstrumentation.java">OpenTelemetry 2.31.1. Правило PreparedStatementInstrumentation</a></li>
+<li><a href="https://github.com/mysql/mysql-connector-j/blob/release/9.x/src/main/user-impl/java/com/mysql/cj/jdbc/ClientPreparedStatement.java">MySQL Connector/J. ClientPreparedStatement</a></li>
+<li><a href="https://github.com/pgjdbc/pgjdbc/blob/master/pgjdbc/src/main/java/org/postgresql/jdbc/PgPreparedStatement.java">PostgreSQL JDBC. PgPreparedStatement</a></li>
+<li><a href="https://docs.oracle.com/en/database/oracle/oracle-database/21/jajdb/oracle/jdbc/OraclePreparedStatement.html">Oracle JDBC. OraclePreparedStatement</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

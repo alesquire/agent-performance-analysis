@@ -1,32 +1,30 @@
 ---
-role: "Черновик слайда доклада о наблюдаемости Java"
+role: "Сбор, агрегация и передача метрик в OpenTelemetry"
 slide: "05"
 section: "Сигналы"
 duration_seconds: 85
-message: "Micrometer регистрирует измерения, а реестр определяет способ их выдачи."
+message: "Агент записывает измерения, Java SDK агрегирует их, Collector получает готовые точки метрик по OTLP."
 ---
 
-# Как Spring собирает метрики
+# Как измерения Java превращаются в метрики
 
 ## Резюме
 
-Micrometer регистрирует измерения, а реестр определяет способ их выдачи.
+Инструментация передаёт длительность и атрибуты операции в OpenTelemetry Metrics API. SDK группирует измерения по атрибутам и обновляет гистограмму. По расписанию экспортёр отправляет точки метрик в OpenTelemetry Collector.
 
 ## Слайд
 
-- Actuator настраивает Micrometer и `MeterRegistry`.
-- Биндеры дают метрики JVM, а `Observation` может давать HTTP-таймеры.
-- Prometheus читает scrape endpoint. OTLP-реестр отправляет метрики по расписанию.
-- JVM MXBeans служат источником части показателей. `JmxMeterRegistry` может представлять meter как MBean.
+![Агент измеряет вызов, Java SDK агрегирует данные, Collector принимает метрики. Два измерения 0,100 и 0,714 секунды дают count 2 и sum 0,814 секунды.](./05-micrometer.drawio.png)
 
 ## Заметки докладчика
 
-Показать маршрут запроса до `http.server.requests` и отдельно показать память JVM. Различить чтение JVM MXBeans и публикацию прикладной метрики через JMX.
+Для трейса каждый вызов может дать отдельный спан. Для метрики длительность отдельного вызова поступает в гистограмму. Инструментация получает инструмент через `Meter` и записывает измерение через `Histogram.record(value, attributes)`. На примере две длительности относятся к одному методу, шаблону маршрута и статусу. SDK обновляет число записей, сумму и количество измерений по диапазонам.
 
-## Визуал
+Из разницы накопительного `count` между двумя точками и длины интервала получаем запросы в секунду. При дельта-экспорте `count` уже относится к интервалу. Для доли ошибок делим число ответов с нужными статусами на число всех ответов в том же интервале.
 
-![HTTP Observation и JVM binders передают измерения в MeterRegistry, откуда они доступны через Prometheus, OTLP или JMX.](./05-micrometer.drawio.png)
+Для событий вроде таймаута есть `Counter.add(1)`. Для состояния пула SDK может вызывать зарегистрированную функцию при сборе. Оба вида точек идут в тот же Collector. [Как агент измеряет HTTP-запрос](06-java-agent.md)
 
 ## Источники
 
-- [Spring Boot Actuator Metrics](https://docs.spring.io/spring-boot/reference/actuator/metrics.html)
+- [OpenTelemetry Metrics API. Инструменты и измерения](https://opentelemetry.io/docs/specs/otel/metrics/api/)
+- [OpenTelemetry Metrics Data Model. Histogram](https://opentelemetry.io/docs/specs/otel/metrics/data-model/#histogram)

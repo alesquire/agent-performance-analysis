@@ -1,5 +1,5 @@
 ---
-role: "Учебный HTTP-спан PetClinic в OTLP JSON и карта источников его полей"
+role: "HTTP-спан PetClinic в OTLP JSON и источники его полей"
 slide: "02a"
 section: "Сигналы"
 duration_seconds: 33

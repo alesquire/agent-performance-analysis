@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="01-signals.html">← Назад</a>
     <a rel="next" href="02-trace-otlp.html">Далее →</a>
-    <span class="position">3 / 30</span>
+    <span class="position">3 / 39</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -32,12 +32,12 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>2:15–2:48</span></summary>
     <h2>Резюме</h2>
-<p>В учебном трейсе запрос к Gateway занимает 750 мс. Вложенный HTTP-спан <code>GET /pets/visits</code> длится 714 мс, из которых 700 мс занимает JDBC-вызов из <code>visitRepository.findByPetIdIn(petIds)</code>. HTTP- и JDBC-спаны Visits имеют общий ресурс с экземпляром сервиса, PID и параметрами JVM.</p>
+<p>Запрос к Gateway занимает 750 мс. Вложенный HTTP-спан <code>GET /pets/visits</code> длится 714 мс, из которых 700 мс занимает JDBC-вызов из <code>visitRepository.findByPetIdIn(petIds)</code>. HTTP- и JDBC-спаны Visits имеют общий ресурс с экземпляром сервиса, PID и параметрами JVM.</p>
     <h2>Заметки докладчика</h2>
 <p>Показать тот же запрос, что и на <a href="01-signals.html">схеме PetClinic</a>. На левой панели ноль соответствует входу запроса в Gateway. Для разбора выбираем две последние строки. <code>GET /pets/visits</code> обрабатывается методом <code>VisitResource.read()</code>. Внутри него есть вызов <code>visitRepository.findByPetIdIn(petIds)</code>. Spring Data JPA и Hibernate доводят его до JDBC, где записывается клиентский спан SQL-запроса.</p>
 <p>Попросить зал найти, какая часть запроса заняла больше всего времени. Gateway завершил запрос на 750-й мс. Обработка в Visits с 30 до 744 мс завершилась HTTP-кодом <code>200</code>. Внутри неё с 37 до 737 мс Java-клиент выполнял SQL-запрос. На всё за пределами этого JDBC-интервала пришлось 50 мс от общего времени запроса. В карточках <code>parentSpanId</code> JDBC-спана заканчивается на <code>0005</code>, как и <code>spanId</code> HTTP-спана.</p>
 <p>Общий <code>traceId</code> связывает спаны одного запроса. Общий ресурс описывает процесс, который их записал. <code>service.name</code> — имя сервиса, <code>service.instance.id</code> — конкретный экземпляр, <code>process.pid</code> — PID в окружении процесса, <code>process.executable.name</code> — имя исполняемого файла. Для JVM <code>process.runtime.name</code> и <code>process.runtime.version</code> берутся из свойств <code>java.runtime.name</code> и <code>java.runtime.version</code>.</p>
-<p>В карточках поле <code>operation</code> показывает имя спана. У HTTP-спана <code>SERVER</code> имя <code>GET /pets/visits</code>, у JDBC-спана <code>CLIENT</code> — <code>SELECT visits</code>. Карточки также показывают <code>spanId</code>, <code>parentSpanId</code>, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов <code>UNSET</code>. Код <code>200</code> отдельно записан как HTTP-атрибут. Для SQL учебная конфигурация использует MySQL и адрес <code>visits-db</code>. В карточке показаны операция <code>SELECT</code>, таблица <code>visits</code> и упрощённый текст запроса с параметром <code>?</code>. Значения ресурса, идентификаторы, SQL и интервалы учебные. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.</p>
+<p>В карточках поле <code>operation</code> показывает имя спана. У HTTP-спана <code>SERVER</code> имя <code>GET /pets/visits</code>, у JDBC-спана <code>CLIENT</code> — <code>SELECT visits</code>. Карточки также показывают <code>spanId</code>, <code>parentSpanId</code>, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов <code>UNSET</code>. Код <code>200</code> отдельно записан как HTTP-атрибут. JDBC-вызов идёт в MySQL по адресу <code>visits-db</code>. В карточке показаны операция <code>SELECT</code>, таблица <code>visits</code> и текст запроса с параметром <code>?</code>. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.</p>
 <p>Дальше разберём только серверный HTTP-спан Visits. <a href="02-trace-otlp.html">Поля спана в OTLP JSON</a></p>
     <h2>Источники</h2>
 <ul>

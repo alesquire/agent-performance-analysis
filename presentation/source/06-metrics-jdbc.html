@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Сгенерировано из 06-metrics-jdbc.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как агент измеряет длительность SQL-вызова</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="06-java-agent.html">← Назад</a>
+    <a rel="next" href="06-metrics-pool.html">Далее →</a>
+    <span class="position">25 / 39</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Как агент измеряет длительность SQL-вызова</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./06-metrics-jdbc.drawio.png" alt="PrepareAdvice сохраняет SQL, PreparedStatementAdvice запускает отсчёт, DbClientMetrics записывает длительность. Показаны имя гистограммы, секунды, MySQL, SELECT и настройка стабильных имён."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>12:49–13:07</span></summary>
+    <h2>Резюме</h2>
+<p>Обработчик <code>PreparedStatementAdvice</code> получает подготовленный SQL и передаёт данные операции в <code>Instrumenter</code>. При завершении операции <code>DbClientMetrics</code> записывает длительность в <code>db.client.operation.duration</code>.</p>
+    <h2>Заметки докладчика</h2>
+<p>Из разбора спана уже известны два этапа. <code>PrepareAdvice</code> запоминает SQL при подготовке. Когда вызывается <code>executeQuery()</code>, обработчик получает тот же объект statement. JDBC-интеграция заполняет данные операции и вызывает <code>Instrumenter</code>, у которого подключён <code>DbClientMetrics</code>. По завершении операции <code>DbClientMetrics.onEnd()</code> записывает разницу времени в гистограмму. Для <code>SELECT visits</code> длительность 700 мс становится измерением 0,700 с.</p>
+<p>В агенте 2.31.1 для показанного стабильного JDBC-инструмента указываем <code>OTEL_SEMCONV_STABILITY_OPT_IN=database</code>. Эта же настройка выбирает стабильные имена на следующем слайде. Измерение относится к выполнению вызова драйвера, включая сетевой обмен. За получением соединения из пула наблюдаем отдельно. <a href="06-metrics-pool.html">Метрики пула HikariCP</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/library/src/main/java/io/opentelemetry/instrumentation/jdbc/internal/JdbcInstrumenterFactory.java">OpenTelemetry Agent 2.31.1. Подключение DbClientMetrics к JDBC Instrumenter</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation-api-incubator/src/main/java/io/opentelemetry/instrumentation/api/incubator/semconv/db/DbClientMetrics.java">OpenTelemetry Agent 2.31.1. DbClientMetrics</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/semconv/db/database-metrics/">OpenTelemetry. Стабильные метрики клиента БД</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

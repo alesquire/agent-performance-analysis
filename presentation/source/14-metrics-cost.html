@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Метрики расходуют CPU даже между выгрузками</title>
+  <title>Сколько CPU стоит сбор метрик через Collector</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -14,38 +14,30 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="13-cost-breakdown.html">← Назад</a>
     <a rel="next" href="15-ebpf-coverage.html">Далее →</a>
-    <span class="position">26 / 30</span>
+    <span class="position">35 / 39</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Замеры</p>
-<h1>Метрики расходуют CPU даже между выгрузками</h1>
+<h1>Сколько CPU стоит сбор метрик через Collector</h1>
       </header>
-      <div class="slide-body with-figure">
+      <div class="slide-body">
         <div class="copy">
-<ul>
-<li>В PetClinic при 3 440 запросах/с Java Agent с одними метриками добавил <strong>8,4% CPU</strong>, Beyla с одними метриками <strong>10,1%</strong> при scrape через VMAgent.</li>
-<li>Под нагрузкой основная работа измеренной Java-инструментации происходила при обработке вызовов.</li>
-<li>В измеренных сценариях Micrometer и агент расходовали сопоставимый CPU и выдавали разные наборы метрик.</li>
-</ul>
-        </div>
-        <div class="figures">
-<figure><p><img src="./14-metrics-cost.drawio.png" alt="На 3 440 запросах в секунду два Java-сценария метрик через VMAgent дали добавку CPU на запрос 8,4% и 10,1%."></p>
-</figure>
+<p><img src="./14-metrics-cost.drawio.png" alt="PetClinic при 3 440 запросах в секунду и экспорте раз в 30 секунд. Добавка CPU всей цепочки на запрос 35,4 микросекунды у OpenTelemetry Agent и 37,4 у Beyla. Оба источника используют OTLP и OpenTelemetry Collector."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>23:21–25:01</span></summary>
+    <summary>Материалы докладчика <span>26:03–27:43</span></summary>
     <h2>Резюме</h2>
-<p>Даже редкая выгрузка метрик оставляет работу на горячем пути приложения.</p>
+<p>В опыте с PetClinic при 3 440 запросах в секунду OpenTelemetry Java Agent и Beyla отправляли метрики по OTLP/HTTP в Collector раз в 30 секунд. Добавка CPU по всей цепочке составила 35,4 мкс на запрос у агента и 37,4 мкс у Beyla.</p>
     <h2>Заметки докладчика</h2>
-<p>Уточнить, что Beyla измерялся как eBPF-фильтр без Java-агента и что CPU считается по цепочке сбора. Для Java с OTel Agent и Beyla в одном сервисе показать, почему дублирование HTTP-гистограмм может стоить ресурсов. Связать число рядов с тегами и гистограммой.</p>
+<p>Средние по трём прогонам, добавка относительно запуска Java-сервиса без инструментации из той же серии. У Java Agent основная добавка приходится на процесс сервиса. В варианте с Beyla она распределяется между сервисом и процессом Beyla. Цифры относятся только к метрикам и к указанной нагрузке.</p>
     <h2>Источники</h2>
 <ul>
-<li><a href="../../results/09-metrics-capturing/results.md">Сбор метрик Java, разделы 2.1, 2.8 и 2.11</a></li>
+<li><a href="../../results/09-metrics-capturing/results.md#24-push-against-pull-of-the-collector-taskmd-item-5-java-metrics-only">Сбор метрик Java, раздел 2.4. Строки Collector, push</a></li>
 </ul>
   </details>
 </main>

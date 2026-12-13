@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Сгенерировано из 05-metrics-architecture.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как устроен сбор метрик в Java-приложении</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="04-context.html">← Назад</a>
+    <a rel="next" href="05-micrometer.html">Далее →</a>
+    <span class="position">22 / 39</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как устроен сбор метрик в Java-приложении</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./05-metrics-architecture.drawio.png" alt="Слева три источника метрик: Java Agent, код приложения и JVM через JMX. В центре хранилище агрегатов OpenTelemetry SDK. Справа PeriodicMetricReader собирает точки, а OTLP-экспортёр отправляет их за пределы процесса в OpenTelemetry Collector."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>9:31–9:49</span></summary>
+    <h2>Резюме</h2>
+<p>Внутри приложения OpenTelemetry SDK хранит агрегаты метрик в памяти. Агент и код приложения записывают измерения. Часть показателей JVM поступает из MXBeans при сборе. <code>PeriodicMetricReader</code> забирает точки и передаёт их экспортёру, который отправляет их по OTLP в OpenTelemetry Collector.</p>
+    <h2>Заметки докладчика</h2>
+<p>В центре схемы SDK, который хранит состояние в памяти процесса. Для счётчика это накопленное значение, для гистограммы — число измерений, сумма и распределение по диапазонам. Состояние ведётся отдельно для каждого набора атрибутов.</p>
+<p>Слева три источника. Код агента записывает длительности HTTP- и JDBC-вызовов при их завершении. Код приложения может получить <code>Meter</code> из того же OpenTelemetry и записать собственное измерение, например увеличить счётчик обработанных визитов.</p>
+<p>Для части показателей JVM, например числа потоков, агент регистрирует функцию чтения. Когда SDK собирает метрики, функция читает локальный <code>ThreadMXBean</code> через интерфейс управления JVM и отдаёт текущее значение. Такую метрику можно получить и между HTTP-запросами.</p>
+<p>Справа <code>PeriodicMetricReader</code> запускает сбор по расписанию. SDK вызывает зарегистрированные функции чтения и формирует точки из состояния инструментов. OTLP-экспортёр отправляет точки в Collector за пределами процесса. <a href="05-micrometer.html">Как измерения Java превращаются в метрики</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://opentelemetry.io/docs/specs/otel/metrics/sdk/#metricreader">OpenTelemetry Metrics SDK. Сбор точек и вызов функций наблюдения</a></li>
+<li><a href="https://opentelemetry.io/docs/languages/java/sdk/#metricreader">OpenTelemetry Java SDK. PeriodicMetricReader и экспортёр</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/runtime-telemetry/library/src/main/java/io/opentelemetry/instrumentation/runtimetelemetry/internal/Threads.java">OpenTelemetry Agent 2.31.1. Чтение потоков через ThreadMXBean</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>
