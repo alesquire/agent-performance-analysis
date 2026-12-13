@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-with-bindings.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как трансформер и Advice работают вместе</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequences-with-agent.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-with-bytecode.html">Далее →</a>
+    <span class="position">13 / 30</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как трансформер и Advice работают вместе</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-with-bindings.drawio.png" alt="Слева правило applyAdviceToMethod связывает выбранный метод с классом Advice. Стрелки показывают, как тела onEnter() и stopSpan() из класса справа попадают в service(). Встроенный код вызывает AdviceScope.start() на входе и state.end() при выходе."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>6:12–6:30</span></summary>
+    <h2>Резюме</h2>
+<p>Правило связывает метод <code>CoyoteAdapter.service()</code> с классом <code>Tomcat10ServerHandlerAdvice</code>. Трансформер использует Byte Buddy, чтобы разместить код <code>onEnter()</code> до исходного тела <code>service()</code>, а код <code>stopSpan()</code> — при выходе. При HTTP-запросе этот код вызывает OpenTelemetry через <code>AdviceScope</code> и <code>TomcatHelper</code>.</p>
+    <h2>Заметки докладчика</h2>
+<p>Вверху слева правило модуля Tomcat. Вызов <code>applyAdviceToMethod</code> связывает уже знакомый <code>methodMatcher</code> с именем класса обработчиков. Первое условие правила выбирает класс <code>CoyoteAdapter</code>, второе выбирает его <code>service()</code>. Аргументы правила записаны в упрощённом виде.</p>
+<p>Справа два статических метода класса <code>Tomcat10ServerHandlerAdvice</code>. <code>@Advice.OnMethodEnter</code> отмечает <code>onEnter()</code>, а <code>@Advice.OnMethodExit</code> — <code>stopSpan()</code>. <code>onThrowable</code> включает выполнение кода выхода при исключении. Параметры <code>@Advice.Argument(0)</code> и <code>@Advice.Argument(1)</code> получают те же запрос и ответ, с которыми работает <code>service()</code>.</p>
+<p>При стандартном запуске агента 2.31.1 его адаптер Byte Buddy принудительно включает встраивание Advice. При загрузке класса Byte Buddy копирует инструкции из тел обработчиков в <code>service()</code>. В байткоде остаются вызовы <code>AdviceScope.start()</code> и <code>state.end()</code>. Аннотации справа показаны с параметрами, нужными для этого разбора. Слева структура байткода передана в виде Java-псевдокода, где <code>error</code> обозначает исключение из тела метода или <code>null</code>.</p>
+<p>Один вызов <code>service()</code> хранит своё состояние <code>state</code>. Byte Buddy сохраняет результат кода входа в локальной переменной и подставляет его вместо аргумента <code>@Advice.Enter</code> в код выхода. <code>@Advice.Thrown</code> даёт коду выхода исключение. <code>AdviceScope.start()</code> и <code>state.end()</code> передают работу с HTTP-спаном в OpenTelemetry через <code>TomcatHelper</code>.</p>
+<p>Какие методы OpenTelemetry вызываются при входе и выходе? <a href="03-http-sequences-with-bytecode.html">Как Advice открывает и завершает HTTP-спан</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java#L29-L40">OpenTelemetry 2.31.1. Привязка service() к Advice</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java#L47-L117">OpenTelemetry 2.31.1. Классы обработчиков для Tomcat 10</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/javaagent-tooling/src/main/java/io/opentelemetry/javaagent/tooling/instrumentation/TypeTransformerImpl.java#L35-L50">OpenTelemetry 2.31.1. Настройка встраивания Advice</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

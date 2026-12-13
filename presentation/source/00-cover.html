@@ -13,7 +13,7 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="next" href="01-signals.html">Далее →</a>
-    <span class="position">1 / 28</span>
+    <span class="position">1 / 30</span>
   </nav>
   <div class="frame">
     <article class="slide cover">
@@ -40,24 +40,26 @@
     <li><a href="03-http-sequence.html">Spring Boot подключает готовую обёртку</a><span> 4:42–5:00</span></li>
     <li><a href="03-http-sequences-java-agent.html">Как работает Java-агент</a><span> 5:00–5:18</span></li>
     <li><a href="03-http-sequences-to-agent.html">Что остаётся после выхода из premain()?</a><span> 5:18–5:36</span></li>
-    <li><a href="03-http-sequences-via-byte-buddy.html">Как Byte Buddy собирает трансформер из правил</a><span> 5:36–5:54</span></li>
+    <li><a href="03-http-sequences-via-byte-buddy.html">Три части правила Byte Buddy</a><span> 5:36–5:54</span></li>
     <li><a href="03-http-sequences-with-agent.html">Как трансформер меняет CoyoteAdapter.service()</a><span> 5:54–6:12</span></li>
-    <li><a href="03-http-server-agent.html">Как onEnter() и stopSpan() обрабатывают один запрос</a><span> 6:12–6:30</span></li>
-    <li><a href="04-context.html">Как найти лог запроса в соседнем сервисе</a><span> 6:30–7:25</span></li>
-    <li><a href="05-micrometer.html">Как Spring собирает метрики</a><span> 7:25–8:50</span></li>
-    <li><a href="06-java-agent.html">Java Agent ставит перехватчики при загрузке классов</a><span> 8:50–10:25</span></li>
-    <li><a href="07-async-jobs.html">Что связывает Kafka, RabbitMQ и фоновые задачи</a><span> 10:25–12:10</span></li>
-    <li><a href="08-ebpf-mechanics.html">Как Beyla получает сигналы через eBPF</a><span> 12:10–13:50</span></li>
-    <li><a href="09-ebpf-java.html">Что проверить у Beyla на Java</a><span> 13:50–15:35</span></li>
-    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 15:35–17:20</span></li>
-    <li><a href="11-benchmark.html">Как мы измерили цену трейсов PetClinic</a><span> 17:20–18:55</span></li>
-    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 18:55–20:45</span></li>
-    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 20:45–22:45</span></li>
-    <li><a href="14-metrics-cost.html">Метрики расходуют CPU даже между выгрузками</a><span> 22:45–24:25</span></li>
-    <li><a href="15-ebpf-coverage.html">Что Beyla увидела в PetClinic</a><span> 24:25–26:05</span></li>
-    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 26:05–28:05</span></li>
-    <li><a href="17-pitfalls.html">Что проверить перед включением на всех pod</a><span> 28:05–30:05</span></li>
-    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 30:05–31:12</span></li>
+    <li><a href="03-http-sequences-with-bindings.html">Как трансформер и Advice работают вместе</a><span> 6:12–6:30</span></li>
+    <li><a href="03-http-sequences-with-bytecode.html">Как Advice открывает и завершает HTTP-спан</a><span> 6:30–6:48</span></li>
+    <li><a href="03-http-server-agent.html">Как встроенный код обрабатывает один запрос</a><span> 6:48–7:06</span></li>
+    <li><a href="04-context.html">Как найти лог запроса в соседнем сервисе</a><span> 7:06–8:01</span></li>
+    <li><a href="05-micrometer.html">Как Spring собирает метрики</a><span> 8:01–9:26</span></li>
+    <li><a href="06-java-agent.html">Java Agent ставит перехватчики при загрузке классов</a><span> 9:26–11:01</span></li>
+    <li><a href="07-async-jobs.html">Что связывает Kafka, RabbitMQ и фоновые задачи</a><span> 11:01–12:46</span></li>
+    <li><a href="08-ebpf-mechanics.html">Как Beyla получает сигналы через eBPF</a><span> 12:46–14:26</span></li>
+    <li><a href="09-ebpf-java.html">Что проверить у Beyla на Java</a><span> 14:26–16:11</span></li>
+    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 16:11–17:56</span></li>
+    <li><a href="11-benchmark.html">Как мы измерили цену трейсов PetClinic</a><span> 17:56–19:31</span></li>
+    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 19:31–21:21</span></li>
+    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 21:21–23:21</span></li>
+    <li><a href="14-metrics-cost.html">Метрики расходуют CPU даже между выгрузками</a><span> 23:21–25:01</span></li>
+    <li><a href="15-ebpf-coverage.html">Что Beyla увидела в PetClinic</a><span> 25:01–26:41</span></li>
+    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 26:41–28:41</span></li>
+    <li><a href="17-pitfalls.html">Что проверить перед включением на всех pod</a><span> 28:41–30:41</span></li>
+    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 30:41–31:48</span></li>
   </ol>
 </section>
 </main>
