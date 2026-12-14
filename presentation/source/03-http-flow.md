@@ -1,31 +1,34 @@
 ---
-role: "Исходная последовательность HTTP-запроса без трассировки в visits-service"
+role: "Последовательность синхронного HTTP-запроса от Gateway до JDBC по методу read()"
 slide: "03a"
 section: "Сигналы"
 duration_seconds: 18
-message: "Сначала Tomcat вызывает CoyoteAdapter.service(Request, Response). Глубже в цепочке фильтр видит HTTP-запрос и ответ, а Spring MVC видит аргументы и результат read()."
+message: "Tomcat и Spring MVC доводят запрос до read(). Метод получает соединение в HikariCP, затем выполняет SQL через JDBC и возвращает результат."
 ---
 
-# Где обернуть вызов read()
+# От HTTP-запроса до JDBC
 
 ## Резюме
 
-В Tomcat `Http11Processor` вызывает `CoyoteAdapter.service(Request, Response)`, и запрос входит в цепочку контейнера. Дальше Spring MVC вызывает `read(petIds)` и получает `Visits`. Servlet-фильтр оборачивает `chain.doFilter()`, внутри которого выполняются и контроллер, и сериализация.
+Gateway отправляет запрос в `visits-service`. Tomcat передаёт его в Servlet-цепочку и Spring MVC. Внутри `VisitResource.read(petId)` видны отдельные вызовы `getConnection()` и `executeQuery()`. Результат возвращается через Spring MVC в HTTP-ответ.
 
 ## Слайд
 
-![Слева ход запроса без трассировки. Http11Processor вызывает CoyoteAdapter.service(req, res), после чего Tomcat выполняет цепочку фильтров. Справа исходный read() из VisitResource.java.](./03-http-flow.drawio.png)
+![Диаграмма последовательности показывает GET /pets/visits?petId=8, Tomcat CoyoteAdapter.service, Servlet-фильтры, Spring MVC и VisitResource.read. Контроллер получает соединение из HikariCP, готовит SQL и выполняет запрос через JDBC-драйвер MySQL. Строки возвращаются в ResultSet, завершаются JDBC-вызовы, а клиент получает HTTP 200 и JSON.](./03-http-flow.drawio.png)
 
 ## Заметки докладчика
 
-Начните с голубой стрелки. `Http11Processor` разбирает HTTP/1.1 и вызывает `getAdapter().service(request, response)`. Здесь работает `org.apache.catalina.connector.CoyoteAdapter`, внутренний Java-класс Tomcat. Он получает `org.apache.coyote.Request` и `org.apache.coyote.Response` и передаёт запрос в конвейер контейнера. Стрелка к фильтрам сворачивает промежуточные вызовы Tomcat. Этот же вход увидим в каждом следующем варианте.
+Идём слева направо по участникам диаграммы. `Http11Processor` разбирает запрос и вызывает `CoyoteAdapter.service(req, res)`. Стрелка к фильтрам сворачивает промежуточные вызовы контейнера. Последний вызов в Servlet-цепочке передаёт управление Spring MVC.
 
-Проследите зелёные стрелки. Spring MVC получает `petIds` из запроса, передаёт их в `read()` и забирает `Visits`. Здесь можно перехватить Java-аргументы, возвращаемое значение или исключение. Затем Spring MVC сериализует результат. На синхронном пути управление вернётся в фильтр после обеих операций, и фильтр прочитает статус ответа. Справа раскрыт вызов `chain.doFilter()`. На следующих слайдах знаком `+` отмечены строки инструментации.
+Spring MVC берёт `petId=8` из строки запроса и передаёт это значение в параметр `petId` метода `read()` на предыдущем слайде. Вызов `getConnection()` ждёт выдачи соединения из HikariCP. После получения соединения метод подготавливает SQL и вызывает `executeQuery()`. Стрелка к MySQL показывает смысл запроса после подстановки параметра.
 
-Для HTTP-спана выберем границу цепочки. Добавим код до `chain.doFilter()` и после возврата. [Ручная инструментация в фильтре](03-http-manual-sequence.md)
+Обрабатываем `ResultSet` и возвращаем соединение в пул вызовом `connection.close()` при выходе из `try`. Spring MVC получает объект `Visits` и записывает JSON в HTTP-ответ. Затем управление возвращается через цепочку фильтров в Tomcat.
+
+Для HTTP-спана оборачиваем `chain.doFilter()`. Эта граница охватывает и получение соединения, и выполнение SQL, и запись HTTP-ответа. [Ручная инструментация в фильтре](03-http-manual-sequence.md)
 
 ## Источники
 
-- [Spring PetClinic. Исходный метод VisitResource.read](https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70)
 - [Apache Tomcat. Вызов адаптера в Http11Processor](https://github.com/apache/tomcat/blob/10.1.x/java/org/apache/coyote/http11/Http11Processor.java)
 - [Apache Tomcat. Реализация CoyoteAdapter.service](https://github.com/apache/tomcat/blob/10.1.x/java/org/apache/catalina/connector/CoyoteAdapter.java)
+- [Java. PreparedStatement.executeQuery](https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/PreparedStatement.html#executeQuery())
+- [HikariCP. Возврат соединения в пул при close()](https://github.com/brettwooldridge/HikariCP/blob/dev/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java)

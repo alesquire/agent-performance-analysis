@@ -36,4 +36,4 @@ public Visits read(@RequestParam("petId") int petId) throws SQLException {
 
 Маршрут и имя метода взяты из PetClinic. В этом примере обрабатываем один `petId` и обращаемся к JDBC из контроллера. `dataSource` предоставляет соединения из пула, а `mapVisit()` преобразует строку результата в объект `Visit`. Ожидание соединения приходится на `getConnection()`, а выполнение SQL начинается в `executeQuery()`.
 
-[Где обернуть вызов read()](03-http-flow.md)
+[Диаграмма последовательности от HTTP до JDBC](03-http-flow.md)

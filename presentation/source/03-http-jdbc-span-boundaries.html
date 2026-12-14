@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-jdbc-span-boundaries.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что оборачиваем в Spring и Java-агенте</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-flow.html">← Назад</a>
+    <a rel="next" href="03-http-manual-sequence.html">Далее →</a>
+    <span class="position">8 / 41</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Что оборачиваем в Spring и Java-агенте</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-jdbc-observation.drawio.png" alt="На диаграмме с предыдущего слайда две рамки. Голубая охватывает серверную обработку HTTP-запроса, включая получение соединения. Зелёная охватывает executeQuery от вызова до возврата ResultSet. Эти две операции наблюдаем и в Spring, и в Java-агенте."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>4:42–5:00</span></summary>
+    <h2>Резюме</h2>
+<p>Внешняя рамка показывает обработку <code>GET /pets/visits</code>, внутренняя — выполнение <code>PreparedStatement.executeQuery()</code>. В обоих вариантах JDBC-спан возникает внутри HTTP-спана. Ожидание соединения в <code>getConnection()</code> приходится на HTTP-спан и происходит до начала JDBC-спана запроса.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>Голубая рамка — HTTP.</strong> Spring открывает наблюдение в <code>ServerHttpObservationFilter</code> перед <code>chain.doFilter()</code> и закрывает при выходе. Агент ставит обёртку на входе и выходе <code>CoyoteAdapter.service(req, res)</code>, уровнем выше в Tomcat. В обоих случаях спан охватывает работу обработчика и формирование HTTP-ответа.</li>
+<li><strong>Зелёная рамка — JDBC.</strong> В Spring подключаем Datasource Micrometer. Прокси открывает наблюдение перед вызовом <code>PreparedStatement.executeQuery()</code> и завершает после него. Агент открывает и закрывает спан в реализации этого метода в JDBC-драйвере. Обе обёртки охватывают вызов с обменом с MySQL вплоть до возврата <code>ResultSet</code>.</li>
+</ul>
+<p>Цвет показывает операцию, которую измеряем. Точные отметки начала и конца зависят от места обёртки. <code>getConnection()</code> завершается до входа в зелёную рамку, поэтому ожидание свободного соединения увеличит длительность HTTP-спана, а длительность <code>executeQuery()</code> покажет работу с БД после получения соединения.</p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/spring-projects/spring-framework/blob/v6.2.0/spring-web/src/main/java/org/springframework/web/filter/ServerHttpObservationFilter.java#L95-L146">Spring Framework. ServerHttpObservationFilter</a></li>
+<li><a href="https://jdbc-observations.github.io/datasource-micrometer/docs/current/docs/html/">Datasource Micrometer. Наблюдение выполнения SQL</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-common-7.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/common/v7_0/TomcatServerHandlerInstrumentation.java">OpenTelemetry Java Agent. Правило для CoyoteAdapter</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/PreparedStatementInstrumentation.java">OpenTelemetry Java Agent. Правило для PreparedStatement</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

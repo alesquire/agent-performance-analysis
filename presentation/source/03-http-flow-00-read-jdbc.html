@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>read() с прямым вызовом JDBC</title>
+  <title>(почти) весь код сервиса</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -14,13 +14,13 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-code.html">← Назад</a>
     <a rel="next" href="03-http-flow.html">Далее →</a>
-    <span class="position">6 / 40</span>
+    <span class="position">6 / 41</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>read() с прямым вызовом JDBC</h1>
+<h1>(почти) весь код сервиса</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
@@ -49,7 +49,7 @@
 <p>HTTP-обработчик получает идентификатор питомца, берёт соединение из пула, выполняет параметризованный SQL-запрос и возвращает список визитов.</p>
     <h2>Заметки докладчика</h2>
 <p>Маршрут и имя метода взяты из PetClinic. В этом примере обрабатываем один <code>petId</code> и обращаемся к JDBC из контроллера. <code>dataSource</code> предоставляет соединения из пула, а <code>mapVisit()</code> преобразует строку результата в объект <code>Visit</code>. Ожидание соединения приходится на <code>getConnection()</code>, а выполнение SQL начинается в <code>executeQuery()</code>.</p>
-<p><a href="03-http-flow.html">Где обернуть вызов read()</a></p>
+<p><a href="03-http-flow.html">Диаграмма последовательности от HTTP до JDBC</a></p>
   </details>
 </main>
 </body>
