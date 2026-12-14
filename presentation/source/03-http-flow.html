@@ -12,9 +12,9 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-code.html">← Назад</a>
+    <a rel="prev" href="03-http-flow-00-read-jdbc.html">← Назад</a>
     <a rel="next" href="03-http-manual-sequence.html">Далее →</a>
-    <span class="position">6 / 37</span>
+    <span class="position">7 / 40</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -30,7 +30,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>4:06–4:24</span></summary>
+    <summary>Материалы докладчика <span>4:24–4:42</span></summary>
     <h2>Резюме</h2>
 <p>В Tomcat <code>Http11Processor</code> вызывает <code>CoyoteAdapter.service(Request, Response)</code>, и запрос входит в цепочку контейнера. Дальше Spring MVC вызывает <code>read(petIds)</code> и получает <code>Visits</code>. Servlet-фильтр оборачивает <code>chain.doFilter()</code>, внутри которого выполняются и контроллер, и сериализация.</p>
     <h2>Заметки докладчика</h2>

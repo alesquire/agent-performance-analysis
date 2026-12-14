@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-01-agent-library-calls.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Какие вызовы видит агент</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequences-00-spring-otel.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-auto-instrumentation.html">Далее →</a>
+    <span class="position">11 / 40</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Какие вызовы видит агент</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-01-agent-library-calls.drawio.png" alt="Три колонки: Сценарий, Spring, Агент. Для напрямую созданных клиентов Kafka, Apache HttpClient 5, gRPC и MongoDB у Spring нет спана операции. Агент создаёт соответствующий спан отправки, HTTP, RPC или команды MongoDB."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>5:36–5:54</span></summary>
+    <h2>Резюме</h2>
+<p>Сравниваем приложение с подключёнными интеграциями Spring и то же приложение с Java Agent. В указанных сценариях сторонний код создаёт клиент напрямую. Конфигурация Spring на этот экземпляр не распространяется. Java Agent инструментирует классы клиента и создаёт спан операции.</p>
+    <h2>Заметки докладчика</h2>
+<p>Зависимости и конфигурацию можно менять. Java-код сохраняем. Рассматриваем конкретный экземпляр клиента внутри сторонней библиотеки. Он создаётся без участия Spring, и библиотека не даёт настроить трассировочный перехватчик через конфигурацию. Проверяем, появится ли спан именно этого вызова.</p>
+<ul>
+<li><strong>Kafka.</strong> Наблюдения Spring Kafka работают для <code>KafkaTemplate</code> и контейнеров слушателей после включения. Автоконфигурация стартера OpenTelemetry для Spring тоже работает с компонентами Spring. Код библиотеки вызывает <code>KafkaProducer.send(record, callback)</code> на собственном экземпляре. Агент 2.31.1 ставит Advice на эту перегрузку и создаёт спан отправки.</li>
+<li><strong>Apache HttpClient 5.</strong> Библиотека создаёт клиент через <code>HttpClients.createDefault()</code> и сама вызывает <code>execute()</code>. Наблюдения настроенных клиентов Spring <code>RestClient</code> и <code>WebClient</code> остаются в пределах этих клиентов. Агент инструментирует поддерживаемые перегрузки <code>execute()</code> реализации Apache HttpClient 5 и создаёт клиентский HTTP-спан.</li>
+<li><strong>gRPC.</strong> Библиотека вызывает RPC по каналу, который создала стандартным <code>ManagedChannelBuilder</code>. Клиентские перехватчики Spring gRPC применяются при создании канала через его фабрику. Агент добавляет клиентский перехватчик в поддерживаемую реализацию gRPC-строителя на <code>build()</code>. Спан создаётся при вызове RPC.</li>
+<li><strong>MongoDB.</strong> Библиотека вызывает <code>MongoClients.create(uri)</code> напрямую. Настройщик стартера OpenTelemetry для Spring добавляет слушатель команд в строителе клиента, который настраивает Boot. Для клиента, созданного напрямую, агент добавляет слушатель в строителе самого драйвера. <code>collection.find().first()</code> выполняет запрос и даёт спан команды <code>find</code>.</li>
+</ul>
+<p>Сравнение относится к указанным путям вызова и поддерживаемым версиям библиотек. Для клиента, созданного и настроенного Spring, результат может быть другим. Следующий шаг — разобрать, как агент добавляет перехватчики. <a href="03-http-sequences-auto-instrumentation.html">Переход к Java Agent</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://docs.spring.io/spring-kafka/reference/kafka/micrometer.html">Spring Kafka. Micrometer Observation</a></li>
+<li><a href="https://docs.spring.io/spring-boot/4.0/reference/actuator/tracing.html">Spring Boot. Трассировка исходящих HTTP-запросов</a></li>
+<li><a href="https://docs.spring.io/spring-grpc/reference/client.html#_client_interceptors">Spring gRPC. Перехватчики клиентских каналов</a></li>
+<li><a href="https://docs.spring.io/spring-boot/reference/data/nosql.html">Spring Boot. Автоконфигурация MongoClient</a></li>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/spring-boot-starter/out-of-the-box-instrumentation/">OpenTelemetry Spring Boot Starter. Автоконфигурация Kafka и MongoDB</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/docs/supported-libraries.md">OpenTelemetry Java Agent 2.31.1. Поддерживаемые библиотеки и сигналы</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

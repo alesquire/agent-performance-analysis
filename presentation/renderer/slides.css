@@ -104,6 +104,22 @@ pre {
   background: #0f2430;
 }
 pre code { padding: 0; background: none; }
+.slide .java-code {
+  margin: 0;
+  padding: 1.15cqw 1.5cqw;
+  border: 1px solid #416173;
+  border-radius: .6cqw;
+  font-size: 1.8cqw;
+  line-height: 1.32;
+  overflow-wrap: normal;
+}
+.java-code code { font-size: inherit; }
+.java-keyword { color: #d9b8ff; }
+.java-annotation { color: #ffd28b; }
+.java-string { color: #a8ead9; }
+.java-type { color: #90d7fc; }
+.java-number { color: #ffd28b; }
+.java-comment { color: var(--muted); }
 table { border-collapse: collapse; }
 th, td { border-bottom: 1px solid #72909d; padding: .35em .55em; text-align: left; }
 

@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-sequences-java-agent.html">← Назад</a>
     <a rel="next" href="03-http-sequences-via-byte-buddy.html">Далее →</a>
-    <span class="position">11 / 37</span>
+    <span class="position">14 / 40</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -30,7 +30,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>5:36–5:54</span></summary>
+    <summary>Материалы докладчика <span>6:30–6:48</span></summary>
     <h2>Резюме</h2>
 <p>JVM передаёт агенту объект <code>Instrumentation</code>. Агент вызывает у него <code>addTransformer(transformer)</code>. Реализация <code>Instrumentation</code> добавляет ссылку в список без привязки к имени класса. При загрузке класса она по очереди вызывает <code>transform()</code> у зарегистрированных объектов. Каждый сам проверяет свои правила.</p>
     <h2>Заметки докладчика</h2>

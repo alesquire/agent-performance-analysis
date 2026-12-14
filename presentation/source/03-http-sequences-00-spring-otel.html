@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-00-spring-otel.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как подключить трассировку в Spring Boot 4</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequence.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-01-agent-library-calls.html">Далее →</a>
+    <span class="position">10 / 40</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Как подключить трассировку в Spring Boot 4</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-00-spring-otel.drawio.png" alt="Слева зависимость Spring Boot OpenTelemetry и дополнение для спанов JDBC. Справа настройка адреса Collector и семплирования. Внизу путь спана от Spring MVC через Micrometer Tracing и OpenTelemetry до Collector."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>5:18–5:36</span></summary>
+    <h2>Резюме</h2>
+<p>В Spring Boot 4 добавляем <code>spring-boot-starter-opentelemetry</code>, настраиваем OTLP-экспорт и пересобираем приложение. Spring создаёт HTTP-наблюдение, Micrometer Tracing преобразует его в спан OpenTelemetry, а экспортёр отправляет спан в Collector.</p>
+    <h2>Заметки докладчика</h2>
+<p>Берём готовое Spring MVC-приложение до подключения трассировки. В <code>pom.xml</code> добавляем <code>org.springframework.boot:spring-boot-starter-opentelemetry</code>. Стартер включает мост Micrometer Tracing к OpenTelemetry, SDK и OTLP-экспортёр. Версию стартера задаёт управление зависимостями Spring Boot 4.</p>
+<p>Указываем адрес работающего Collector. На слайде используется OTLP/HTTP, поэтому endpoint включает <code>/v1/traces</code>. Для демонстрации задаём <code>management.tracing.sampling.probability=1.0</code>, чтобы записывать все новые трейсы. Имя сервиса можно взять из существующей настройки <code>spring.application.name</code>.</p>
+<p>Пересобираем проект и запускаем приложение. Отправляем запрос к HTTP-обработчику. Spring запускает наблюдение в <code>ServerHttpObservationFilter</code>, а Micrometer Tracing через мост вызывает OpenTelemetry API. Код контроллера остаётся обычным кодом приложения. В Collector проверяем серверный HTTP-спан.</p>
+<p>Чтобы в том же трейсе видеть отдельный спан выполнения SQL, добавляем интеграцию <code>net.ttddyy.observation:datasource-micrometer-spring-boot</code>. Она создаёт наблюдения на вызовах JDBC через прокси <code>DataSource</code>. Дальше их обрабатывает тот же Micrometer Tracing. Пример HTTP- и JDBC-спанов проверяем по одному <code>traceId</code>.</p>
+<p><strong>Что сравниваем с агентом.</strong> Spring Boot 4 уже умеет собирать HTTP-метрики и метрики HikariCP автоматически. Стартер из примера включает OTLP-реестр Micrometer. Чтобы отправить метрики в наш Collector, указываем <code>management.otlp.metrics.export.url=http://otel-collector:4318/v1/metrics</code>. Для диагностики пула доступны число занятых и свободных соединений, очередь и время получения соединения. Java Agent даёт данные для той же диагностики при подключении к готовому JAR. Сравнение времени настройки требует отдельного замера.</p>
+<p><strong>Где шире применимость агента.</strong> Инструментации JDBC, HTTP и других поддерживаемых библиотек работают на уровне этих библиотек. Это позволяет применять один способ подключения и настройки OTLP к сервисам на разных версиях Spring Boot и к Java-приложениям на других фреймворках. Для конкретного сервиса сверяем версии JVM и библиотек с матрицей агента.</p>
+<p><strong>Если спросят про старые версии.</strong> В Spring Boot 2.7 уже есть метрики пула через Actuator, а типичная трассировка этой эпохи — Spring Cloud Sleuth с Brave и Zipkin. Для OTLP можно рассмотреть стартер OpenTelemetry, который поддерживает Boot 2.6 и 2.7. В Boot 3 используется Micrometer Tracing, а в 3.1 и более поздних версиях 3.x есть автоконфигурация экспорта трейсов по OTLP с мостом OpenTelemetry.</p>
+<p>Посмотрим, какие вызовы проходят вне автоконфигурации Spring. <a href="03-http-sequences-01-agent-library-calls.html">Какие вызовы видит агент</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://docs.spring.io/spring-boot/4.0/reference/actuator/tracing.html#actuator.micrometer-tracing.tracer-implementations.opentelemetry-with-otlp">Spring Boot 4. Трассировка с OpenTelemetry и OTLP</a></li>
+<li><a href="https://github.com/spring-projects/spring-boot/blob/v4.0.0/starter/spring-boot-starter-opentelemetry/build.gradle#L21-L31">Зависимости встроенного стартера Spring Boot</a></li>
+<li><a href="https://docs.spring.io/spring-boot/4.0/reference/actuator/observability.html">Spring Boot 4. Наблюдения JDBC через Datasource Micrometer</a></li>
+<li><a href="https://docs.spring.io/spring-boot/4.0/reference/actuator/metrics.html">Spring Boot 4. Метрики пула и экспорт метрик по OTLP</a></li>
+<li><a href="https://docs.spring.io/spring-boot/docs/2.7.18/reference/html/actuator.html#actuator.metrics.supported.datasource">Spring Boot 2.7. Метрики DataSource и HikariCP</a></li>
+<li><a href="https://docs.spring.io/spring-cloud-sleuth/docs/current/reference/htmlsingle/">Spring Cloud Sleuth. Поддержка Spring Boot 2.x</a></li>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/spring-boot-starter/getting-started/">OpenTelemetry Spring Boot Starter. Поддерживаемые версии</a></li>
+<li><a href="https://docs.spring.io/spring-boot/docs/3.1.12/reference/html/actuator.html#actuator.micrometer-tracing.tracer-implementations.opentelemetry-otlp">Spring Boot 3.1. OpenTelemetry и OTLP</a></li>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">OpenTelemetry Java Agent. Покрытие библиотек</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

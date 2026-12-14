@@ -27,11 +27,43 @@ function escapeHtml(text) {
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
+const javaKeywords = new Set((
+  'abstract assert boolean break byte case catch char class const continue default do double else enum extends ' +
+  'final finally float for goto if implements import instanceof int interface long native new non-sealed package ' +
+  'permits private protected public record return sealed short static strictfp super switch synchronized this ' +
+  'throw throws transient try var void volatile while yield true false null'
+).split(' '));
+const javaTokens = /(?<comment>\/\/[^\r\n]*|\/\*[\s\S]*?\*\/)|(?<string>"""(?:\\[\s\S]|(?!""")[^\\])*"""|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|(?<annotation>@[\p{ID_Start}_$][\p{ID_Continue}.$]*)|(?<number>\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?[\d_]+)?[fFdDlL]?)|(?<word>non-sealed\b|[\p{ID_Start}_$][\p{ID_Continue}$]*)/gu;
+
+function highlightJava(code) {
+  let html = '';
+  let offset = 0;
+  for (const match of code.matchAll(javaTokens)) {
+    const [value] = match;
+    const { comment, string, annotation, number, word } = match.groups;
+    let style;
+    if (comment) style = 'comment';
+    else if (string) style = 'string';
+    else if (annotation) style = 'annotation';
+    else if (number) style = 'number';
+    else if (javaKeywords.has(word)) style = 'keyword';
+    else if (/^\p{Lu}/u.test(word)) style = 'type';
+    html += escapeHtml(code.slice(offset, match.index));
+    html += style ? '<span class="java-' + style + '">' + escapeHtml(value) + '</span>' : escapeHtml(value);
+    offset = match.index + value.length;
+  }
+  return html + escapeHtml(code.slice(offset));
+}
+
 const { Marked } = await loadMarked();
 const markdown = new Marked({
   renderer: {
     html({ text }) {
       return escapeHtml(text);
+    },
+    code({ text, lang }) {
+      if (lang?.trim().toLowerCase() !== 'java') return false;
+      return '<pre class="java-code"><code class="language-java">' + highlightJava(text) + '</code></pre>' + '\n';
     },
   },
 });

@@ -13,18 +13,13 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="next" href="01-signals.html">Далее →</a>
-    <span class="position">1 / 37</span>
+    <span class="position">1 / 40</span>
   </nav>
   <div class="frame">
     <article class="slide cover">
       <header class="slide-header">
 <h1>Как бесплатно подключить наблюдаемость в Java-микросервисе и сколько это стоит?</h1>
       </header>
-      <div class="slide-body">
-        <div class="copy">
-<p><img src="./00-cover.drawio.png" alt="В PetClinic сигнал проходит от Java-приложения через сбор телеметрии к диагностике и измерению затрат."></p>
-        </div>
-      </div>
     </article>
   </div>
 <section id="contents" class="contents" aria-labelledby="contents-title">
@@ -35,38 +30,41 @@
     <li><a href="02-span.html">Из чего складывается трейс</a><span> 2:15–2:48</span></li>
     <li><a href="02-trace-otlp.html">Что записываем в HTTP-спан</a><span> 2:48–3:21</span></li>
     <li><a href="03-http-code.html">OpenTelemetry даёт API, мы выбираем точки вызова</a><span> 3:21–4:06</span></li>
-    <li><a href="03-http-flow.html">Где обернуть вызов read()</a><span> 4:06–4:24</span></li>
-    <li><a href="03-http-manual-sequence.html">Мы оборачиваем запрос своим фильтром</a><span> 4:24–4:42</span></li>
-    <li><a href="03-http-sequence.html">Spring Boot подключает готовую обёртку</a><span> 4:42–5:00</span></li>
-    <li><a href="03-http-sequences-auto-instrumentation.html">Нужно обернуть вызовы выбранных методов</a><span> 5:00–5:18</span></li>
-    <li><a href="03-http-sequences-java-agent.html">Как работает Java-агент</a><span> 5:18–5:36</span></li>
-    <li><a href="03-http-sequences-to-agent.html">Что остаётся после выхода из premain()?</a><span> 5:36–5:54</span></li>
-    <li><a href="03-http-sequences-via-byte-buddy.html">Три части правила Byte Buddy</a><span> 5:54–6:12</span></li>
-    <li><a href="03-http-sequences-with-agent.html">Как трансформер меняет CoyoteAdapter.service()</a><span> 6:12–6:30</span></li>
-    <li><a href="03-http-sequences-with-bindings.html">Как трансформер и Advice работают вместе</a><span> 6:30–6:48</span></li>
-    <li><a href="03-http-sequences-with-bytecode.html">Как Advice открывает и завершает HTTP-спан</a><span> 6:48–7:06</span></li>
-    <li><a href="03-http-server-agent.html">Как встроенный код обрабатывает один запрос</a><span> 7:06–7:24</span></li>
-    <li><a href="03-jdbc-instrumentation.html">Где обернуть вызов JDBC</a><span> 7:24–7:42</span></li>
-    <li><a href="03-jdbc-rules.html">Одно правило для разных JDBC-драйверов</a><span> 7:42–8:00</span></li>
-    <li><a href="03-jdbc-span-lifecycle.html">Как JDBC Advice получает SQL и создаёт спан</a><span> 8:00–8:18</span></li>
-    <li><a href="03-jdbc-which-methods.html">Какие вызовы JDBC видит агент</a><span> 8:18–8:36</span></li>
-    <li><a href="04-context.html">Как найти лог запроса в соседнем сервисе</a><span> 8:36–9:31</span></li>
-    <li><a href="05-metric-model.html">Физика метрики</a><span> 9:31–9:49</span></li>
-    <li><a href="05-metrics-architecture.html">Как Java SDK записывает и читает метрики</a><span> 9:49–10:07</span></li>
-    <li><a href="06-metrics-pool.html">Два способа записывать метрики</a><span> 10:07–10:25</span></li>
-    <li><a href="06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a><span> 10:25–10:43</span></li>
-    <li><a href="07-async-jobs.html">Что связывает Kafka, RabbitMQ и фоновые задачи</a><span> 10:43–12:28</span></li>
-    <li><a href="08-ebpf-mechanics.html">Как Beyla получает сигналы через eBPF</a><span> 12:28–14:08</span></li>
-    <li><a href="09-ebpf-java.html">Что проверить у Beyla на Java</a><span> 14:08–15:53</span></li>
-    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 15:53–17:38</span></li>
-    <li><a href="11-benchmark.html">Как мы измерили цену трейсов PetClinic</a><span> 17:38–19:13</span></li>
-    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 19:13–21:03</span></li>
-    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 21:03–23:03</span></li>
-    <li><a href="14-metrics-cost.html">Сколько CPU стоит сбор метрик через Collector</a><span> 23:03–24:43</span></li>
-    <li><a href="15-ebpf-coverage.html">Что Beyla увидела в PetClinic</a><span> 24:43–26:23</span></li>
-    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 26:23–28:23</span></li>
-    <li><a href="17-pitfalls.html">Что проверить перед включением на всех pod</a><span> 28:23–30:23</span></li>
-    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 30:23–31:30</span></li>
+    <li><a href="03-http-flow-00-read-jdbc.html">read() с прямым вызовом JDBC</a><span> 4:06–4:24</span></li>
+    <li><a href="03-http-flow.html">Где обернуть вызов read()</a><span> 4:24–4:42</span></li>
+    <li><a href="03-http-manual-sequence.html">Мы оборачиваем запрос своим фильтром</a><span> 4:42–5:00</span></li>
+    <li><a href="03-http-sequence.html">Spring Boot подключает готовую обёртку</a><span> 5:00–5:18</span></li>
+    <li><a href="03-http-sequences-00-spring-otel.html">Как подключить трассировку в Spring Boot 4</a><span> 5:18–5:36</span></li>
+    <li><a href="03-http-sequences-01-agent-library-calls.html">Какие вызовы видит агент</a><span> 5:36–5:54</span></li>
+    <li><a href="03-http-sequences-auto-instrumentation.html">Нужно обернуть вызовы выбранных методов</a><span> 5:54–6:12</span></li>
+    <li><a href="03-http-sequences-java-agent.html">Как работает Java-агент</a><span> 6:12–6:30</span></li>
+    <li><a href="03-http-sequences-to-agent.html">Что остаётся после выхода из premain()?</a><span> 6:30–6:48</span></li>
+    <li><a href="03-http-sequences-via-byte-buddy.html">Три части правила Byte Buddy</a><span> 6:48–7:06</span></li>
+    <li><a href="03-http-sequences-with-agent.html">Как трансформер меняет CoyoteAdapter.service()</a><span> 7:06–7:24</span></li>
+    <li><a href="03-http-sequences-with-bindings.html">Как трансформер и Advice работают вместе</a><span> 7:24–7:42</span></li>
+    <li><a href="03-http-sequences-with-bytecode.html">Как Advice открывает и завершает HTTP-спан</a><span> 7:42–8:00</span></li>
+    <li><a href="03-http-server-agent.html">Как встроенный код обрабатывает один запрос</a><span> 8:00–8:18</span></li>
+    <li><a href="03-jdbc-instrumentation.html">Где обернуть вызов JDBC</a><span> 8:18–8:36</span></li>
+    <li><a href="03-jdbc-rules.html">Одно правило для разных JDBC-драйверов</a><span> 8:36–8:54</span></li>
+    <li><a href="03-jdbc-span-lifecycle.html">Как JDBC Advice получает SQL и создаёт спан</a><span> 8:54–9:12</span></li>
+    <li><a href="03-jdbc-which-methods.html">Какие вызовы JDBC видит агент</a><span> 9:12–9:30</span></li>
+    <li><a href="04-context.html">Как найти лог запроса в соседнем сервисе</a><span> 9:30–10:25</span></li>
+    <li><a href="05-metric-model.html">Физика метрики</a><span> 10:25–10:43</span></li>
+    <li><a href="05-metrics-architecture.html">Как Java SDK записывает и читает метрики</a><span> 10:43–11:01</span></li>
+    <li><a href="06-metrics-pool.html">Два способа записывать метрики</a><span> 11:01–11:19</span></li>
+    <li><a href="06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a><span> 11:19–11:37</span></li>
+    <li><a href="07-async-jobs.html">Что связывает Kafka, RabbitMQ и фоновые задачи</a><span> 11:37–13:22</span></li>
+    <li><a href="08-ebpf-mechanics.html">Как Beyla получает сигналы через eBPF</a><span> 13:22–15:02</span></li>
+    <li><a href="09-ebpf-java.html">Что проверить у Beyla на Java</a><span> 15:02–16:47</span></li>
+    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 16:47–18:32</span></li>
+    <li><a href="11-benchmark.html">Как мы измерили цену трейсов PetClinic</a><span> 18:32–20:07</span></li>
+    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 20:07–21:57</span></li>
+    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 21:57–23:57</span></li>
+    <li><a href="14-metrics-cost.html">Сколько CPU стоит сбор метрик через Collector</a><span> 23:57–25:37</span></li>
+    <li><a href="15-ebpf-coverage.html">Что Beyla увидела в PetClinic</a><span> 25:37–27:17</span></li>
+    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 27:17–29:17</span></li>
+    <li><a href="17-pitfalls.html">Что проверить перед включением на всех pod</a><span> 29:17–31:17</span></li>
+    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 31:17–32:24</span></li>
   </ol>
 </section>
 </main>

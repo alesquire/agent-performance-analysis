@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-flow-00-read-jdbc.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>read() с прямым вызовом JDBC</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-code.html">← Назад</a>
+    <a rel="next" href="03-http-flow.html">Далее →</a>
+    <span class="position">6 / 40</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>read() с прямым вызовом JDBC</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<pre class="java-code"><code class="language-java"><span class="java-annotation">@GetMapping</span>(<span class="java-string">&quot;pets/visits&quot;</span>)
+<span class="java-keyword">public</span> <span class="java-type">Visits</span> read(<span class="java-annotation">@RequestParam</span>(<span class="java-string">&quot;petId&quot;</span>) <span class="java-keyword">int</span> petId) <span class="java-keyword">throws</span> <span class="java-type">SQLException</span> {
+    <span class="java-type">String</span> sql = <span class="java-string">&quot;SELECT * FROM visits WHERE pet_id = ?&quot;</span>;
+    <span class="java-keyword">try</span> (<span class="java-type">Connection</span> connection = dataSource.getConnection();
+         <span class="java-type">PreparedStatement</span> statement = connection.prepareStatement(sql)) {
+        statement.setInt(<span class="java-number">1</span>, petId);
+        <span class="java-type">List</span>&lt;<span class="java-type">Visit</span>&gt; visits = <span class="java-keyword">new</span> <span class="java-type">ArrayList</span>&lt;&gt;();
+        <span class="java-keyword">try</span> (<span class="java-type">ResultSet</span> rows = statement.executeQuery()) {
+            <span class="java-keyword">while</span> (rows.next()) {
+                visits.add(mapVisit(rows));
+            }
+        }
+        <span class="java-keyword">return</span> <span class="java-keyword">new</span> <span class="java-type">Visits</span>(visits);
+    }
+}</code></pre>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>4:06–4:24</span></summary>
+    <h2>Резюме</h2>
+<p>HTTP-обработчик получает идентификатор питомца, берёт соединение из пула, выполняет параметризованный SQL-запрос и возвращает список визитов.</p>
+    <h2>Заметки докладчика</h2>
+<p>Маршрут и имя метода взяты из PetClinic. В этом примере обрабатываем один <code>petId</code> и обращаемся к JDBC из контроллера. <code>dataSource</code> предоставляет соединения из пула, а <code>mapVisit()</code> преобразует строку результата в объект <code>Visit</code>. Ожидание соединения приходится на <code>getConnection()</code>, а выполнение SQL начинается в <code>executeQuery()</code>.</p>
+<p><a href="03-http-flow.html">Где обернуть вызов read()</a></p>
+  </details>
+</main>
+</body>
+</html>

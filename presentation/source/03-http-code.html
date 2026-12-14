@@ -13,8 +13,8 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="02-trace-otlp.html">← Назад</a>
-    <a rel="next" href="03-http-flow.html">Далее →</a>
-    <span class="position">5 / 37</span>
+    <a rel="next" href="03-http-flow-00-read-jdbc.html">Далее →</a>
+    <span class="position">5 / 40</span>
   </nav>
   <div class="frame">
     <article class="slide">
@@ -42,7 +42,7 @@
 <li><strong>Идентификаторы.</strong> Пропагатор извлекает <code>parent</code> из входного <code>traceparent</code>. При <code>startSpan()</code> SDK наследует <code>traceId</code> и связывает новый спан с ID родителя. Без валидного родителя SDK создаёт новый <code>traceId</code>. У нового спана всегда свой <code>spanId</code>. Оба значения можно прочитать через <code>span.getSpanContext()</code>. <code>makeCurrent()</code> делает этот контекст доступным коду ниже по стеку, а <code>scope.close()</code> восстанавливает предыдущий контекст.</li>
 <li><strong>Время.</strong> При этих вызовах SDK фиксирует начало в <code>startSpan()</code> и конец в <code>end()</code>. HTTP-спан Visits занимает 714 мс внутри общего запроса в 750 мс. При экспорте OpenTelemetry записывает две абсолютные временные отметки. <a href="02-trace-otlp.html">Отметки начала и конца в OTLP JSON</a></li>
 </ul>
-<p>Справа два отдельных фрагмента для успешного синхронного запроса. Следом проследим, кто вызывает <code>read()</code>, где видны его аргументы и результат и где уже можно прочитать статус HTTP-ответа. Затем сравним точки, в которых работают наш фильтр, Spring, Java Agent и eBPF. <a href="03-http-flow.html">Где обернуть вызов</a></p>
+<p>Справа два отдельных фрагмента для успешного синхронного запроса. Дальше раскроем, что происходит внутри обработчика, если вызвать JDBC из метода напрямую. <a href="03-http-flow-00-read-jdbc.html">read() с прямым вызовом JDBC</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">Spring PetClinic. Исходный метод VisitResource.read</a></li>
