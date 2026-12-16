@@ -54,6 +54,7 @@ export async function captureSlide() {
     return {x:x-frame.x, y:y-frame.y, w:width,h:height};
   };
   const textBoxes = [];
+  const tables = [];
   function format(style) {
     const size = parseFloat(style.fontSize);
     return {
@@ -105,16 +106,29 @@ export async function captureSlide() {
       align: style.textAlign === 'center' ? 'ctr' : style.textAlign === 'right' ? 'r' : 'l',
     };
   }
-  function textBox(node, preserve = false) {
-    const p = paragraph(node, preserve);
-    if (!p.runs.some(run => run.text?.trim())) return;
+  function textBlock(node, preserve = false) {
     const {x,y,w,h} = area(node);
     const style = getComputedStyle(node);
     const inset = side => parseFloat(style['padding' + side]) + parseFloat(style['border' + side + 'Width']);
     const insets = {left:inset('Left'), top:inset('Top'), right:inset('Right'), bottom:inset('Bottom')};
     const width = parseFloat(style.borderTopWidth);
     const border = width > 0 ? {width, color:style.borderTopColor} : undefined;
-    textBoxes.push({x,y,w,h,insets,border,fill:style.backgroundColor,preserve,items:[p]});
+    return {x,y,w,h,insets,border,fill:style.backgroundColor,preserve,items:[paragraph(node, preserve)]};
+  }
+  function textBox(node, preserve = false) {
+    const block = textBlock(node, preserve);
+    if (block.items[0].runs.some(run => run.text?.trim())) textBoxes.push(block);
+  }
+  function table(node) {
+    const rows = [...node.rows].map(row => ({
+      height: area(row).h,
+      cells: [...row.cells].map(cell => {
+        const style = getComputedStyle(cell);
+        const border = {width:parseFloat(style.borderBottomWidth), color:style.borderBottomColor};
+        return {...textBlock(cell), border};
+      }),
+    }));
+    if (rows.length) tables.push({...area(node), rows});
   }
   function listBox(node) {
     const {x,y,w,h} = area(node);
@@ -147,7 +161,7 @@ export async function captureSlide() {
       if (getComputedStyle(node).display === 'grid') [...node.children].forEach(child => textBox(child));
       else listBox(node);
     } else if (node.matches('table')) {
-      node.querySelectorAll('th, td').forEach(child => textBox(child));
+      table(node);
     } else {
       textBox(node, node.matches('pre'));
     }
@@ -165,10 +179,6 @@ export async function captureSlide() {
     }
     return {...box, path:node.src, description:node.alt, width:node.naturalWidth, height:node.naturalHeight};
   }));
-  const tableRules = [...slide.querySelectorAll('th, td')].map(node => {
-    const {x,y,w,h}=area(node), style=getComputedStyle(node);
-    return {x,y:y+h,w,h:parseFloat(style.borderBottomWidth),fill:style.borderBottomColor};
-  }).filter(rule=>rule.h>0);
   const notes=document.querySelector('details.speaker');
   let speaker='';
   if(notes){
@@ -178,7 +188,7 @@ export async function captureSlide() {
     speaker=notes.innerText.trim();
   }
   return {title:slide.querySelector('h1').innerText,section:slide.querySelector('.section')?.innerText??'Введение',
-    frame:{w:frame.width,h:frame.height}, textBoxes, tableRules, images, speaker, cover:slide.classList.contains('cover')};
+    frame:{w:frame.width,h:frame.height}, textBoxes, tables, images, speaker, cover:slide.classList.contains('cover')};
 }
 
 export function prepareDiagram({data,width,height}) {

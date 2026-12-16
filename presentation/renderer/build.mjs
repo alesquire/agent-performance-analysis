@@ -102,13 +102,13 @@ function parseSlide(file, source, cover) {
   if (!cover && !body.some((token) => token.type !== 'space')) throw new Error(file + ': раздел «Слайд» пуст');
   const visuals = sections.get('Визуал') ?? [];
   const figures = visuals.filter(isStandaloneImage);
+  const layout = frontMatter[1].match(/^layout: *"(emblems|sequence|comparison)" *$/m)?.[1];
   return {
     file,
     output: file.replace(/\.md$/, '.html'),
     title,
     section,
-    emblems: /^layout: *"emblems" *$/m.test(frontMatter[1]),
-    sequence: /^layout: *"sequence" *$/m.test(frontMatter[1]),
+    layout,
     duration,
     body,
     figures,
@@ -201,7 +201,7 @@ function renderPage(slide, index, slides) {
     + '</head>\n<body>\n<main class="page">\n'
     + navigation
     + '  <div class="frame">\n    <article class="slide' + (cover ? ' cover' : '')
-    + (slide.emblems ? ' emblems' : '') + (slide.sequence ? ' sequence' : '') + '">\n'
+    + (slide.layout ? ' ' + slide.layout : '') + '">\n'
     + '      <header class="slide-header">\n'
     + (cover ? '' : '        <p class="section">' + escapeHtml(slide.section) + '</p>\n')
     + title + '      </header>\n'

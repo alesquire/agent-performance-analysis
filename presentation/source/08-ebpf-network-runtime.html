@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Сгенерировано из 08-ebpf-network-runtime.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что такое eBPF</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="08-ebpf-mechanics.html">← Назад</a>
+    <a rel="next" href="08-ebpf-observe-http.html">Далее →</a>
+    <span class="position">30 / 43</span>
+  </nav>
+  <div class="frame">
+    <article class="slide sequence">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Что такое eBPF</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p>eBPF позволяет выполнять проверенный код в ядре Linux в ответ на события.</p>
+<p><img src="./08-ebpf-network-runtime.drawio.png" alt="Схема eBPF в двух слоях. В пользовательском пространстве Tomcat обращается к сокету, а Beyla загружает и подключает программы, читает события и отправляет их в Collector. В ядре верификатор проверяет байткод, JIT преобразует его в машинный код. Пробы на tcp_recvmsg и tcp_sendmsg запускают программы, которые хранят состояние в BPF map и публикуют события в кольцевой буфер."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>12:52–13:22</span></summary>
+    <h2>Резюме</h2>
+<p>eBPF позволяет загружать проверяемые программы в ядро Linux и запускать их при наступлении событий. В примере Beyla подключает программы к функциям сетевого стека. Когда Tomcat читает или пишет сокет, программы собирают данные об обмене. Beyla читает результат и экспортирует телеметрию.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>При подключении.</strong> Beyla загружает готовый байткод системным вызовом <code>bpf()</code> с командой <code>BPF_PROG_LOAD</code>. Верификатор проверяет возможные пути выполнения и доступ к памяти. Если проверка прошла, при включённом JIT ядро переводит байткод в машинный код. Затем Beyla привязывает программы к точкам наблюдения.</li>
+<li><strong>На каждом событии.</strong> Для HTTP без TLS пример использует пробы на путях <code>tcp_recvmsg</code> и <code>tcp_sendmsg</code>. Когда ядро доходит до такой точки, оно вызывает прикреплённую программу. Состояние запроса в хеш-таблице BPF помогает сопоставить начало и ответ. Это внутренняя структура ядра. Схема показывает набор программ как один блок.</li>
+<li><strong>После сбора.</strong> Программа помещает запись о наблюдаемом обмене в кольцевой буфер. Beyla читает записи в своём процессе, добавляет метаданные и отправляет спаны и метрики через OTLP в OpenTelemetry Collector.</li>
+</ul>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://inst.eecs.berkeley.edu/~cs294-260/sp24/projects/ebpf-survey/ebpf-diagram.png">Исходная иллюстрация Linux eBPF Loader and Verification Architecture</a>. Адаптировано из материалов <a href="https://ebpf.io/what-is-ebpf/">eBPF.io</a> под сетевой путь Beyla. <a href="https://ebpf.io/contribute/">Лицензия CC BY 4.0</a>.</li>
+<li><a href="https://docs.kernel.org/bpf/verifier.html">Linux. Как работает верификатор</a></li>
+<li><a href="https://docs.kernel.org/bpf/ringbuf.html">Linux. Кольцевой буфер BPF</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/introduction/how-beyla-works/">Grafana. Архитектура Beyla</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/blob/main/devdocs/context-propagation.md">OBI. Точки наблюдения на путях TCP</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- Сгенерировано из 09-java-agent-vs-ebpf.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что видят Java Agent и Beyla</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="09-ebpf-java.html">← Назад</a>
+    <a rel="next" href="10-operator.html">Далее →</a>
+    <span class="position">34 / 43</span>
+  </nav>
+  <div class="frame">
+    <article class="slide comparison">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Что видят Java Agent и Beyla</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<table>
+<thead>
+<tr>
+<th>Аспект</th>
+<th>OpenTelemetry Java Agent</th>
+<th>Beyla / eBPF</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>TLS в JVM</strong></td>
+<td>Видит HTTP и SQL. Вход после расшифровки, выход до шифрования.</td>
+<td>В TCP шифротекст. Открытые данные JSSE доступны через Java-агент Beyla.</td>
+</tr>
+<tr>
+<td><strong>Границы спана</strong></td>
+<td>В Tomcat — обработка HTTP. В JDBC — вызов <code>executeQuery()</code>.</td>
+<td>Интервал между наблюдаемыми событиями запроса и ответа HTTP или MySQL.</td>
+</tr>
+<tr>
+<td><strong>Задержки JVM и ОС</strong></td>
+<td>GC, ожидание планировщика и I/O входят в длительность в пределах спана.</td>
+<td>Те же паузы учитываются, если произошли между точками наблюдения.</td>
+</tr>
+<tr>
+<td><strong>Маршрут и ошибки</strong></td>
+<td>Шаблон маршрута из Spring MVC. Исключение Java из JDBC Advice.</td>
+<td>Путь и статус из HTTP. Шаблон из правил, эвристик или метаданных.</td>
+</tr>
+<tr>
+<td><strong>Контекст при смене потока</strong></td>
+<td>Передаёт контекст через поддерживаемые Reactor и Java Executors.</td>
+<td>Связывает сетевые операции. В реактивной Java возможны разрывы трейса.</td>
+</tr>
+<tr>
+<td><strong>Состояние HikariCP</strong></td>
+<td>Видит занятые и свободные соединения, очередь и время ожидания.</td>
+<td>Ожидание пула удлиняет HTTP-спан. Состояние пула требует отдельного источника.</td>
+</tr>
+<tr>
+<td><strong>Телеметрия TCP</strong></td>
+<td>Измеряет время и ошибки HTTP- и JDBC-вызовов на уровне библиотек.</td>
+<td>RTT, ретрансляции и сбои подключения при включённых TCP-метриках.</td>
+</tr>
+<tr>
+<td><strong>Покрытие</strong></td>
+<td>Модуль для Java API и версии. Спан JDBC возможен и у встроенной БД.</td>
+<td>Видимость протокола. Обмен MySQL виден у клиентов на разных языках.</td>
+</tr>
+</tbody></table>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>16:17–17:47</span></summary>
+    <h2>Резюме</h2>
+<p>Для того же запроса в PetClinic Java Agent и Beyla видят разные события. Оба измеряют прошедшее время между своими точками наблюдения. Доступ к библиотекам JVM даёт агенту детали запроса и состояние пула. Наблюдение в ядре даёт Beyla отдельную телеметрию TCP.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>Граница TLS.</strong> Агент OpenTelemetry использует объекты HTTP и JDBC до сериализации либо после разбора входных данных. При JSSE (<code>SSLSocket</code> или <code>SSLEngine</code>) на уровне TCP ядро видит TLS-записи. В штатной конфигурации Beyla может подключить собственный Java-агент и получить открытые данные в поддерживаемом TLS-стеке. Если TLS завершается в прокси, обычный HTTP на участке прокси → приложение можно наблюдать на сокете приложения. Сетевые показатели TCP доступны и для зашифрованного трафика.</li>
+<li><strong>Что означает длительность.</strong> Для синхронного HTTP-примера агент начинает спан при входе в <code>CoyoteAdapter.service()</code>. Beyla связывает события чтения HTTP и записи ответа. Обе длительности включают прошедшее время, поэтому пауза GC или ожидание выполнения в ОС может попасть в обе, в одну или остаться за границами обеих. По одной длительности нельзя определить долю CPU, GC или ожидания планировщика. К примеру, задержка до первого наблюдаемого события находится вне соответствующего спана.</li>
+<li><strong>Запрос к БД.</strong> В этом примере ожидание <code>getConnection()</code> входит в обе длительности HTTP и предшествует спану JDBC и SQL-обмену Beyla. Агентный JDBC-спан охватывает работу драйвера внутри <code>executeQuery()</code>, включая сетевое ожидание внутри вызова. Beyla измеряет наблюдаемый обмен MySQL со стороны клиента. Для потоковой выдачи границу получения набора строк нужно разбирать отдельно. Число ожидающих потоков и время выдачи соединения приходят из HikariCP. TCP RTT измеряет оборот TCP и не равен длительности SQL.</li>
+<li><strong>Контекст и атрибуты.</strong> На входе Spring MVC знает фактически выбранный маршрут, например <code>/owners/{id}</code>. Сетевое наблюдение видит конкретный URL, например <code>/owners/42</code>. Beyla может вывести шаблон из правил, эвристик или собрать сведения о маршрутах поддерживаемого приложения. Перенос контекста между задачами в JVM и передача <code>traceparent</code> по сети — разные шаги. Для Java с реактивным выполнением Grafana отмечает риск разрывов трейса.</li>
+</ul>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/language-agents/">Grafana Beyla. Перехват TLS в Java и роль Java-агента Beyla</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/blob/main/devdocs/context-propagation.md">OBI. Точки наблюдения HTTP на чтении и записи в TCP-сокет</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java">OpenTelemetry Java Agent 2.31.1. Границы спана Tomcat</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/PreparedStatementInstrumentation.java">OpenTelemetry Java Agent 2.31.1. Вход и выход Advice для JDBC</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/hikaricp-3.0/library/src/main/java/io/opentelemetry/instrumentation/hikaricp/v3_0/OpenTelemetryMetricsTrackerFactory.java">OpenTelemetry Java Agent 2.31.1. Метрики пула HikariCP</a></li>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">OpenTelemetry. Инструментация Spring MVC, Reactor, JDBC и Java Executors</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/introduction/beyla-and-opentelemetry-sdks/">Grafana Beyla. Ограничения трассировки в реактивной Java</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/service-discovery/#route-harvesting">Grafana Beyla. Вывод и сбор шаблонов маршрутов</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/controlling-instrumentation/">Grafana Beyla. Распознавание протокола MySQL</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/export-data/">Grafana Beyla. Метрики TCP RTT, ретрансляций и неудачных соединений</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

@@ -122,6 +122,22 @@ pre code { padding: 0; background: none; }
 .java-comment { color: var(--muted); }
 table { border-collapse: collapse; }
 th, td { border-bottom: 1px solid #72909d; padding: .35em .55em; text-align: left; }
+.comparison table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 1.64cqw;
+  line-height: 1.18;
+}
+.comparison th:first-child { width: 17%; }
+.comparison th, .comparison td {
+  padding: .29em .67em;
+  vertical-align: top;
+  border-bottom-color: #476475;
+}
+.comparison th { background: #203f54; color: #a6dcfb; }
+.comparison th:nth-child(3) { background: #21433f; color: #a3ead9; }
+.comparison td:first-child { background: #1b3646; }
+.comparison td strong { color: #d3e6ee; }
 
 .figures {
   align-self: stretch;

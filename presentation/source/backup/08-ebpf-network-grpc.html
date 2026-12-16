@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Сгенерировано из backup/08-ebpf-network-grpc.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что такое gRPC</title>
+  <link rel="stylesheet" href="../../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <div class="frame">
+    <article class="slide sequence">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Что такое gRPC</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p>gRPC позволяет вызвать метод другого сервиса по сети.</p>
+<p><img src="./08-ebpf-network-grpc.drawio.png" alt="Схема gRPC-вызова ListVisits. Общий контракт visits.proto описывает метод и типы сообщений. Сгенерированный клиент Gateway отправляет запрос с pet_id по HTTP/2. Сервер visits-service выполняет метод и возвращает список визитов."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика</summary>
+    <h2>Резюме</h2>
+<p>gRPC позволяет вызвать метод удалённого сервиса. В типичном случае контракт описывает методы и сообщения в <code>.proto</code>, а запрос и ответ передаются по HTTP/2 в формате Protobuf.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li>Из <code>.proto</code> генерируются классы сообщений, клиентская обёртка и серверный интерфейс. Разработчик реализует метод на сервере. На схеме один запрос и один ответ, как при обычном вызове <code>ListVisits</code>.</li>
+<li>По одному соединению HTTP/2 могут одновременно идти несколько вызовов. У каждого вызова свой поток HTTP/2. Для трассировки это означает, что одного TCP-сокета недостаточно, чтобы различить запросы.</li>
+</ul>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grpc.io/docs/what-is-grpc/introduction/">gRPC. Сервис, клиентская обёртка и Protocol Buffers</a></li>
+<li><a href="https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md">gRPC. Формат запроса и ответа поверх HTTP/2</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

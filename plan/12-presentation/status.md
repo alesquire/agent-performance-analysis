@@ -43,6 +43,8 @@ task: 12-presentation
 - [x] Экспортировать подписи фигур в собственные текстовые поля PowerPoint. Сохранить форматирование строк и привязки соединителей. Проверить рендер всех 39 слайдов.
 - [x] Показать [последовательность HTTP-запроса через TCP/IP Linux и пробы Beyla](../../presentation/source/08-ebpf-mechanics.html).
 - [x] Разделить последовательность на три слайда с полным обменом Gateway → visits-service → MySQL. Выделить [путь через ядро Linux](../../presentation/source/08-ebpf-mechanics.html), [наблюдение HTTP](../../presentation/source/08-ebpf-observe-http.html) и [наблюдение MySQL](../../presentation/source/08-ebpf-observe-mysql.html).
+- [x] После пути через ядро Linux показать [схему eBPF](../../presentation/source/08-ebpf-network-runtime.html) с загрузкой, проверкой байткода, точками наблюдения и передачей событий в Beyla. [Слайд про gRPC в архиве](../../presentation/source/backup/08-ebpf-network-grpc.html).
+- [x] Поставить после слайда про Beyla на Java [функциональное сравнение Java Agent и Beyla](../../presentation/source/09-java-agent-vs-ebpf.html) с границами измерения, TLS и отдельными показателями JVM и TCP.
 
 Слайды удаляем только по прямому распоряжению автора.
 

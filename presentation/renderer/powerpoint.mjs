@@ -188,9 +188,9 @@ function formattedRun(run, scale = 1) {
   return run.break ? `<a:br>${properties}</a:br>` : `<a:r>${properties}<a:t>${esc(run.text)}</a:t></a:r>`;
 }
 
-function textBody(content, wrap, insets = {}) {
+function textBody(content, wrap, insets = {}, tag = 'p:txBody') {
   const {left=0,right=0,top=0,bottom=0} = insets;
-  return `<p:txBody><a:bodyPr wrap="${wrap}" lIns="${emu(left)}" rIns="${emu(right)}" tIns="${emu(top)}" bIns="${emu(bottom)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${content}</p:txBody>`;
+  return `<${tag}><a:bodyPr wrap="${wrap}" lIns="${emu(left)}" rIns="${emu(right)}" tIns="${emu(top)}" bIns="${emu(bottom)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${content}</${tag}>`;
 }
 
 function textBox(box, id, name, content, wrap) {
@@ -199,9 +199,9 @@ function textBox(box, id, name, content, wrap) {
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(name.trim().slice(0,100))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(box)}${preset('rect')}${fill}${border}</p:spPr>${textBody(content,wrap,box.insets)}</p:sp>`;
 }
 
-function slideText(box, nextId) {
+function paragraphs(items) {
   const points = pixels => Math.round(pixels * 75);
-  const content = box.items.map(p => {
+  return items.map(p => {
     const indent = p.bullet ? -Math.min(p.left, p.defaultRun.size * .75) : 0;
     let bullet = '<a:buNone/>';
     if (p.bullet) {
@@ -214,8 +214,28 @@ function slideText(box, nextId) {
     }
     return `<a:p><a:pPr algn="${p.align}" marL="${emu(p.left ?? 0)}" indent="${emu(indent)}" lvl="${p.level ?? 0}"><a:lnSpc><a:spcPts val="${points(p.lineHeight)}"/></a:lnSpc><a:spcBef><a:spcPts val="${points(p.before ?? 0)}"/></a:spcBef>${bullet}<a:defRPr ${textProperties(p.defaultRun)}</a:defRPr></a:pPr>${p.runs.map(run => formattedRun(run)).join('')}<a:endParaRPr lang="ru-RU"/></a:p>`;
   }).join('');
+}
+
+function slideText(box, nextId) {
   const name = box.items[0].runs.map(run => run.text ?? ' ').join('');
-  return textBox({...box, h:box.h + (box.preserve ? 0 : 12)}, nextId(), name, content, box.preserve?'none':'square');
+  return textBox({...box, h:box.h + (box.preserve ? 0 : 12)}, nextId(), name, paragraphs(box.items), box.preserve?'none':'square');
+}
+
+function slideTable(table, id) {
+  const columns = table.rows[0].cells.map(cell => `<a:gridCol w="${emu(cell.w)}"/>`).join('');
+  const rows = table.rows.map(row => {
+    const cells = row.cells.map(cell => {
+      const {left,right,top,bottom}=cell.insets;
+      const bottomRule = cell.border.width > 0
+        ? `<a:lnB w="${emu(cell.border.width)}">${solid(cell.border.color)}</a:lnB>` : '<a:lnB><a:noFill/></a:lnB>';
+      const borders = '<a:lnL><a:noFill/></a:lnL><a:lnR><a:noFill/></a:lnR><a:lnT><a:noFill/></a:lnT>'+bottomRule;
+      const properties = `<a:tcPr marL="${emu(left)}" marR="${emu(right)}" marT="${emu(top)}" marB="${emu(bottom)}" anchor="t">${borders}${solid(cell.fill)}</a:tcPr>`;
+      return `<a:tc>${textBody(paragraphs(cell.items),'square',{},'a:txBody')}${properties}</a:tc>`;
+    }).join('');
+    return `<a:tr h="${emu(row.height)}">${cells}</a:tr>`;
+  }).join('');
+  const frame = transform(table).replaceAll('a:xfrm','p:xfrm');
+  return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Таблица"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>${frame}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblGrid>${columns}</a:tblGrid>${rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
 }
 
 function diagramLabel(runs,map,scale) {
@@ -413,7 +433,7 @@ async function assembleSlide(layout,zip,sharp,diagramFor,number){
     shapes+=file.endsWith('.drawio.png')?await diagram(image,bytes):picture(image,await sharp(bytes).png().toBuffer(),basename(file),image.description);
   }
   shapes+=layout.textBoxes.map(box=>slideText(box,nextId)).join('');
-  for(const rule of layout.tableRules)shapes+=rect(rule,rule.fill,'Граница строки таблицы');
+  for(const table of layout.tables)shapes+=slideTable(table,nextId());
   return {shapes,relations};
 }
 
