@@ -1,21 +1,15 @@
 <!doctype html>
-<!-- Сгенерировано из 03-http-server-agent.md -->
+<!-- Сгенерировано из backup/03-http-server-agent.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Как встроенный код обрабатывает один запрос</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequences-with-bytecode.html">← Назад</a>
-    <a rel="next" href="03-jdbc-instrumentation.html">Далее →</a>
-    <span class="position">20 / 41</span>
-  </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
@@ -30,14 +24,14 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>8:18–8:36</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Класс уже загружен. Когда <code>Http11Processor</code> вызывает <code>CoyoteAdapter.service(req, res)</code>, встроенный код вызывает <code>AdviceScope.start()</code>. Внутри цепочки Spring MVC вызывает <code>VisitResource.read()</code>. На выходе из <code>service()</code> вызов <code>state.end()</code> завершает спан с данными ответа.</p>
     <h2>Заметки докладчика</h2>
 <p>Проследим один успешный синхронный запрос. Класс уже преобразован. Повторно вызывать трансформер для запроса не требуется.</p>
 <p>На входе в <code>service()</code> встроенный код вызывает <code>AdviceScope.start(req, res)</code>. Если нужно начать спан, код агента создаёт его, делает контекст текущим и возвращает объект <code>state</code> типа <code>AdviceScope</code>.</p>
 <p>Tomcat передаёт управление по цепочке фильтров в Spring MVC. Внутри выполняется знакомый <code>read()</code>. В ответе появляется статус 200. Конкретный маршрут дополняет отдельная интеграция со Spring MVC.</p>
-<p>При успешном ответе <code>error</code> равен <code>null</code>. Если <code>state</code> существует, встроенный код при выходе вызывает <code>state.end(req, res, error)</code>. Так один и тот же объект связывает начало и завершение спана. <a href="04-context.html">Как спан связывается с Gateway</a></p>
+<p>При успешном ответе <code>error</code> равен <code>null</code>. Если <code>state</code> существует, встроенный код при выходе вызывает <code>state.end(req, res, error)</code>. Так один и тот же объект связывает начало и завершение спана.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/zero-code/java/agent/supported-libraries/">OpenTelemetry Java Agent. Поддерживаемые серверы и фреймворки</a></li>

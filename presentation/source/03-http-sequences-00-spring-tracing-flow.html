@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-00-spring-tracing-flow.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что Spring добавляет в цепочку вызовов</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequences-00-spring-otel.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-00-zero-code.html">Далее →</a>
+    <span class="position">8 / 39</span>
+  </nav>
+  <div class="frame">
+    <article class="slide">
+      <header class="slide-header">
+        <p class="section">Сигналы</p>
+<h1>Что Spring добавляет в цепочку вызовов</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><img src="./03-http-sequences-00-spring-tracing-flow.drawio.png" alt="Последовательность запроса от Gateway через Tomcat, Servlet-фильтры и Spring MVC к VisitResource, HikariCP, JDBC-драйверу и MySQL. Розовые рамки выделяют старт и завершение наблюдения в ServerHttpObservationFilter, новый JDBC-прокси и вызовы beforeQuery и afterQuery вокруг executeQuery."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>4:00–4:18</span></summary>
+    <h2>Резюме</h2>
+<p>В той же последовательности от <code>GET /pets/visits</code> до MySQL появляются две обёртки. <code>ServerHttpObservationFilter</code> запускает наблюдение до <code>chain.doFilter()</code> и завершает после возврата. JDBC-прокси вызывает <code>beforeQuery()</code> перед передачей <code>executeQuery()</code> драйверу и <code>afterQuery()</code> после возврата драйвера.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>HTTP.</strong> При запуске Spring Boot регистрирует <code>ServerHttpObservationFilter</code>. На входе синхронного запроса фильтр запускает <code>Observation</code> и вызывает <code>openScope()</code>. Затем <code>chain.doFilter()</code> передаёт управление дальше по Servlet-цепочке, до <code>DispatcherServlet</code>. После возврата фильтр закрывает область текущего контекста и в <code>finally</code> вызывает <code>observation.stop()</code>.</li>
+<li><strong>JDBC.</strong> С зависимостью <code>datasource-micrometer-spring-boot</code> Spring оборачивает бин <code>DataSource</code>. <code>read()</code> получает проксированные <code>Connection</code> и <code>PreparedStatement</code>. Когда код вызывает <code>executeQuery()</code>, прокси вызывает <code>DataSourceObservationListener.beforeQuery()</code>, который запускает наблюдение и открывает его область. После вызова драйвера <code>afterQuery()</code> завершает наблюдение, затем <code>ResultSet</code> возвращается контроллеру. Получение соединения выполняется раньше и входит в длительность HTTP-спана.</li>
+<li><strong>Спаны.</strong> Micrometer Tracing реагирует на <code>start()</code> и <code>stop()</code> и через настроенный мост создаёт и завершает спаны OpenTelemetry. На схеме для JDBC выделено наблюдение за выполнением SQL. Datasource Micrometer также умеет наблюдать за жизненным циклом соединения и чтением <code>ResultSet</code>.</li>
+</ul>
+<p><a href="03-http-sequences-00-zero-code.html">А если код менять нельзя или не хочется?</a></p>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://github.com/spring-projects/spring-boot/blob/main/module/spring-boot-webmvc/src/main/java/org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration.java">Spring Boot. Регистрация ServerHttpObservationFilter</a></li>
+<li><a href="https://github.com/spring-projects/spring-framework/blob/main/spring-web/src/main/java/org/springframework/web/filter/ServerHttpObservationFilter.java">Spring Framework. Обёртка вокруг filterChain.doFilter()</a></li>
+<li><a href="https://jdbc-observations.github.io/datasource-micrometer/docs/current/docs/html/">Datasource Micrometer. Проксирование DataSource и виды наблюдений</a></li>
+<li><a href="https://github.com/jdbc-observations/datasource-micrometer/blob/main/datasource-micrometer/src/main/java/net/ttddyy/observation/tracing/DataSourceObservationListener.java">Datasource Micrometer. Код beforeQuery() и afterQuery()</a></li>
+<li><a href="https://docs.spring.io/spring-boot/4.0/reference/actuator/tracing.html#actuator.micrometer-tracing.tracer-implementations.opentelemetry-with-otlp">Spring Boot 4. Micrometer Tracing с OpenTelemetry</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

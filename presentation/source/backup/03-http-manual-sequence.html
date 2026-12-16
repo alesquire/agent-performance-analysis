@@ -1,21 +1,15 @@
 <!doctype html>
-<!-- Сгенерировано из 03-http-manual-sequence.md -->
+<!-- Сгенерировано из backup/03-http-manual-sequence.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Мы оборачиваем запрос своим фильтром</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-jdbc-span-boundaries.html">← Назад</a>
-    <a rel="next" href="03-http-sequence.html">Далее →</a>
-    <span class="position">9 / 41</span>
-  </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
@@ -30,13 +24,13 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>5:00–5:18</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Вручную добавляем код вокруг <code>chain.doFilter(req, res)</code>. Он читает контекст из запроса, открывает спан и завершает его при выходе. Эту обёртку можно использовать для других маршрутов, потому что Servlet-фильтр получает те же типы запроса и ответа.</p>
     <h2>Заметки докладчика</h2>
 <p>При запуске регистрируем Servlet-фильтр для <code>/pets/visits</code>. Запрос входит через знакомый <code>CoyoteAdapter.service(req, res)</code>. Фильтр срабатывает потом, внутри Servlet-цепочки. В нём <code>propagator.extract</code> читает родительский контекст из заголовков через адаптер <code>HTTP_HEADERS</code>. С валидным <code>traceparent</code> новый серверный спан продолжает трейс Gateway.</p>
 <p>Белая строка запускает прежнюю цепочку. Зелёным показан <code>read()</code> из контроллера. Пока открыт <code>Scope</code>, инструментированный код ниже по стеку может найти текущий спан. Закрытие <code>Scope</code> восстанавливает предыдущий контекст. Сам спан завершает <code>end()</code>. Запись статуса и ошибки опущена в сокращённом примере.</p>
-<p>Сравним три действия в нижней таблице. В этом примере мы сами пишем и регистрируем фильтр. Spring Boot может автоматически зарегистрировать готовый фильтр для той же Servlet-цепочки. Там те же действия выполняет Micrometer Tracing через события наблюдения. <a href="03-http-sequence.html">Как Spring Boot подключает обёртку</a></p>
+<p>Сравним три действия в нижней таблице. В этом примере мы сами пишем и регистрируем фильтр. Spring Boot может автоматически зарегистрировать готовый фильтр для той же Servlet-цепочки. Там те же действия выполняет Micrometer Tracing через события наблюдения.</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/languages/java/api/">OpenTelemetry Java API. Спаны и контекст</a></li>

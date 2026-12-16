@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Из чего складывается трейс</title>
+  <title>Где может быть проблема?</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -13,14 +13,14 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="01-signals.html">← Назад</a>
-    <a rel="next" href="02-trace-otlp.html">Далее →</a>
-    <span class="position">3 / 41</span>
+    <a rel="next" href="03-http-flow-00-read-jdbc.html">Далее →</a>
+    <span class="position">3 / 39</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Из чего складывается трейс</h1>
+<h1>Где может быть проблема?</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
@@ -38,7 +38,7 @@
 <p>Gateway завершил запрос на 750-й мс. Обработка в Visits с 30-й до 744-й мс завершилась HTTP-кодом <code>200</code>. JDBC-вызов <code>SELECT visits</code> занял 10 мс, с 727-й до 737-й мс. Попросить зал найти, где прошла основная часть времени. В сценарии задержку даёт ожидание свободного соединения, а на таймлайне видим короткий SQL-спан в конце HTTP-запроса. В карточках <code>parentSpanId</code> JDBC-спана заканчивается на <code>0005</code>, как и <code>spanId</code> HTTP-спана.</p>
 <p>Общий <code>traceId</code> связывает спаны одного запроса. Общий ресурс описывает процесс, который их записал. <code>service.name</code> — имя сервиса, <code>service.instance.id</code> — конкретный экземпляр, <code>process.pid</code> — PID в окружении процесса, <code>process.executable.name</code> — имя исполняемого файла. Для JVM <code>process.runtime.name</code> и <code>process.runtime.version</code> берутся из свойств <code>java.runtime.name</code> и <code>java.runtime.version</code>.</p>
 <p>В карточках поле <code>operation</code> показывает имя спана. У HTTP-спана <code>SERVER</code> имя <code>GET /pets/visits</code>, у JDBC-спана <code>CLIENT</code> — <code>SELECT visits</code>. Карточки также показывают <code>spanId</code>, <code>parentSpanId</code>, начало и конец относительно входа запроса и статус OpenTelemetry. Здесь статус обоих спанов <code>UNSET</code>. Код <code>200</code> отдельно записан как HTTP-атрибут. JDBC-вызов идёт в MySQL по адресу <code>visits-db</code>. В карточке показаны операция <code>SELECT</code>, таблица <code>visits</code> и текст запроса с параметром <code>?</code>. Имена атрибутов JDBC даны по стабильным семантическим соглашениям OpenTelemetry.</p>
-<p>Дальше разберём только серверный HTTP-спан Visits. <a href="02-trace-otlp.html">Поля спана в OTLP JSON</a></p>
+<p>Дальше посмотрим, где обработчик HTTP-запроса обращается к базе данных. <a href="03-http-flow-00-read-jdbc.html">Пример метода read()</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/spring-petclinic/spring-petclinic-microservices/blob/main/spring-petclinic-visits-service/src/main/java/org/springframework/samples/petclinic/visits/web/VisitResource.java#L66-L70">PetClinic. Маршрут Visits и вызов <code>findByPetIdIn</code></a></li>

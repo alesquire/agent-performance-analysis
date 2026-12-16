@@ -145,6 +145,24 @@ th, td { border-bottom: 1px solid #72909d; padding: .35em .55em; text-align: lef
 }
 
 .slide img { max-width: 100%; }
+.emblems .copy > p:first-child {
+  margin: 1cqw 0 4cqw;
+  font-size: 2.3cqw;
+}
+.emblems .copy > p:has(> img) { margin: 0; }
+.emblems .copy > p > img { display: block; width: 100%; }
+.emblems .copy > ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  font-size: 1.8cqw;
+  font-weight: 700;
+}
+.emblems .copy > ul > li { margin: 0; }
 .figures img {
   display: block;
   width: 100%;

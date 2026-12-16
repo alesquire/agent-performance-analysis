@@ -5,22 +5,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как подключить трассировку в Spring Boot 4</title>
+  <title>В Spring это сделать проще простого!</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequence.html">← Назад</a>
-    <a rel="next" href="03-http-sequences-01-agent-library-calls.html">Далее →</a>
-    <span class="position">11 / 41</span>
+    <a rel="prev" href="03-http-jdbc-span-boundaries.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-00-spring-tracing-flow.html">Далее →</a>
+    <span class="position">7 / 39</span>
   </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
         <p class="section">Сигналы</p>
-<h1>Как подключить трассировку в Spring Boot 4</h1>
+<h1>В Spring это сделать проще простого!</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
@@ -30,7 +30,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>5:36–5:54</span></summary>
+    <summary>Материалы докладчика <span>3:42–4:00</span></summary>
     <h2>Резюме</h2>
 <p>В Spring Boot 4 добавляем <code>spring-boot-starter-opentelemetry</code>, настраиваем OTLP-экспорт и пересобираем приложение. Spring создаёт HTTP-наблюдение, Micrometer Tracing преобразует его в спан OpenTelemetry, а экспортёр отправляет спан в Collector.</p>
     <h2>Заметки докладчика</h2>
@@ -41,7 +41,7 @@
 <p><strong>Что сравниваем с агентом.</strong> Spring Boot 4 уже умеет собирать HTTP-метрики и метрики HikariCP автоматически. Стартер из примера включает OTLP-реестр Micrometer. Чтобы отправить метрики в наш Collector, указываем <code>management.otlp.metrics.export.url=http://otel-collector:4318/v1/metrics</code>. Для диагностики пула доступны число занятых и свободных соединений, очередь и время получения соединения. Java Agent даёт данные для той же диагностики при подключении к готовому JAR. Сравнение времени настройки требует отдельного замера.</p>
 <p><strong>Где шире применимость агента.</strong> Инструментации JDBC, HTTP и других поддерживаемых библиотек работают на уровне этих библиотек. Это позволяет применять один способ подключения и настройки OTLP к сервисам на разных версиях Spring Boot и к Java-приложениям на других фреймворках. Для конкретного сервиса сверяем версии JVM и библиотек с матрицей агента.</p>
 <p><strong>Если спросят про старые версии.</strong> В Spring Boot 2.7 уже есть метрики пула через Actuator, а типичная трассировка этой эпохи — Spring Cloud Sleuth с Brave и Zipkin. Для OTLP можно рассмотреть стартер OpenTelemetry, который поддерживает Boot 2.6 и 2.7. В Boot 3 используется Micrometer Tracing, а в 3.1 и более поздних версиях 3.x есть автоконфигурация экспорта трейсов по OTLP с мостом OpenTelemetry.</p>
-<p>Посмотрим, какие вызовы проходят вне автоконфигурации Spring. <a href="03-http-sequences-01-agent-library-calls.html">Какие вызовы видит агент</a></p>
+<p>Покажем, где фильтр и JDBC-прокси срабатывают на нашем запросе. <a href="03-http-sequences-00-spring-tracing-flow.html">Что Spring добавляет в цепочку вызовов</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.spring.io/spring-boot/4.0/reference/actuator/tracing.html#actuator.micrometer-tracing.tracer-implementations.opentelemetry-with-otlp">Spring Boot 4. Трассировка с OpenTelemetry и OTLP</a></li>

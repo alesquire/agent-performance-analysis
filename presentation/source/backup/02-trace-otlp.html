@@ -1,21 +1,15 @@
 <!doctype html>
-<!-- Сгенерировано из 02-trace-otlp.md -->
+<!-- Сгенерировано из backup/02-trace-otlp.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Что записываем в HTTP-спан</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="02-span.html">← Назад</a>
-    <a rel="next" href="03-http-code.html">Далее →</a>
-    <span class="position">4 / 41</span>
-  </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
@@ -30,7 +24,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>2:48–3:21</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Смотрим на серверный спан <code>GET /pets/visits</code> длительностью 714 мс внутри запроса в 750 мс. Справа пример OTLP JSON, слева источники данных. Ресурс описывает сервис и экземпляр, <code>scope</code> указывает модуль инструментации, а сам спан содержит параметры вызова и HTTP-атрибуты.</p>
     <h2>Заметки докладчика</h2>
@@ -38,7 +32,7 @@
 <li><strong>Где выполнился запрос.</strong> <code>service.name</code> и <code>service.instance.id</code> позволяют найти сервис и экземпляр. В примере их задаёт конфигурация OpenTelemetry. В OTLP они лежат в <code>resource.attributes</code> и могут относиться к нескольким спанам. <code>scope.name</code> идентифицирует модуль, который записал эти спаны.</li>
 <li><strong>Что произошло в этом запросе.</strong> Пропагатор извлекает из входного <code>traceparent</code> ID трейса и ID родителя. SDK создаёт новый <code>spanId</code> и фиксирует время. <code>kind: 2</code> обозначает серверный спан. Временные отметки показаны как строки с целым числом наносекунд Unix. Разность в этом примере составляет 714 мс.</li>
 <li><strong>Что знаем о HTTP.</strong> На входе доступны метод и схема запроса. Когда Spring MVC сопоставил маршрут, его шаблон <code>/pets/visits</code> можно прочитать через <code>HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE</code>. Метод и шаблон складываются в имя <code>GET /pets/visits</code>. По завершении обработки берём <code>200</code> из ответа. В OTLP значение атрибута имеет тип <code>intValue</code>, который в JSON передаётся строкой.</li>
-<li><strong>Как подойти к вызову.</strong> Мы знаем, какие поля хотим увидеть в спане. Теперь нужно обернуть вызов <code>read()</code> и понять, какие данные доступны в каждой точке. Часть приходит из конфигурации приложения и входящего запроса, часть появляется при вызове метода и обработке результата. <a href="03-http-code.html">Как обернуть вызов read()</a></li>
+<li><strong>Как подойти к вызову.</strong> Мы знаем, какие поля хотим увидеть в спане. Теперь нужно обернуть вызов <code>read()</code> и понять, какие данные доступны в каждой точке. Часть приходит из конфигурации приложения и входящего запроса, часть появляется при вызове метода и обработке результата.</li>
 </ul>
     <h2>Пример OTLP JSON</h2>
 <pre><code class="language-json">{ &quot;resourceSpans&quot;: [{

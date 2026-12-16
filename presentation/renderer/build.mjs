@@ -1,9 +1,11 @@
 import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sourceDirectory = new URL('../source/', import.meta.url);
+const backupDirectory = new URL('backup/', sourceDirectory);
+const stylesheet = new URL('slides.css', import.meta.url);
 
 async function loadMarked() {
   try {
@@ -105,6 +107,7 @@ function parseSlide(file, source, cover) {
     output: file.replace(/\.md$/, '.html'),
     title,
     section,
+    emblems: /^layout: *"emblems" *$/m.test(frontMatter[1]),
     duration,
     body,
     figures,
@@ -116,6 +119,10 @@ function parseSlide(file, source, cover) {
 
 function isStandaloneImage(token) {
   return token.type === 'paragraph' && token.tokens.length === 1 && token.tokens[0].type === 'image';
+}
+
+function relativeHref(from, to) {
+  return relative(dirname(fileURLToPath(from)), fileURLToPath(to)).split(sep).join('/');
 }
 
 async function resolveLinks(slide, slideLinks) {
@@ -138,7 +145,7 @@ async function resolveLinks(slide, slideLinks) {
     localFile.hash = '';
     localFile.search = '';
     const slideLink = token.type === 'link' && slideLinks.get(localFile.href);
-    if (slideLink) token.href = slideLink + target.search + target.hash;
+    if (slideLink) token.href = relativeHref(source, slideLink) + target.search + target.hash;
     localTargets.add(localFile);
   });
   for (const target of localTargets) {
@@ -155,6 +162,7 @@ function clock(seconds) {
 }
 
 function renderPage(slide, index, slides) {
+  const active = index >= 0;
   const previous = slides[index - 1];
   const next = slides[index + 1];
   const cover = index === 0;
@@ -172,11 +180,15 @@ function renderPage(slide, index, slides) {
     + slides.map((entry) => '    <li><a href="' + entry.output + '">' + escapeHtml(entry.title.text)
       + '</a><span> ' + clock(entry.start) + '–' + clock(entry.start + entry.duration) + '</span></li>').join('\n')
     + '\n  </ol>\n</section>\n' : '';
-  const navigation = [
+  const navigation = active ? '  <nav class="navigation" aria-label="Навигация по слайдам">\n    ' + [
     '<a href="' + slides[0].output + '#contents">Содержание</a>',
     previous ? '<a rel="prev" href="' + previous.output + '">← Назад</a>' : '',
     next ? '<a rel="next" href="' + next.output + '">Далее →</a>' : '',
-  ].filter(Boolean).join('\n    ');
+  ].filter(Boolean).join('\n    ')
+    + '\n    <span class="position">' + (index + 1) + ' / ' + slides.length + '</span>\n  </nav>\n' : '';
+  const speakerTime = active ? ' <span>' + clock(slide.start) + '–'
+    + clock(slide.start + slide.duration) + '</span>' : '';
+  const css = relativeHref(new URL(slide.output, sourceDirectory), stylesheet);
 
   return '<!doctype html>\n'
     + '<!-- Сгенерировано из ' + slide.file + ' -->\n'
@@ -184,34 +196,42 @@ function renderPage(slide, index, slides) {
     + '  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
     + '  <meta name="description" content="Слайд доклада о наблюдаемости Java">\n'
     + '  <title>' + escapeHtml(slide.title.text) + '</title>\n'
-    + '  <link rel="stylesheet" href="../renderer/slides.css">\n'
+    + '  <link rel="stylesheet" href="' + css + '">\n'
     + '</head>\n<body>\n<main class="page">\n'
-    + '  <nav class="navigation" aria-label="Навигация по слайдам">\n    ' + navigation
-    + '\n    <span class="position">' + (index + 1) + ' / ' + slides.length + '</span>\n  </nav>\n'
-    + '  <div class="frame">\n    <article class="slide' + (cover ? ' cover' : '') + '">\n'
+    + navigation
+    + '  <div class="frame">\n    <article class="slide' + (cover ? ' cover' : '')
+    + (slide.emblems ? ' emblems' : '') + '">\n'
     + '      <header class="slide-header">\n'
     + (cover ? '' : '        <p class="section">' + escapeHtml(slide.section) + '</p>\n')
     + title + '      </header>\n'
     + slideBody + '    </article>\n  </div>\n'
-    + (details ? '  <details class="speaker">\n    <summary>Материалы докладчика <span>' + clock(slide.start)
-      + '–' + clock(slide.start + slide.duration) + '</span></summary>\n' + details + '  </details>\n' : '')
+    + (details ? '  <details class="speaker">\n    <summary>Материалы докладчика'
+      + speakerTime + '</summary>\n' + details + '  </details>\n' : '')
     + contents + '</main>\n</body>\n</html>\n';
 }
 
-const files = (await readdir(sourceDirectory)).filter((file) => /^\d{2}-[a-z0-9-]+\.md$/.test(file)).sort();
+const isSlideFile = (file) => /^\d{2}-[a-z0-9-]+\.md$/.test(file);
+const entries = await readdir(sourceDirectory, { withFileTypes: true });
+const files = entries.map((entry) => entry.name).filter(isSlideFile).sort();
 if (files.length === 0) throw new Error('В presentation/source нет Markdown-слайдов');
-const slides = await Promise.all(files.map(async (file, index) => {
+const backupFiles = entries.some((entry) => entry.name === 'backup' && entry.isDirectory())
+  ? (await readdir(backupDirectory)).filter(isSlideFile).sort().map((file) => 'backup/' + file)
+  : [];
+const allSlides = await Promise.all([...files, ...backupFiles].map(async (file, index) => {
   const source = await readFile(new URL(file, sourceDirectory), 'utf8');
   return parseSlide(file, source, index === 0);
 }));
-const slideLinks = new Map(slides.map((slide) => [new URL(slide.file, sourceDirectory).href, slide.output]));
-await Promise.all(slides.map((slide) => resolveLinks(slide, slideLinks)));
+const slides = allSlides.slice(0, files.length);
+const slideLinks = new Map(allSlides.map((slide) => [
+  new URL(slide.file, sourceDirectory).href, new URL(slide.output, sourceDirectory),
+]));
+await Promise.all(allSlides.map((slide) => resolveLinks(slide, slideLinks)));
 
 let elapsed = 0;
 for (const slide of slides) {
   slide.start = elapsed;
   elapsed += slide.duration;
 }
-const pages = slides.map((slide, index) => renderPage(slide, index, slides));
-await Promise.all(slides.map((slide, index) => writeFile(new URL(slide.output, sourceDirectory), pages[index], 'utf8')));
+const pages = allSlides.map((slide, index) => renderPage(slide, index < slides.length ? index : -1, slides));
+await Promise.all(allSlides.map((slide, index) => writeFile(new URL(slide.output, sourceDirectory), pages[index], 'utf8')));
 console.log('HTML: ' + slides.length + ' слайдов, ' + clock(elapsed) + ' · ' + fileURLToPath(sourceDirectory));

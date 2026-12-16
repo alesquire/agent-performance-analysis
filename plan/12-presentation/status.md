@@ -16,11 +16,13 @@ task: 12-presentation
 - [ ] Собрать схемы, адаптировать графики и подготовить демонстрационные скриншоты Jaeger и Grafana.
 - [x] Собрать HTML-слайды 16:9 и проверить навигацию, графики и вёрстку. [Открыть обложку](../../presentation/source/00-cover.html).
 - [x] Показать на слайде 01 медленное открытие карточки и путь запроса до БД. На слайде 02 разместить таймлайн Jaeger слева и две карточки `visits-service` справа для `GET /pets/visits` и JDBC-вызова из `findByPetIdIn(petIds)`. [Слайд 01](../../presentation/source/01-signals.html) · [Слайд 02](../../presentation/source/02-span.html).
-- [x] Показать исходный обработчик PetClinic слева и отдельные фрагменты создания и завершения спана справа. [Слайд 03](../../presentation/source/03-http-code.html)
-- [x] Сопоставить HTTP-последовательности и код на четырёх слайдах. [Без трассировки](../../presentation/source/03-http-flow.html) · [Ручной фильтр](../../presentation/source/03-http-manual-sequence.html) · [Spring Boot](../../presentation/source/03-http-sequence.html) · [Java Agent и Byte Buddy](../../presentation/source/03-http-server-agent.html).
+- [x] Показать исходный обработчик PetClinic слева и отдельные фрагменты создания и завершения спана справа. [Слайд в архиве](../../presentation/source/backup/03-http-code.html)
+- [x] Сопоставить HTTP-последовательности и код на четырёх слайдах. [Без трассировки](../../presentation/source/03-http-flow.html) · [Ручной фильтр в архиве](../../presentation/source/backup/03-http-manual-sequence.html) · [Spring Boot в архиве](../../presentation/source/backup/03-http-sequence.html) · [Java Agent и Byte Buddy в архиве](../../presentation/source/backup/03-http-server-agent.html).
 - [x] Продолжить [диаграмму без трассировки](../../presentation/source/03-http-flow.html) до получения соединения и выполнения JDBC-запроса по примеру `read()` с предыдущего слайда.
 - [x] На копии диаграммы выделить [операции для HTTP- и JDBC-спанов](../../presentation/source/03-http-jdbc-span-boundaries.html), общие для Spring и Java-агента.
 - [x] Показать подключение трассировки средствами Spring Boot 4 через OpenTelemetry. На [слайде](../../presentation/source/03-http-sequences-00-spring-otel.html) указать Maven-зависимость, настройки OTLP, шаг пересборки и отдельную интеграцию для JDBC.
+- [x] После настройки Spring Boot показать [диаграмму запроса с добавленными вызовами фильтра и JDBC-прокси](../../presentation/source/03-http-sequences-00-spring-tracing-flow.html).
+- [x] После примера Spring добавить [переход к автоинструментации](../../presentation/source/03-http-sequences-00-zero-code.html) с эмблемами и секретным гостем.
 - [x] Показать [конкретные вызовы библиотек](../../presentation/source/03-http-sequences-01-agent-library-calls.html), которые видит агент при прямом создании клиента вне автоконфигурации Spring. В таблице оставить сценарии, где дополнительные спаны даёт агент.
 - [x] Зафиксировать формат схем доклада по примерам из `D:\Puzzle\rca-engine\article\assets`. Каждый файл `.drawio.png` содержит векторную схему для редактирования и PNG для слайда. [Экспорт схем](../../presentation/renderer/README.md#векторные-схемы)
 - [x] Увеличить площадь под контент в кадре 16:9 и дополнить слайд 02 полями спанов и общим ресурсом экземпляра, процесса и JVM. [Слайд 02](../../presentation/source/02-span.html)
@@ -30,13 +32,15 @@ task: 12-presentation
 - [x] На слайде 03 показать источники имени трейсера, метода, маршрута, статуса ответа, длительности и идентификаторов HTTP-спана. На разбор выделено 45 секунд из времени слайдов 02 и 03.
 - [x] Перестроить начало разбора на одном HTTP-спане. На слайде 02 показать его в OTLP JSON и связать стрелками поля с источниками. На слайде 03 показать сбор тех же данных в Java и перейти к способам инструментации.
 - [x] Восстановить слайд 02 со структурой трейса и вынести OTLP JSON на отдельный слайд 02a.
+- [x] Перенести [слайд об OTLP JSON](../../presentation/source/backup/02-trace-otlp.html) в архив и обновить нумерацию и навигацию активных слайдов.
 - [x] Добавить перед блоком про Java-агент слайд с вопросом об автоматической обёртке вызовов. [Переходный слайд](../../presentation/source/03-http-sequences-auto-instrumentation.html)
 - [x] Сопоставить ручную обёртку, прокси Spring Boot и Advice агента для JDBC-вызова PetClinic. [Инструментация JDBC](../../presentation/source/03-jdbc-instrumentation.html)
 - [x] Отдельно разобрать общее правило для JDBC-драйверов, передачу SQL между обработчиками и покрытие методов агентом. [Правило JDBC](../../presentation/source/03-jdbc-rules.html) · [Покрытие методов](../../presentation/source/03-jdbc-which-methods.html)
 - [x] Показать [метрики HTTP и пула JDBC](../../presentation/source/05-metric-model.html) в текстовом формате Prometheus. Сохранить отправку по OTLP в OpenTelemetry Collector. По просьбе автора убрать прежние слайды 24–26. После схемы SDK перейти к [инструментации HikariCP](../../presentation/source/06-metrics-pool.html).
 - [x] На слайде [Физика метрики](../../presentation/source/05-metric-model.html) сопоставить HTTP и JDBC в таблице и показать один пример строки Prometheus для HTTP-счётчика. Связать поля с вызовами на [схеме Java SDK](../../presentation/source/05-metrics-architecture.html).
 - [x] Сохранить расположение и связи блоков [слайда 23](../../presentation/source/05-metrics-architecture.html). Слева три источника, в центре `MetricStorage`, справа сбор и экспорт. Править структуру блоков только по указанию автора. В тексте различить создание инструмента, запись по событию и опрос при сборе.
-- [ ] Собрать и проверить PowerPoint.
+- [x] Собрать и проверить [PowerPoint](../../presentation/distribution/java-observability.pptx) с редактируемыми объектами диаграмм и встроенными исходниками Draw.io.
+- [x] Показать [последовательность HTTP-запроса через TCP/IP Linux и пробы Beyla](../../presentation/source/08-ebpf-mechanics.html).
 
 Слайды удаляем только по прямому распоряжению автора.
 

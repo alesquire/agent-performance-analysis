@@ -1,21 +1,15 @@
 <!doctype html>
-<!-- Сгенерировано из 03-http-sequence.md -->
+<!-- Сгенерировано из backup/03-http-sequence.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Spring Boot подключает готовую обёртку</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-manual-sequence.html">← Назад</a>
-    <a rel="next" href="03-http-sequences-00-spring-otel.html">Далее →</a>
-    <span class="position">10 / 41</span>
-  </nav>
   <div class="frame">
     <article class="slide">
       <header class="slide-header">
@@ -30,13 +24,13 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>5:18–5:36</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>При включённой автоконфигурации Servlet-наблюдений Spring Boot регистрирует <code>ServerHttpObservationFilter</code>. Фильтр оборачивает тот же <code>chain.doFilter()</code>, что и в ручном примере. При настроенном Micrometer Tracing спан открывается на <code>onStart()</code>, становится текущим в <code>openScope()</code> и завершается на <code>onStop()</code>.</p>
     <h2>Заметки докладчика</h2>
 <p>Пройдите слева направо по нижней таблице. В ручной версии мы явно вызываем <code>startSpan()</code>, <code>makeCurrent()</code> и <code>end()</code>. В варианте с Spring MVC и Actuator Spring Boot регистрирует фильтр, а настроенный Micrometer Tracing подключает к реестру наблюдений обработчик входящих запросов <code>PropagatingReceiverTracingObservationHandler</code>. В таблице показаны соответствующие этапы работы со спаном.</p>
 <p>На первом входе <code>createOrFetchObservation</code> создаёт и запускает наблюдение. Реестр уведомляет обработчик через <code>onStart</code>. Тот извлекает контекст и открывает серверный спан. Внутри <code>openScope()</code> он доступен контроллеру. После записи JSON фильтр вызывает <code>stop()</code>, и обработчик получает <code>onStop</code>. На схеме успешный синхронный путь, имена переменных сокращены.</p>
-<p>Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит свой контракт, а в начале диаграммы останется тот же <code>CoyoteAdapter.service(req, res)</code>. Сам адаптер уже получает запрос и ответ. Какие зависимости и настройки включают такой сбор? <a href="03-http-sequences-00-spring-otel.html">Как подключить трассировку в Spring Boot 4</a></p>
+<p>Спросите зал, что поменяется при переходе от чтения визитов к созданию визита. Маршрут, аргументы и результат будут другими. Servlet-цепочка сохранит свой контракт, а в начале диаграммы останется тот же <code>CoyoteAdapter.service(req, res)</code>. Сам адаптер уже получает запрос и ответ. Какие зависимости и настройки включают такой сбор?</p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.spring.io/spring-framework/reference/integration/observability.html">Spring Framework. HTTP-наблюдения в Servlet-приложениях</a></li>

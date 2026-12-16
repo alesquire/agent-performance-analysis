@@ -6,7 +6,7 @@ duration_seconds: 18
 message: "Добавляем стартер Spring Boot для OpenTelemetry, задаём адрес OTLP и пересобираем приложение. HTTP-спаны создаются через Micrometer Tracing и мост OpenTelemetry."
 ---
 
-# Как подключить трассировку в Spring Boot 4
+# В Spring это сделать проще простого!
 
 ## Резюме
 
@@ -32,7 +32,7 @@ message: "Добавляем стартер Spring Boot для OpenTelemetry, з
 
 **Если спросят про старые версии.** В Spring Boot 2.7 уже есть метрики пула через Actuator, а типичная трассировка этой эпохи — Spring Cloud Sleuth с Brave и Zipkin. Для OTLP можно рассмотреть стартер OpenTelemetry, который поддерживает Boot 2.6 и 2.7. В Boot 3 используется Micrometer Tracing, а в 3.1 и более поздних версиях 3.x есть автоконфигурация экспорта трейсов по OTLP с мостом OpenTelemetry.
 
-Посмотрим, какие вызовы проходят вне автоконфигурации Spring. [Какие вызовы видит агент](03-http-sequences-01-agent-library-calls.md)
+Покажем, где фильтр и JDBC-прокси срабатывают на нашем запросе. [Что Spring добавляет в цепочку вызовов](03-http-sequences-00-spring-tracing-flow.md)
 
 ## Источники
 
