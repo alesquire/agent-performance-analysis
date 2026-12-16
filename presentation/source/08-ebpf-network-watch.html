@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Сгенерировано из 08-ebpf-network-watch.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как Beyla использует eBPF</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="08-ebpf-network-runtime.html">← Назад</a>
+    <a rel="next" href="08-ebpf-observe-http.html">Далее →</a>
+    <span class="position">31 / 45</span>
+  </nav>
+  <div class="frame">
+    <article class="slide sequence">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Как Beyla использует eBPF</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p>На примере HTTP без TLS проследим путь от сокета Tomcat до Collector.</p>
+<p><img src="./08-ebpf-network-watch.drawio.png" alt="Пять этапов сбора HTTP-телеметрии. 1. Beyla подключает программы. 2. Срабатывают пробы при чтении или записи сокета. 3. Программы eBPF сопоставляют запрос и ответ через BPF map. 4. Запись об обмене попадает в кольцевой буфер. 5. Beyla читает записи и отправляет спаны и метрики в OpenTelemetry Collector по OTLP."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>13:22–13:52</span></summary>
+    <h2>Резюме</h2>
+<p>Beyla подключает eBPF-программы к сетевому стеку, где проходит HTTP-запрос Tomcat. Программы связывают чтение запроса с записью ответа. Beyla получает запись об обмене из кольцевого буфера и экспортирует спаны и метрики.</p>
+    <h2>Заметки докладчика</h2>
+<ol>
+<li><strong>Beyla загружает и подключает программы.</strong> Здесь используется загрузка eBPF с предыдущего слайда. Целевые точки относятся к сетевому стеку ядра.</li>
+<li><strong>Пробы срабатывают на работе с сокетом.</strong> В этом примере точки наблюдения находятся на путях <code>tcp_recvmsg</code> и <code>tcp_sendmsg</code>. Первый даёт данные запроса, второй — данные исходящего HTTP-ответа.</li>
+<li><strong>Программы eBPF связывают запрос и ответ.</strong> Данные начала запроса нужны и при обработке ответа, поэтому их сохраняют в BPF map.</li>
+<li><strong>Запись об обмене попадает в кольцевой буфер.</strong> Буфер передаёт записи из ядра в пользовательское пространство.</li>
+<li><strong>Процесс Beyla читает записи асинхронно.</strong> Он добавляет метаданные, формирует спаны и метрики и экспортирует их в OpenTelemetry Collector по OTLP.</li>
+</ol>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grafana.com/docs/beyla/latest/introduction/how-beyla-works/">Grafana. Архитектура Beyla</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/blob/main/devdocs/context-propagation.md">OBI. Точки наблюдения на путях TCP</a></li>
+<li><a href="https://docs.kernel.org/bpf/ringbuf.html">Linux. Кольцевой буфер BPF</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

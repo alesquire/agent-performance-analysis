@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Сгенерировано из 09-java-beyla-tls.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как Beyla наблюдает HTTPS в Java</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="09-java-agent-vs-ebpf.html">← Назад</a>
+    <a rel="next" href="10-operator.html">Далее →</a>
+    <span class="position">36 / 45</span>
+  </nav>
+  <div class="frame">
+    <article class="slide sequence">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Как Beyla наблюдает HTTPS в Java</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p><strong>При запуске JVM</strong> · <code>-javaagent</code> → <code>premain()</code> → <code>main()</code></p>
+<p><strong>Beyla находит работающую JVM</strong> · Dynamic Attach → <code>agentmain()</code></p>
+<p><img src="./09-java-beyla-tls.drawio.png" alt="Beyla загружает Java-агент в JVM. Агент с Byte Buddy перехватывает открытые данные на входе wrap и на выходе unwrap в SSLEngine. Шифрованные TLS-записи по-прежнему идут через TCP-сокет. Открытые байты и адреса соединения передаются через ioctl в пробу eBPF. Beyla читает события и строит телеметрию."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>18:17–19:02</span></summary>
+    <h2>Резюме</h2>
+<p>У Beyla есть Java-агент, который можно динамически подключить к работающей JVM. Агент получает открытые байты на границе TLS в JVM, связывает их с TCP-соединением и передаёт в тракт eBPF. Beyla обрабатывает события и экспортирует телеметрию.</p>
+    <h2>Заметки докладчика</h2>
+<ol>
+<li><strong>Подключение.</strong> В <a href="03-http-sequences-java-agent.html">начале доклада</a> запускали JVM с <code>-javaagent</code>. Она читает <code>Premain-Class</code> из манифеста JAR и вызывает <code>premain()</code> до <code>main()</code> приложения. Beyla работает отдельным процессом и обнаруживает уже запущенную JVM. Через Dynamic Attach она просит эту JVM загрузить JAR без перезапуска. JVM читает <code>Agent-Class</code> из манифеста и вызывает <code>agentmain()</code>. Обе точки входа могут получить объект <code>Instrumentation</code>. Для динамического подключения нужны поддерживаемая JVM, разрешённая загрузка агентов и путь, куда можно записать файлы агента.</li>
+<li><strong>Точки наблюдения.</strong> Через <code>Instrumentation</code> и Byte Buddy агент добавляет перехват в поддерживаемые TLS- и сокетные классы. К моменту подключения часть классов уже загружена. Агент запрашивает повторную трансформацию тех из них, которые поддерживают это изменение. На схеме JSSE — библиотека TLS в Java. Для <code>SSLEngine</code> открытые байты находятся на входе в <code>wrap()</code> и на выходе из <code>unwrap()</code>. Для <code>SSLSocket</code> агент перехватывает чтение и запись на уровне TLS-сокета.</li>
+<li><strong>Привязка к сокету.</strong> При работе с <code>SSLEngine</code> шифрование и сетевой вызов могут идти на разных потоках. В реализации OBI агент использует ключ из зашифрованного буфера, чтобы связать открытые байты с данными TCP-соединения. Затем он передаёт байты и данные соединения через <code>ioctl()</code>, который перехватывает проба eBPF. Это локальный обмен на узле. По сети приложение отправляет TLS-записи.</li>
+<li><strong>Телеметрия.</strong> Beyla читает события, распознаёт HTTP-обмен и формирует спаны и метрики для Collector. Языковой агент также может помогать с переносом контекста и собирать часть метрик JVM. Здесь показана его роль в наблюдении TLS.</li>
+</ol>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/language-agents/">Grafana Beyla. Динамическое подключение и функции Java-агента</a></li>
+<li><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/package-summary.html#starting-an-agent">Документация JVM. Premain-Class, Agent-Class и точки входа</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/blob/main/devdocs/java-agent-design.md#implementation-and-validation">OBI. Повторная трансформация классов при динамическом подключении</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/beyla-and-obi/">Beyla и OpenTelemetry eBPF Instrumentation. Общая реализация</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/tree/main/pkg/internal/java">Исходники OBI. Java-агент, SSLEngine, связь с сокетом и передача через ioctl</a></li>
+<li><a href="https://docs.oracle.com/en/java/javase/21/security/java-secure-socket-extension-jsse-reference-guide.html">Oracle. Java Secure Socket Extension и SSLEngine</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>
