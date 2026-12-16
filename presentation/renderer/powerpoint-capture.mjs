@@ -53,6 +53,105 @@ export async function captureSlide() {
     const {x,y,width,height} = node.getBoundingClientRect();
     return {x:x-frame.x, y:y-frame.y, w:width,h:height};
   };
+  const textBoxes = [];
+  function format(style) {
+    const size = parseFloat(style.fontSize);
+    return {
+      size, font: style.fontFamily, color: style.color,
+      bold: Number(style.fontWeight) >= 600,
+      italic: style.fontStyle === 'italic',
+      underline: style.textDecorationLine.includes('underline'),
+      charSpacing: parseFloat(style.letterSpacing) || 0,
+    };
+  }
+  function paragraph(node, preserve = false) {
+    const style = getComputedStyle(node);
+    const defaultRun = format(style);
+    const runs = [];
+    let atStart = true;
+    let trailingSpace = false;
+    function collect(child) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const run = format(getComputedStyle(child.parentElement));
+        if (preserve) {
+          child.data.split(/(\r?\n)/).filter(Boolean).forEach(text => {
+            runs.push(text.endsWith('\n') ? { ...run, break: true } : { ...run, text });
+          });
+        } else {
+          let text = child.data.replace(/[\t\r\n ]+/g, ' ');
+          if (atStart || trailingSpace) text = text.replace(/^ /, '');
+          if (text) {
+            runs.push({ ...run, text });
+            atStart = false;
+            trailingSpace = text.endsWith(' ');
+          }
+        }
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        if (child.matches('br')) {
+          runs.push({ ...defaultRun, break: true });
+          atStart = true;
+          trailingSpace = false;
+        } else if (!child.matches('ul, ol, img')) {
+          child.childNodes.forEach(collect);
+        }
+      }
+    }
+    node.childNodes.forEach(collect);
+    const last = runs.at(-1);
+    if (!preserve && last?.text) last.text = last.text.trimEnd();
+    return {
+      runs, defaultRun,
+      lineHeight: parseFloat(style.lineHeight) || defaultRun.size * 1.2,
+      align: style.textAlign === 'center' ? 'ctr' : style.textAlign === 'right' ? 'r' : 'l',
+    };
+  }
+  function textBox(node, preserve = false) {
+    const p = paragraph(node, preserve);
+    if (!p.runs.some(run => run.text?.trim())) return;
+    const {x,y,w,h} = area(node);
+    const style = getComputedStyle(node);
+    const inset = side => parseFloat(style['padding' + side]) + parseFloat(style['border' + side + 'Width']);
+    const insets = {left:inset('Left'), top:inset('Top'), right:inset('Right'), bottom:inset('Bottom')};
+    const width = parseFloat(style.borderTopWidth);
+    const border = width > 0 ? {width, color:style.borderTopColor} : undefined;
+    textBoxes.push({x,y,w,h,insets,border,fill:style.backgroundColor,preserve,items:[p]});
+  }
+  function listBox(node) {
+    const {x,y,w,h} = area(node);
+    const items = [];
+    let previousBottom = y;
+    function collect(list, level) {
+      const numbered = list.matches('ol');
+      for (const [index, item] of [...list.children].filter(child => child.matches('li')).entries()) {
+        const itemBox = area(item);
+        const p = paragraph(item);
+        const type = getComputedStyle(item).listStyleType;
+        const bullet = type === 'none' ? null : {
+          type, numbered, startAt: numbered && index === 0 ? list.start : null,
+          color: getComputedStyle(item, '::marker').color,
+        };
+        items.push({
+          ...p, bullet, level: Math.min(level, 8), left: itemBox.x - x,
+          before: Math.max(0, itemBox.y - previousBottom),
+        });
+        const nested = [...item.children].filter(child => child.matches('ul, ol'));
+        previousBottom = nested.length ? area(nested[0]).y : itemBox.y + itemBox.h;
+        nested.forEach(child => collect(child, level + 1));
+      }
+    }
+    collect(node, 0);
+    if (items.length) textBoxes.push({x,y,w,h,items});
+  }
+  for (const node of slide.querySelectorAll('.slide-header > *, .copy > *')) {
+    if (node.matches('ul, ol')) {
+      if (getComputedStyle(node).display === 'grid') [...node.children].forEach(child => textBox(child));
+      else listBox(node);
+    } else if (node.matches('table')) {
+      node.querySelectorAll('th, td').forEach(child => textBox(child));
+    } else {
+      textBox(node, node.matches('pre'));
+    }
+  }
   const images = await Promise.all([...slide.querySelectorAll('img')].map(async node => {
     await node.decode();
     const box = area(node);
@@ -66,21 +165,10 @@ export async function captureSlide() {
     }
     return {...box, path:node.src, description:node.alt, width:node.naturalWidth, height:node.naturalHeight};
   }));
-  const runs = window.presentationTextRuns(slide).map(run=>({...run,x:run.x-frame.x,y:run.y-frame.y}));
-  for (const item of slide.querySelectorAll('li')) {
-    const style=getComputedStyle(item);
-    if (style.listStyleType === 'none') continue;
-    const box=area(item), size=parseFloat(style.fontSize);
-    const word=runs.find(run=>run.y>=box.y-1&&run.y<box.y+size);
-    if(word)runs.push({...word,x:box.x-size*.75,w:size*.6,text:'•',color:'#89e2ce'});
-  }
-  const blocks = [...slide.querySelectorAll('pre, th, td')].flatMap(node => {
-    const box=area(node), style=getComputedStyle(node);
-    const result=[];
-    if(style.backgroundColor!=='rgba(0, 0, 0, 0)')result.push({...box, fill:style.backgroundColor});
-    if(parseFloat(style.borderBottomWidth)>0)result.push({x:box.x,y:box.y+box.h,w:box.w,h:1,fill:style.borderBottomColor});
-    return result;
-  });
+  const tableRules = [...slide.querySelectorAll('th, td')].map(node => {
+    const {x,y,w,h}=area(node), style=getComputedStyle(node);
+    return {x,y:y+h,w,h:parseFloat(style.borderBottomWidth),fill:style.borderBottomColor};
+  }).filter(rule=>rule.h>0);
   const notes=document.querySelector('details.speaker');
   let speaker='';
   if(notes){
@@ -90,7 +178,7 @@ export async function captureSlide() {
     speaker=notes.innerText.trim();
   }
   return {title:slide.querySelector('h1').innerText,section:slide.querySelector('.section')?.innerText??'Введение',
-    frame:{w:frame.width,h:frame.height}, runs, blocks, images, speaker, cover:slide.classList.contains('cover')};
+    frame:{w:frame.width,h:frame.height}, textBoxes, tableRules, images, speaker, cover:slide.classList.contains('cover')};
 }
 
 export function prepareDiagram({data,width,height}) {

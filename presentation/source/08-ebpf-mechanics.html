@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как Beyla получает сигналы через eBPF</title>
+  <title>Как запрос проходит через Linux до MySQL</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -13,39 +13,37 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="07-async-jobs.html">← Назад</a>
-    <a rel="next" href="09-ebpf-java.html">Далее →</a>
-    <span class="position">29 / 39</span>
+    <a rel="next" href="08-ebpf-observe-http.html">Далее →</a>
+    <span class="position">29 / 41</span>
   </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide sequence">
       <header class="slide-header">
         <p class="section">Автоинструментация</p>
-<h1>Как Beyla получает сигналы через eBPF</h1>
+<h1>Как запрос проходит через Linux до MySQL</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p>Один запрос HTTP/1.1 по открытому TCP-соединению без TLS.</p>
-<p><img src="./08-ebpf-mechanics.drawio.png" alt="Диаграмма последовательности показывает запрос Gateway к TCP/IP Linux, чтение сокета Tomcat, вызов CoyoteAdapter.service и VisitResource.read, запись HTTP-ответа в сокет. Пробы eBPF на путях tcp_recvmsg и tcp_sendmsg сопоставляют запрос и ответ через BPF maps. Beyla читает HTTP-событие из кольцевого буфера и экспортирует спан и метрики по OTLP."></p>
+<p>Обработка <code>GET /pets/visits?petId=8</code> использует два TCP-соединения.</p>
+<p><img src="./08-ebpf-mechanics.drawio.png" alt="Gateway → сетевой интерфейс → ядро Linux → Tomcat → Spring MVC. Обработчик получает соединение у HikariCP. Connector/J отправляет SQL через ядро и сетевой интерфейс в MySQL. Строки идут обратно в JDBC, после чего Tomcat отправляет Gateway HTTP 200."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>12:22–14:02</span></summary>
+    <summary>Материалы докладчика <span>12:22–12:52</span></summary>
     <h2>Резюме</h2>
-<p>Прослеживаем тот же <code>GET /pets/visits?petId=8</code>, что и в диаграмме пути до JDBC. Tomcat читает запрос и пишет ответ через сокет Linux. Пробы eBPF сопоставляют чтение запроса и запись ответа по состоянию в BPF maps. Процесс Beyla читает готовое событие из кольцевого буфера и экспортирует телеметрию.</p>
+<p>Tomcat читает HTTP-запрос из TCP-сокета. Обработчик <code>VisitResource.read()</code> ждёт соединение из HikariCP, затем JDBC-драйвер отправляет запрос к MySQL через другой сокет. Ответы MySQL и Tomcat проходят через тот же сетевой интерфейс.</p>
     <h2>Заметки докладчика</h2>
 <ul>
-<li><strong>Начало запроса.</strong> Beyla загружает eBPF-программы и подключает пробы при запуске. Gateway отправляет TCP-данные. Сетевой стек Linux помещает их в буфер сокета. Когда Tomcat читает сокет, срабатывают пробы на пути <code>tcp_recvmsg</code>. Они распознают начало HTTP-запроса и сохраняют метод, путь и время начала в состоянии запроса.</li>
-<li><strong>Ответ.</strong> Tomcat вызывает <code>CoyoteAdapter.service()</code>, а Spring MVC доводит вызов до <code>VisitResource.read()</code>. При записи ответа в сокет срабатывают пробы на пути <code>tcp_sendmsg</code>. По сохранённому состоянию eBPF связывает запрос с ответом и получает статус и длительность.</li>
-<li><strong>Экспорт.</strong> eBPF записывает готовое событие в кольцевой буфер ядра. Beyla читает его в отдельном процессе, добавляет метаданные и отправляет спан и HTTP-метрики в OpenTelemetry Collector по OTLP. Чтение буфера и экспорт происходят асинхронно относительно сетевых вызовов.</li>
+<li><code>eth0</code> обозначает сетевой интерфейс со стороны <code>visits-service</code>. Ядро разбирает TCP/IP и помещает входящие байты в буфер сокета Tomcat. В обратном направлении ядро формирует сетевые пакеты из байтов, записанных в сокет. Стрелки объединяют обмен пакетами на каждом шаге.</li>
+<li>Tomcat входит в <code>CoyoteAdapter.service(req, res)</code>. Spring MVC вызывает <code>VisitResource.read(petId)</code>. При занятом пуле поток ждёт на <code>getConnection()</code>. Обмен с MySQL начинается только после получения соединения и выполнения <code>executeQuery()</code>.</li>
+<li>В примере оба соединения уже открыты и работают без TLS. MySQL Connector/J подготавливает оператор на стороне клиента при <code>useServerPrepStmts=false</code> и посылает SQL командой <code>COM_QUERY</code>. После чтения строк <code>close()</code> возвращает соединение в пул, а Tomcat отправляет HTTP 200.</li>
 </ul>
-<p>Программа eBPF работает в ядре. Когда проба срабатывает на сетевом вызове JVM, часть её работы может учитываться как системное CPU этого потока. Память BPF maps тоже выделяет ядро.</p>
     <h2>Источники</h2>
 <ul>
-<li><a href="https://grafana.com/docs/beyla/latest/introduction/how-beyla-works/">Как работает Beyla</a></li>
-<li><a href="https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/blob/main/devdocs/context-propagation.md">OpenTelemetry eBPF Instrumentation. Пробы на путях чтения и записи TCP</a></li>
-<li><a href="https://docs.kernel.org/bpf/ringbuf.html">Linux. Кольцевой буфер BPF</a></li>
+<li><a href="https://dev.mysql.com/doc/connector-j/en/connector-j-reference-implementation-notes.html">MySQL Connector/J. Подготовленные операторы</a></li>
+<li><a href="https://man7.org/linux/man-pages/man7/tcp.7.html">Linux. Сокеты TCP</a></li>
 </ul>
   </details>
 </main>

@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Сгенерировано из 08-ebpf-observe-mysql.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Где Beyla видит запрос к MySQL</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="08-ebpf-observe-http.html">← Назад</a>
+    <a rel="next" href="09-ebpf-java.html">Далее →</a>
+    <span class="position">31 / 41</span>
+  </nav>
+  <div class="frame">
+    <article class="slide sequence">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Где Beyla видит запрос к MySQL</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p>MySQL без TLS. Отправка SQL начинается после получения соединения.</p>
+<p><img src="./08-ebpf-observe-mysql.drawio.png" alt="Полная цепочка Gateway, eth0, ядро Linux, Tomcat, Spring MVC, HikariCP, JDBC и MySQL. На сокете Connector/J выделены отправка команды COM_QUERY и чтение ответа MySQL. Beyla экспортирует клиентский SQL-спан и метрики по OTLP."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>13:27–14:02</span></summary>
+    <h2>Резюме</h2>
+<p>На стороне <code>visits-service</code> Beyla наблюдает исходящую команду MySQL и входящий ответ. Они образуют клиентскую SQL-операцию. Ожидание свободного соединения находится перед отправкой команды.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li>Java-метод <code>executeQuery()</code> приводит к отправке <code>COM_QUERY</code> на уже открытом соединении. При клиентской подготовке оператора команда содержит SQL. Beyla распознаёт протокол MySQL по данным TCP-обмена в ядре и сопоставляет наблюдаемые запрос и ответ. Точка наблюдения находится на сокете, поэтому ожидание в <code>getConnection()</code> остаётся за пределами SQL-интервала.</li>
+<li>Из события Beyla формирует клиентский спан и метрику <code>db.client.operation.duration</code>. Эта длительность отражает обмен с точки зрения клиента, включая сетевую задержку. Текст SQL в атрибутах зависит от настройки экспорта.</li>
+</ul>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/controlling-instrumentation/">Beyla. Распознавание протокола MySQL</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/configure/export-data/">Beyla. SQL-спаны и экспорт метрик</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/metrics/">Beyla. Экспортируемые метрики</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

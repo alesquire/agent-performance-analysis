@@ -40,7 +40,9 @@ task: 12-presentation
 - [x] На слайде [Физика метрики](../../presentation/source/05-metric-model.html) сопоставить HTTP и JDBC в таблице и показать один пример строки Prometheus для HTTP-счётчика. Связать поля с вызовами на [схеме Java SDK](../../presentation/source/05-metrics-architecture.html).
 - [x] Сохранить расположение и связи блоков [слайда 23](../../presentation/source/05-metrics-architecture.html). Слева три источника, в центре `MetricStorage`, справа сбор и экспорт. Править структуру блоков только по указанию автора. В тексте различить создание инструмента, запись по событию и опрос при сборе.
 - [x] Собрать и проверить [PowerPoint](../../presentation/distribution/java-observability.pptx) с редактируемыми объектами диаграмм и встроенными исходниками Draw.io.
+- [x] Экспортировать подписи фигур в собственные текстовые поля PowerPoint. Сохранить форматирование строк и привязки соединителей. Проверить рендер всех 39 слайдов.
 - [x] Показать [последовательность HTTP-запроса через TCP/IP Linux и пробы Beyla](../../presentation/source/08-ebpf-mechanics.html).
+- [x] Разделить последовательность на три слайда с полным обменом Gateway → visits-service → MySQL. Выделить [путь через ядро Linux](../../presentation/source/08-ebpf-mechanics.html), [наблюдение HTTP](../../presentation/source/08-ebpf-observe-http.html) и [наблюдение MySQL](../../presentation/source/08-ebpf-observe-mysql.html).
 
 Слайды удаляем только по прямому распоряжению автора.
 

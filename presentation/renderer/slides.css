@@ -145,6 +145,14 @@ th, td { border-bottom: 1px solid #72909d; padding: .35em .55em; text-align: lef
 }
 
 .slide img { max-width: 100%; }
+.sequence .copy {
+  display: flex;
+  flex-direction: column;
+  gap: .45cqw;
+}
+.sequence .copy > p { margin: 0; }
+.sequence .copy > p > img { display: block; }
+
 .emblems .copy > p:first-child {
   margin: 1cqw 0 4cqw;
   font-size: 2.3cqw;

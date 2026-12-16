@@ -38,7 +38,7 @@ npm install --prefix presentation/renderer --no-save --no-package-lock marked@17
 
 ## PowerPoint
 
-Скрипт собирает активные слайды в `presentation/distribution/java-observability.pptx` и переносит заметки докладчика. Текст, фигуры и соединители диаграмм редактируются в PowerPoint. Внутренние картинки, например эмблемы, остаются отдельными изображениями. Исходные `.drawio.png` сохранены внутри презентации. Их можно извлечь из `ppt/media` в ZIP-пакете `.pptx` и открыть в Draw.io.
+Скрипт собирает активные слайды в `presentation/distribution/java-observability.pptx` и переносит заметки докладчика. Текст, фигуры и соединители диаграмм редактируются в PowerPoint. Подпись фигуры хранится в её собственном текстовом поле со всеми строками и форматированием. Подпись соединителя хранится одним текстовым блоком в группе со стрелкой. Внутренние картинки, например эмблемы, экспортируются как изображения. Исходные `.drawio.png` сохранены внутри презентации. Их можно извлечь из `ppt/media` в ZIP-пакете `.pptx` и открыть в Draw.io.
 
 ```powershell
 node --preserve-symlinks --preserve-symlinks-main presentation/renderer/powerpoint.mjs

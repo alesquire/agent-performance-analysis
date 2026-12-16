@@ -151,7 +151,7 @@ function flattenedPath(path){
   return points;
 }
 
-function customGeometry(path,box,sites=[]){
+function customGeometry(path,box,sites=[],textRect){
   const w=Math.max(1,emu(box.w)),h=Math.max(1,emu(box.h));
   const xy=(x,y)=>` x="${Math.round((x-box.x)*w/box.w)}" y="${Math.round((y-box.y)*h/box.h)}"`;
   const commands=path.map(([cmd,...values])=>{
@@ -161,7 +161,10 @@ function customGeometry(path,box,sites=[]){
     return `<a:${type}>${list}</a:${type}>`;
   }).join('');
   const connections=sites.map(([x,y])=>`<a:cxn ang="0"><a:pos${xy(x,y)}/></a:cxn>`).join('');
-  return `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst>${connections}</a:cxnLst><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="${w}" h="${h}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>`;
+  const textArea=textRect
+    ? `<a:rect l="${emu(textRect.x-box.x)}" t="${emu(textRect.y-box.y)}" r="${emu(textRect.x+textRect.w-box.x)}" b="${emu(textRect.y+textRect.h-box.y)}"/>`
+    : '<a:rect l="l" t="t" r="r" b="b"/>';
+  return `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst>${connections}</a:cxnLst>${textArea}<a:pathLst><a:path w="${w}" h="${h}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>`;
 }
 
 function line(spec,scale,edge){
@@ -172,28 +175,99 @@ function line(spec,scale,edge){
   return `<a:ln w="${Math.max(1,emu((spec.weight||1)*scale))}">${solid(spec.stroke,spec.opacity*spec.strokeOpacity)}${dash}<a:round/>${arrows}</a:ln>`;
 }
 
-function textShapes(runs,map,scale,nextId){
-  // Collect adjacent runs on one line while retaining the browser's code colors.
-  const lines=[];
-  for(const run of runs){
-    if(!run.text||!run.size||!run.h)continue;
-    const previous=lines.at(-1)?.at(-1);
-    if(previous&&Math.abs(previous.y-run.y)<1.9&&Math.abs(previous.x+previous.w-run.x)<3.5)lines.at(-1).push(run);
-    else lines.push([run]);
-  }
-  return lines.filter(parts=>parts.some(p=>p.text.trim())).map(parts=>{
-    const first=parts[0],last=parts.at(-1);
-    const [x,y]=map(first.x,first.y+first.h*.5);
-    const h=Math.max(...parts.map(p=>p.h))*scale*1.4;
-    const w=Math.max((last.x+last.w-first.x)*scale+12,22);
-    const name=parts.map(p=>p.text).join('');
-    const r=parts.map(p=>{
-      let font=p.font.split(',')[0].replace(/["']/g,'').trim();
-      if(/^(Helvetica|sans-serif|system-ui)$/i.test(font))font='Arial';
-      return `<a:r><a:rPr lang="ru-RU" sz="${Math.max(100,Math.round(p.size*scale*75))}" b="${p.bold?1:0}" i="${p.italic?1:0}">${solid(p.color??'#F3F7F8')}<a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/></a:rPr><a:t>${esc(p.text)}</a:t></a:r>`;
-    }).join('');
-    return `<p:sp><p:nvSpPr><p:cNvPr id="${nextId()}" name="${esc(name.trim().slice(0,100))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform({x,y:y-h/2,w,h})}${preset('rect')}<a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" rIns="0" tIns="0" bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="l"/>${r}<a:endParaRPr lang="ru-RU"/></a:p></p:txBody></p:sp>`;
+function textProperties(run, scale = 1) {
+  let font = run.font.split(',')[0].replace(/["']/g, '').trim();
+  if (/^(Helvetica|sans-serif|system-ui)$/i.test(font)) font = 'Arial';
+  const size = Math.max(100, Math.round(run.size * scale * 75));
+  const spacing = run.charSpacing ? ` spc="${Math.round(run.charSpacing * scale * 75)}"` : '';
+  return `lang="ru-RU" sz="${size}" b="${run.bold?1:0}" i="${run.italic?1:0}" u="${run.underline?'sng':'none'}"${spacing}>${solid(run.color ?? '#F3F7F8')}<a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/>`;
+}
+
+function formattedRun(run, scale = 1) {
+  const properties = `<a:rPr ${textProperties(run, scale)}</a:rPr>`;
+  return run.break ? `<a:br>${properties}</a:br>` : `<a:r>${properties}<a:t>${esc(run.text)}</a:t></a:r>`;
+}
+
+function textBody(content, wrap, insets = {}) {
+  const {left=0,right=0,top=0,bottom=0} = insets;
+  return `<p:txBody><a:bodyPr wrap="${wrap}" lIns="${emu(left)}" rIns="${emu(right)}" tIns="${emu(top)}" bIns="${emu(bottom)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${content}</p:txBody>`;
+}
+
+function textBox(box, id, name, content, wrap) {
+  const fill = solid(box.fill);
+  const border = box.border ? `<a:ln w="${emu(box.border.width)}">${solid(box.border.color)}</a:ln>` : '<a:ln><a:noFill/></a:ln>';
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(name.trim().slice(0,100))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(box)}${preset('rect')}${fill}${border}</p:spPr>${textBody(content,wrap,box.insets)}</p:sp>`;
+}
+
+function slideText(box, nextId) {
+  const points = pixels => Math.round(pixels * 75);
+  const content = box.items.map(p => {
+    const indent = p.bullet ? -Math.min(p.left, p.defaultRun.size * .75) : 0;
+    let bullet = '<a:buNone/>';
+    if (p.bullet) {
+      const {type, numbered, startAt} = p.bullet;
+      const markerColor = color(p.bullet.color)?.hex ?? '89E2CE';
+      bullet = `<a:buClr><a:srgbClr val="${markerColor}"/></a:buClr><a:buSzPts val="${Math.max(100, points(p.defaultRun.size * .85))}"/><a:buFont typeface="Arial"/>`;
+      bullet += numbered
+        ? `<a:buAutoNum type="arabicPeriod"${startAt > 0 ? ` startAt="${startAt}"` : ''}/>`
+        : `<a:buChar char="${{circle:'◦',square:'▪'}[type] ?? '•'}"/>`;
+    }
+    return `<a:p><a:pPr algn="${p.align}" marL="${emu(p.left ?? 0)}" indent="${emu(indent)}" lvl="${p.level ?? 0}"><a:lnSpc><a:spcPts val="${points(p.lineHeight)}"/></a:lnSpc><a:spcBef><a:spcPts val="${points(p.before ?? 0)}"/></a:spcBef>${bullet}<a:defRPr ${textProperties(p.defaultRun)}</a:defRPr></a:pPr>${p.runs.map(run => formattedRun(run)).join('')}<a:endParaRPr lang="ru-RU"/></a:p>`;
   }).join('');
+  const name = box.items[0].runs.map(run => run.text ?? ' ').join('');
+  return textBox({...box, h:box.h + (box.preserve ? 0 : 12)}, nextId(), name, content, box.preserve?'none':'square');
+}
+
+function diagramLabel(runs,map,scale) {
+  const fragments = runs.filter(run => run.text && run.size && run.h).map(run => {
+    const [x,y] = map(run.x,run.y);
+    return {...run,x,y,w:run.w*scale,h:run.h*scale,size:run.size*scale};
+  }).sort((a,b) => a.y+a.h/2-b.y-b.h/2);
+  const lines = [];
+  for (const fragment of fragments) {
+    const line = lines.at(-1);
+    const center = fragment.y + fragment.h/2;
+    if (line && Math.abs(center-line.center) < Math.min(line.fragments[0].h,fragment.h)*.4) {
+      line.fragments.push(fragment);
+    } else {
+      lines.push({center,fragments:[fragment]});
+    }
+  }
+  const visible = lines.filter(line => line.fragments.some(run => run.text.trim()));
+  if (!visible.length) return null;
+  for (const line of visible) {
+    line.fragments.sort((a,b) => a.x-b.x);
+    line.font= line.fragments.reduce((largest,run) => run.size>largest.size ? run : largest);
+    line.top= line.font.y - line.font.size * .08;
+    line.height= Math.max(line.font.h,line.font.size * 1.14);
+  }
+  const left = Math.min(...visible.map(line => line.fragments[0].x));
+  const right = Math.max(...fragments.map(run => run.x+run.w));
+  const top = visible[0].top;
+  const last = visible.at(-1);
+  const rect = {x:left,y:top,w:Math.max(1,right-left+3),h:Math.max(1,last.top+last.height-top+2)};
+  let end = top;
+  const content = visible.map((line,index) => {
+    const lineLeft = line.fragments[0].x;
+    const next = visible[index+1];
+    const height = next ? Math.max(1,Math.min(line.height,next.top-line.top)) : line.height;
+    const before = Math.max(0,line.top-end);
+    end = line.top+height;
+    const tabs=[];
+    let previous;
+    const runs=line.fragments.map(run => {
+      let value = run.text;
+      if (previous && run.x-previous.x-previous.w>4) {
+        tabs.push(`<a:tab pos="${emu(run.x-left)}" algn="l"/>`);
+        value='\t'+value;
+      }
+      previous=run;
+      return formattedRun({...run,text:value});
+    }).join('');
+    const tabStops=tabs.length ? `<a:tabLst>${tabs.join('')}</a:tabLst>` : '';
+    return `<a:p><a:pPr algn="l" marL="${emu(lineLeft-left)}"><a:lnSpc><a:spcPts val="${Math.round(height*75)}"/></a:lnSpc><a:spcBef><a:spcPts val="${Math.round(before*75)}"/></a:spcBef><a:buNone/>${tabStops}<a:defRPr ${textProperties(line.font)}</a:defRPr></a:pPr>${runs}<a:endParaRPr lang="ru-RU"/></a:p>`;
+  }).join('');
+  return {rect,content};
 }
 
 const assetName = path => basename(path).replace(/[^a-zA-Z0-9._-]/g,'-');
@@ -202,12 +276,15 @@ async function assembleSlide(layout,zip,sharp,diagramFor,number){
   let seq=1;
   const nextId=()=>++seq;
   const relations=[];
-  const picture=(box,data,name,description,drawioSource)=>{
-    const id=nextId(),relationship='rIdGraphic'+id;
+  const imageFill=(data,id,drawioSource)=>{
+    const relationship='rIdGraphic'+id;
     const target=drawioSource?'drawio-source-'+assetName(drawioSource):`editable-${number}-${id}.png`;
     zip.file('ppt/media/'+target,data);
     relations.push(`<Relationship Id="${relationship}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${target}"/>`);
-    return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${esc(name)}" descr="${esc(description)}"${drawioSource?' hidden="1"':''}/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${relationship}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${transform(box)}${preset('rect')}</p:spPr></p:pic>`;
+    return `<a:blip r:embed="${relationship}"/><a:stretch><a:fillRect/></a:stretch>`;
+  };
+  const picture=(box,data,name,description,drawioSource,id=nextId())=>{
+    return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${esc(name)}" descr="${esc(description)}"${drawioSource?' hidden="1"':''}/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill>${imageFill(data,id,drawioSource)}</p:blipFill><p:spPr>${transform(box)}${preset('rect')}</p:spPr></p:pic>`;
   };
   const group=(id,name,box,content)=>`<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id}" name="${esc(name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>${transform(box,true)}</p:grpSpPr>${content}</p:grpSp>`;
   const rect=(box,fill,name)=>`<p:sp><p:nvSpPr><p:cNvPr id="${nextId()}" name="${esc(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${transform(box)}${preset('rect')}${solid(fill)}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
@@ -240,21 +317,25 @@ async function assembleSlide(layout,zip,sharp,diagramFor,number){
       return idx<0?'':`<a:${type} id="${primary.get(id)}" idx="${idx}"/>`;
     };
     const imageType=/^data:([^;,]+)(;base64)?,(.*)$/s;
-    async function part(spec,name,id,connections=[]){
+    async function part(spec,name,id,connections=[],label){
+      let fill=solid(spec.fill,(spec.opacity??1)*(spec.fillOpacity??1));
+      let geometrySpec=spec;
       if(spec.type==='image'){
         const match=spec.data.match(imageType);
         if(!match)throw new Error('Unsupported embedded image: '+name);
         const bytes=match[2]?Buffer.from(match[3],'base64'):Buffer.from(decodeURIComponent(match[3]));
         const raster=match[1]==='image/png'?bytes:await sharp(bytes).png().toBuffer();
         const [x,y]=map(spec.x,spec.y);
-        return picture({x,y,w:spec.w*scale,h:spec.h*scale},raster,name,'');
+        if(!label&&!connections.length)return picture({x,y,w:spec.w*scale,h:spec.h*scale},raster,name,'',undefined,id);
+        fill=`<a:blipFill>${imageFill(raster,id)}</a:blipFill>`;
+        geometrySpec={...spec,type:'box'};
       }
-      const path=primitive(spec,map);
+      const path=primitive(geometrySpec,map);
       if(!path.length)return '';
       const box=bounds(pointsFor(path));
-      const geometry=customGeometry(path,box,connections);
-      const props=`<p:spPr>${transform(box)}${geometry}${solid(spec.fill,(spec.opacity??1)*(spec.fillOpacity??1))}${line(spec,scale)}</p:spPr>`;
-      return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>${props}</p:sp>`;
+      const geometry=customGeometry(path,box,connections,label?.rect);
+      const props=`<p:spPr>${transform(box)}${geometry}${fill}${line(spec,scale)}</p:spPr>`;
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>${props}${label?textBody(label.content,'none'):''}</p:sp>`;
     }
     async function renderConnector(spec,name,edge){
       const path=primitive(spec,map);
@@ -286,26 +367,31 @@ async function assembleSlide(layout,zip,sharp,diagramFor,number){
     async function renderCell(cell){
       const name=cell.runs.map(r=>r.text).join(' ').trim().slice(0,95)|| (cell.edge?'Соединитель':'Фигура')+' '+cell.id;
       let body='';
+      const label=diagramLabel(cell.runs,map,scale);
       const connections=sites.get(cell.id)??[];
       if(cell.edge){
         const edgePath=cell.geometries.find(s=>s.type==='path'&&color(s.stroke));
         if(edgePath)body+=await renderConnector(edgePath,name,cell);
-      }else{
-        let picked=false;
-        for(const s of cell.geometries){
-          if(s.type==='image'){
-            body+=await part(s,name,nextId());
-          }else if(color(s.fill)||color(s.stroke)||(!picked&&connections.length)){
-            body+=await part(s,name,picked?nextId():primary.get(cell.id),picked?[]:connections);
-            picked=true;
-          }
+        // DrawingML connectors have no text frame. Keep one editable label
+        // inside their group, using the label background as its shape.
+        const labelShape=label&&cell.parts.findLast(s=>color(s.fill,s.opacity));
+        for(const s of cell.parts){
+          if(s!==labelShape)body+=await part(s,name,nextId());
         }
-        if(!picked&&connections.length){
-          body+=await part({type:'box',x:cell.x,y:cell.y,w:Math.max(1,cell.w),h:Math.max(1,cell.h),opacity:0},name,primary.get(cell.id),connections);
+        if(labelShape)body+=await part(labelShape,name,nextId(),[],label);
+        else if(label)body+=textBox(label.rect,nextId(),name,label.content,'none');
+      }else{
+        const geometries=cell.geometries.filter(s=>s.type==='image'||color(s.fill,s.opacity)||color(s.stroke,s.opacity));
+        const shape=geometries[0]??cell.parts[0];
+        for(const s of geometries.slice(1))body+=await part(s,name,nextId());
+        for(const s of cell.parts){
+          if(s!==shape)body+=await part(s,name,nextId());
+        }
+        if(shape||label||connections.length){
+          const box={type:'box',x:cell.x,y:cell.y,w:Math.max(1,cell.w),h:Math.max(1,cell.h),opacity:0};
+          body=await part(shape??box,name,primary.get(cell.id),connections,label)+body;
         }
       }
-      for(const s of cell.parts)body+=await part(s,name,nextId());
-      body+=textShapes(cell.runs,map,scale,nextId);
       for(const child of children.get(cell.id)??[])body+=await renderCell(child);
       if(!body)return '';
       if(body.match(/<p:(?:sp|pic|grpSp|cxnSp)>/g)?.length===1)return body;
@@ -321,13 +407,13 @@ async function assembleSlide(layout,zip,sharp,diagramFor,number){
   }
 
   let shapes=rect({x:0,y:0,w:layout.frame.w,h:3.84},'#89E2CE','Верхняя граница');
-  for(const block of layout.blocks)shapes+=rect(block,block.fill,'Фон текста');
   for(const image of layout.images){
     const file=fileURLToPath(image.path);
     const bytes=await readFile(file);
     shapes+=file.endsWith('.drawio.png')?await diagram(image,bytes):picture(image,await sharp(bytes).png().toBuffer(),basename(file),image.description);
   }
-  shapes+=textShapes(layout.runs,(x,y)=>[x,y],1,nextId);
+  shapes+=layout.textBoxes.map(box=>slideText(box,nextId)).join('');
+  for(const rule of layout.tableRules)shapes+=rect(rule,rule.fill,'Граница строки таблицы');
   return {shapes,relations};
 }
 
@@ -365,7 +451,6 @@ async function main(){
     for(const file of decks){
       const html=file.replace(/\.md$/,'.html');
       await page.goto(pathToFileURL(join(source,html)).href);
-      await page.addScriptTag({content:'window.presentationTextRuns = '+textRuns.toString()});
       const layout=await page.evaluate(captureSlide);
       assert.equal(layout.frame.w,1280,html);
       assert.equal(layout.frame.h,720,html);

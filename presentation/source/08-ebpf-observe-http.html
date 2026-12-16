@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Сгенерировано из 08-ebpf-observe-http.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Где Beyla видит входящий HTTP</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="08-ebpf-mechanics.html">← Назад</a>
+    <a rel="next" href="08-ebpf-observe-mysql.html">Далее →</a>
+    <span class="position">30 / 41</span>
+  </nav>
+  <div class="frame">
+    <article class="slide sequence">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Где Beyla видит входящий HTTP</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p>HTTP/1.1 без TLS. В HTTP-спан входит ожидание свободного соединения.</p>
+<p><img src="./08-ebpf-observe-http.drawio.png" alt="Полная цепочка Gateway, eth0, ядро Linux, Tomcat, Spring MVC, HikariCP, JDBC и MySQL. На HTTP-сокете выделены чтение запроса и запись ответа. Событие уходит через кольцевой буфер в Beyla и по OTLP в OpenTelemetry Collector."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>12:52–13:27</span></summary>
+    <h2>Резюме</h2>
+<p>Пробы ядра видят входящий запрос и исходящий ответ на сокете Tomcat. Между этими событиями проходит вся цепочка Spring MVC, HikariCP и MySQL. Beyla превращает наблюдаемый обмен в HTTP-спан и метрики.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li>Beyla заранее подключает eBPF-пробы. На пути чтения TCP-сокета, например <code>tcp_recvmsg</code>, проба получает данные для распознавания метода и пути запроса. На пути записи, например <code>tcp_sendmsg</code>, наблюдает HTTP-ответ и его статус. Состояние запроса в BPF maps помогает связать две точки и получить длительность.</li>
+<li>Ожидание соединения, работа обработчика и обмен с MySQL проходят между двумя отмеченными точками. На одной HTTP-гистограмме видно общую задержку. Отдельная метрика пула показывает состояние HikariCP.</li>
+<li>Beyla читает событие из кольцевого буфера, добавляет метаданные и экспортирует HTTP-спан <code>SERVER</code> и метрики в OpenTelemetry Collector. Экспорт идёт асинхронно.</li>
+</ul>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://grafana.com/docs/beyla/latest/introduction/how-beyla-works/">Как работает Beyla</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/blob/main/devdocs/context-propagation.md">OBI. Точки наблюдения HTTP</a></li>
+<li><a href="https://docs.kernel.org/bpf/ringbuf.html">Linux. Кольцевой буфер BPF</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>

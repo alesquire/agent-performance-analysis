@@ -108,6 +108,7 @@ function parseSlide(file, source, cover) {
     title,
     section,
     emblems: /^layout: *"emblems" *$/m.test(frontMatter[1]),
+    sequence: /^layout: *"sequence" *$/m.test(frontMatter[1]),
     duration,
     body,
     figures,
@@ -200,7 +201,7 @@ function renderPage(slide, index, slides) {
     + '</head>\n<body>\n<main class="page">\n'
     + navigation
     + '  <div class="frame">\n    <article class="slide' + (cover ? ' cover' : '')
-    + (slide.emblems ? ' emblems' : '') + '">\n'
+    + (slide.emblems ? ' emblems' : '') + (slide.sequence ? ' sequence' : '') + '">\n'
     + '      <header class="slide-header">\n'
     + (cover ? '' : '        <p class="section">' + escapeHtml(slide.section) + '</p>\n')
     + title + '      </header>\n'
