@@ -47,6 +47,7 @@ task: 12-presentation
 - [x] На [схеме eBPF](../../presentation/source/08-ebpf-network-runtime.html) показать отправку TCP через границу процесса и ядра Linux, точки `uprobe` и `kprobe` и запуск обработчиков.
 - [x] Поставить после слайда про Beyla на Java [функциональное сравнение Java Agent и Beyla](../../presentation/source/09-java-agent-vs-ebpf.html) с границами измерения, TLS и отдельными показателями JVM и TCP.
 - [x] В сравнении показать пределы сетевых проб при TLS. Следом разобрать [подключение Java-агента Beyla и путь открытых TLS-буферов](../../presentation/source/09-java-beyla-tls.html).
+- [x] Сопоставить на одном слайде [архитектуры сбора Java Agent и Beyla](../../presentation/source/09-java-observability-architectures.html) от приложения и точки перехвата до Collector, Jaeger и VictoriaMetrics.
 
 Слайды удаляем только по прямому распоряжению автора.
 

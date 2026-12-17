@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Сгенерировано из 09-java-observability-architectures.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Как агент и eBPF собирают телеметрию</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="09-java-beyla-tls.html">← Назад</a>
+    <a rel="next" href="10-operator.html">Далее →</a>
+    <span class="position">37 / 46</span>
+  </nav>
+  <div class="frame">
+    <article class="slide sequence">
+      <header class="slide-header">
+        <p class="section">Автоинструментация</p>
+<h1>Как агент и eBPF собирают телеметрию</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<p>В обоих случаях спаны и метрики формируются локально и уходят по OTLP.</p>
+<p><img src="./09-java-observability-architectures.drawio.png" alt="Две схемы одного сервиса. Слева вызовы Java перехватывает Advice, Java SDK собирает телеметрию в JVM, ядро обслуживает сокеты. Справа ввод-вывод приложения наблюдают пробы eBPF в ядре, события через кольцевой буфер читает процесс Beyla. В обоих вариантах OpenTelemetry Collector направляет трейсы в Jaeger, метрики в VictoriaMetrics."></p>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика <span>19:02–19:47</span></summary>
+    <h2>Резюме</h2>
+<p>Обе архитектуры используют один путь доставки. Инструментация наблюдает события, локальный компонент формирует спаны и метрики, а OpenTelemetry Collector направляет сигналы в Jaeger и VictoriaMetrics. У Java Agent наблюдение и сбор происходят в JVM. У Beyla сетевые события наблюдают программы eBPF в ядре, а спаны и метрики формирует отдельный процесс на том же узле.</p>
+    <h2>Заметки докладчика</h2>
+<ul>
+<li><strong>Java Agent.</strong> Advice на входе и выходе из выбранных методов Tomcat и JDBC передаёт контекст и атрибуты в инструментацию. Java SDK внутри JVM обрабатывает спаны, агрегирует метрики и экспортирует сигналы по OTLP. Ядро Linux выполняет обычный ввод-вывод через сокеты.</li>
+<li><strong>Beyla.</strong> Для рассмотренного HTTP без TLS пробы eBPF срабатывают на путях чтения и записи сокета. Они передают записи о сетевом обмене через кольцевой буфер. Процесс Beyla на том же узле формирует спаны и метрики и отправляет их по OTLP. <a href="09-java-beyla-tls.html">Для TLS внутри JVM</a> открытые байты в этот тракт может передавать языковой агент Beyla.</li>
+<li><strong>Доставка.</strong> Collector принимает оба сигнала по OTLP. Конвейер <code>traces</code> экспортирует трейсы в Jaeger, конвейер <code>metrics</code> отправляет метрики в VictoriaMetrics. Оба варианта могут использовать один экземпляр Collector. Точки наблюдения и наборы атрибутов разобраны на <a href="09-java-agent-vs-ebpf.html">слайде сравнения</a>.</li>
+</ul>
+    <h2>Источники</h2>
+<ul>
+<li><a href="https://opentelemetry.io/docs/zero-code/java/agent/">OpenTelemetry Java Agent</a></li>
+<li><a href="https://grafana.com/docs/beyla/latest/introduction/how-beyla-works/">Grafana Beyla. Пробы, обработка событий и экспорт</a></li>
+<li><a href="https://opentelemetry.io/docs/collector/configuration/">OpenTelemetry Collector. Конвейеры сигналов</a></li>
+<li><a href="https://www.jaegertracing.io/docs/latest/apis/">Jaeger. Приём трейсов по OTLP</a></li>
+<li><a href="https://docs.victoriametrics.com/victoriametrics/integrations/opentelemetry/">VictoriaMetrics. Приём метрик по OTLP</a></li>
+</ul>
+  </details>
+</main>
+</body>
+</html>
