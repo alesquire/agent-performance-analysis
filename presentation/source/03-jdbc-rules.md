@@ -2,6 +2,7 @@
 role: "Выбор JDBC-реализации и метода в OpenTelemetry Agent для MySQL, PostgreSQL и Oracle"
 slide: "03e.1"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "Агент использует одно правило для реализаций PreparedStatement. PreparedStatementAdvice применяется к подходящим методам разных JDBC-драйверов."
 ---

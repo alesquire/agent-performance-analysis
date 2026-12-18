@@ -13,13 +13,12 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-jdbc-rules.html">← Назад</a>
-    <a rel="next" href="03-jdbc-which-methods.html">Далее →</a>
-    <span class="position">21 / 46</span>
+    <a rel="next" href="05-metric-model.html">Далее →</a>
+    <span class="position">23 / 44</span>
   </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide section-hidden" data-section="Сигналы">
       <header class="slide-header">
-        <p class="section">Сигналы</p>
 <h1>Как JDBC Advice получает SQL и создаёт спан</h1>
       </header>
       <div class="slide-body">
@@ -30,14 +29,14 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>7:54–8:12</span></summary>
+    <summary>Материалы докладчика <span>7:18–7:36</span></summary>
     <h2>Резюме</h2>
 <p>На выходе из <code>prepareStatement(sql)</code> агент связывает SQL с возвращённым JDBC-объектом. Позже при вызове <code>executeQuery()</code> агент находит SQL по этому объекту и использует для спана.</p>
     <h2>Заметки докладчика</h2>
 <p>Hibernate вызывает <code>Connection.prepareStatement(sql)</code>, устанавливает параметры и выполняет SELECT. На выходе из подготовки <code>PrepareAdvice</code> связывает исходный SQL с возвращённым объектом в <code>JdbcData.PREPARED_STATEMENT</code>. Фактические значения аргументов запроса по умолчанию не записываются.</p>
 <p><code>PreparedStatementAdvice.onEnter()</code> получает объект statement через <code>@Advice.This</code>. Если SQL найден, а объект подходит, <code>JdbcAdviceScope</code> собирает данные операции, проверяет <code>shouldStart()</code> и вызывает <code>instrumenter.start()</code>. Проверки пропускают обёртки и вложенные повторные вызовы.</p>
 <p>При выходе <code>stopSpan()</code> получает состояние и исключение, если оно возникло. <code>JdbcAdviceScope.end()</code> закрывает область действия контекста и вызывает <code>instrumenter.end()</code>. В примере третий аргумент равен <code>null</code>. JDBC-инструментация не передаёт <code>ResultSet</code> обработчику спана.</p>
-<p><a href="03-jdbc-which-methods.html">Какие вызовы JDBC видит агент</a></p>
+<p><a href="backup/03-jdbc-which-methods.html">Какие вызовы JDBC видит агент</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/jdbc/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/jdbc/ConnectionInstrumentation.java">OpenTelemetry 2.31.1. PrepareAdvice</a></li>

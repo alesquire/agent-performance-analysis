@@ -2,6 +2,7 @@
 role: "Применение правила OpenTelemetry для Tomcat 10 к CoyoteAdapter.service()"
 slide: "03c.2"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "Правило Tomcat выбирает CoyoteAdapter.service(Request, Response). Byte Buddy встраивает тела onEnter() и stopSpan() на входе и выходе метода."
 ---

@@ -2,11 +2,12 @@
 role: "Последовательность синхронного HTTP-запроса от Gateway до JDBC по методу read()"
 slide: "03a"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "Tomcat и Spring MVC доводят запрос до read(). Метод получает соединение в HikariCP, затем выполняет SQL через JDBC и возвращает результат."
 ---
 
-# От HTTP-запроса до JDBC
+# Нужно измерить длительность методов и получить параметры
 
 ## Резюме
 

@@ -1,23 +1,17 @@
 <!doctype html>
-<!-- Сгенерировано из 04-context.md -->
+<!-- Сгенерировано из backup/04-context.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Как найти лог запроса в соседнем сервисе</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-jdbc-which-methods.html">← Назад</a>
-    <a rel="next" href="05-metric-model.html">Далее →</a>
-    <span class="position">23 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Сигналы">
       <header class="slide-header">
         <p class="section">Сигналы</p>
 <h1>Как найти лог запроса в соседнем сервисе</h1>
@@ -31,14 +25,14 @@
 </ul>
         </div>
         <div class="figures">
-<figure><p><img src="./04-context.drawio.png" alt="Gateway передаёт traceparent. В Visits новый span ID, общий trace ID и запись в MDC."></p>
+<figure><p><img src="04-context.drawio.png" alt="Gateway передаёт traceparent. В Visits новый span ID, общий trace ID и запись в MDC."></p>
 </figure>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>8:30–9:25</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Контекст нужно перенести через границу сервиса и поместить в локальную запись лога.</p>
     <h2>Заметки докладчика</h2>

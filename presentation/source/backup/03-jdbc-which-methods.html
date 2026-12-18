@@ -1,36 +1,30 @@
 <!doctype html>
-<!-- Сгенерировано из 03-jdbc-which-methods.md -->
+<!-- Сгенерировано из backup/03-jdbc-which-methods.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Какие вызовы JDBC видит агент</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-jdbc-span-lifecycle.html">← Назад</a>
-    <a rel="next" href="04-context.html">Далее →</a>
-    <span class="position">22 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Сигналы">
       <header class="slide-header">
         <p class="section">Сигналы</p>
 <h1>Какие вызовы JDBC видит агент</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-jdbc-which-methods.drawio.png" alt="Методы JDBC сгруппированы по результату. executeQuery и executeUpdate создают спан запроса, executeBatch и executeLargeBatch создают спан пакета. prepareStatement, addBatch и похожие методы меняют состояние. commit, rollback и getConnection дают опциональные спаны. Методы ResultSet вне показанных правил."></p>
+<p><img src="03-jdbc-which-methods.drawio.png" alt="Методы JDBC сгруппированы по результату. executeQuery и executeUpdate создают спан запроса, executeBatch и executeLargeBatch создают спан пакета. prepareStatement, addBatch и похожие методы меняют состояние. commit, rollback и getConnection дают опциональные спаны. Методы ResultSet вне показанных правил."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>8:12–8:30</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Обычное выполнение запроса и пакетное выполнение имеют свои обработчики. Подготовка запроса и часть служебных методов сохраняют состояние. JDBC-модуль также поддерживает опциональные спаны для транзакций и получения соединения.</p>
     <h2>Заметки докладчика</h2>

@@ -13,32 +13,31 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="05-metrics-architecture.html">← Назад</a>
-    <a rel="next" href="06-metrics-to-collector.html">Далее →</a>
-    <span class="position">26 / 46</span>
+    <a rel="next" href="07-00-secret-player.html">Далее →</a>
+    <span class="position">26 / 44</span>
   </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide section-hidden" data-section="Автоинструментация">
       <header class="slide-header">
-        <p class="section">Автоинструментация</p>
 <h1>Два способа записывать метрики</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./06-metrics-pool.drawio.png" alt="Слева агент получает PoolStats и регистрирует функцию через batchCallback(). При сборе SDK вызывает её и получает 8 занятых и 2 свободных соединения. Справа Advice на CoyoteAdapter.service() запускает запись при завершении запроса, и count HTTP-гистограммы растёт на один."></p>
+<p><img src="./06-metrics-pool.drawio.png" alt="Слева агент получает PoolStats и регистрирует функцию через batchCallback(). При сборе SDK вызывает её и получает 10 занятых и 0 свободных соединения. Справа уже добавленный для трейсов Advice на CoyoteAdapter.service() запускает запись при завершении запроса, и count HTTP-гистограммы растёт на один."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>10:01–10:19</span></summary>
+    <summary>Материалы докладчика <span>8:12–8:30</span></summary>
     <h2>Резюме</h2>
 <p>В HikariCP агент читает готовое состояние пула при сборе. В Tomcat агент добавляет запись измерения при завершении HTTP-запроса.</p>
     <h2>Заметки докладчика</h2>
 <p><strong>Читаем готовое состояние.</strong> HikariCP уже ведёт статистику пула. Агент получает <code>PoolStats</code> через API фабрики трекеров, подключаемой в <code>setMetricsTrackerFactory()</code>. В примере <code>stats</code> — этот объект, а <code>connections</code> — наблюдатель из предыдущего слайда. В агенте 2.31.1 для имени <code>db.client.connection.count</code> используется настройка <code>OTEL_SEMCONV_STABILITY_OPT_IN=database</code>.</p>
 <p><code>Meter.batchCallback()</code> регистрирует функцию и указывает, в какие наблюдатели она может писать. При каждом сборе SDK вызывает функцию. Она считывает занятые и свободные соединения и передаёт два значения одному наблюдателю <code>connections</code> с разными атрибутами. Через ту же функцию можно писать и в другие наблюдатели. Например, в агенте она также читает число потоков, ожидающих соединение. На слайде вызов <code>Meter</code> показан напрямую. В агенте вызов выполняется через <code>DbConnectionPoolMetrics.batchCallback()</code>.</p>
-<p><strong>Оборачиваем вызов метода.</strong> При завершении синхронного запроса Advice на <code>CoyoteAdapter.service()</code> приводит к вызову <code>HttpServerMetrics.onEnd()</code>. Он записывает одно измерение в HTTP-гистограмму. Для числа запросов используем поле <code>count</code>. При каждом измерении оно увеличивается на единицу. Делим прирост <code>count</code> на длительность интервала в секундах и получаем средний RPS. На предыдущих слайдах ту же величину выводили из отдельного счётчика приложения.</p>
+<p><strong>Оборачиваем вызов метода.</strong> При завершении синхронного запроса тот же Advice на <code>CoyoteAdapter.service()</code>, который агент добавил для трассировки, приводит к вызову <code>HttpServerMetrics.onEnd()</code>. Он записывает одно измерение в HTTP-гистограмму. Для числа запросов используем поле <code>count</code>. При каждом измерении оно увеличивается на единицу. Делим прирост <code>count</code> на длительность интервала в секундах и получаем средний RPS. На предыдущих слайдах ту же величину выводили из отдельного счётчика приложения.</p>
 <p>Оба способа могут использоваться в одной библиотеке. Например, трекер HikariCP передаёт состояние пула при опросе и увеличивает счётчик таймаутов при событии <code>recordConnectionTimeout()</code>.</p>
-<p><a href="06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a></p>
+<p><a href="backup/06-metrics-to-collector.html">Как отправить метрики в OpenTelemetry Collector</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/open-telemetry/opentelemetry-java/blob/v1.65.0/api/all/src/main/java/io/opentelemetry/api/metrics/Meter.java#L113-L140">OpenTelemetry Java API 1.65.0. Регистрация Meter.batchCallback()</a></li>

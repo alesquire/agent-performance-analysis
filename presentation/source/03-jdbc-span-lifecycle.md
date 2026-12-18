@@ -2,6 +2,7 @@
 role: "Передача SQL от prepareStatement() к executeQuery() и вызовы OpenTelemetry Instrumenter"
 slide: "03e.2"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "PrepareAdvice сохраняет SQL за объектом PreparedStatement. PreparedStatementAdvice читает его при выполнении и передаёт в Instrumenter."
 ---
@@ -24,7 +25,7 @@ Hibernate вызывает `Connection.prepareStatement(sql)`, устанавл�
 
 При выходе `stopSpan()` получает состояние и исключение, если оно возникло. `JdbcAdviceScope.end()` закрывает область действия контекста и вызывает `instrumenter.end()`. В примере третий аргумент равен `null`. JDBC-инструментация не передаёт `ResultSet` обработчику спана.
 
-[Какие вызовы JDBC видит агент](03-jdbc-which-methods.md)
+[Какие вызовы JDBC видит агент](backup/03-jdbc-which-methods.md)
 
 ## Источники
 

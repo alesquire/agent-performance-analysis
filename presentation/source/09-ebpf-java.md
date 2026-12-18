@@ -2,6 +2,7 @@
 role: "Черновик слайда доклада о наблюдаемости Java"
 slide: "09"
 section: "Автоинструментация"
+show_section: false
 duration_seconds: 105
 message: "В Java качество eBPF-трейса зависит от протокола, runtime и способа передачи контекста."
 ---

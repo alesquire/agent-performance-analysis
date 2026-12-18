@@ -2,6 +2,7 @@
 role: "Подключение HTTP- и JDBC-трассировки средствами Spring Boot 4 с экспортом OpenTelemetry"
 slide: "03c-setup"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "Добавляем стартер Spring Boot для OpenTelemetry, задаём адрес OTLP и пересобираем приложение. HTTP-спаны создаются через Micrometer Tracing и мост OpenTelemetry."
 ---

@@ -24,9 +24,9 @@ message: "В Java-замере Beyla дала сетевые и процессн
 
 ## Визуал
 
-![Наборы измеренных метрик: Beyla показывает сообщения HTTP и процесс, Java Agent показывает JVM и пул. Общая метрика — HTTP-гистограмма.](./15-ebpf-coverage.drawio.png)
+![Наборы измеренных метрик: Beyla показывает сообщения HTTP и процесс, Java Agent показывает JVM и пул. Общая метрика — HTTP-гистограмма.](15-ebpf-coverage.drawio.png)
 
 ## Источники
 
-- [Пересечение метрик Java, §2.2](../../results/09-metrics-capturing/results.md#22-what-the-agent-and-ebpf-capture-only-the-agent-only-ebpf-both)
-- [План дозамеров Java](../../results/12-presentation/tests.md#план-дозамеров-java)
+- [Пересечение метрик Java, §2.2](../../../results/09-metrics-capturing/results.md#22-what-the-agent-and-ebpf-capture-only-the-agent-only-ebpf-both)
+- [План дозамеров Java](../../../results/12-presentation/tests.md#план-дозамеров-java)

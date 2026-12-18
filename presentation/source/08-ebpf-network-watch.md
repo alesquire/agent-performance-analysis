@@ -2,6 +2,7 @@
 role: "Где выполняется код Beyla и её программ eBPF при наблюдении HTTP-сокета Tomcat"
 slide: "08-ebpf-beyla"
 section: "Автоинструментация"
+show_section: false
 layout: "sequence"
 duration_seconds: 30
 message: "Beyla подключает пробы к сетевому стеку Linux. Программы eBPF сопоставляют запрос и ответ, передают события через кольцевой буфер, а процесс Beyla формирует и экспортирует телеметрию."

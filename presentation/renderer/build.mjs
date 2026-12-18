@@ -73,9 +73,9 @@ const markdown = new Marked({
 function parseSlide(file, source, cover) {
   const frontMatter = source.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n/);
   if (!frontMatter) throw new Error(file + ': требуется front matter');
-  const duration = Number(frontMatter[1].match(/^duration_seconds:\s*(\d+)\s*$/m)?.[1]);
+  const duration = Number(frontMatter[1].match(/^duration_seconds:\s*(\d+)\s*$/m)?.[1] ?? 0);
   const section = frontMatter[1].match(/^section: *"([^"\r\n]+)" *$/m)?.[1];
-  if (!Number.isSafeInteger(duration) || duration < 1 || !section) {
+  if (!Number.isSafeInteger(duration) || !section) {
     throw new Error(file + ': проверьте duration_seconds и section');
   }
 
@@ -99,16 +99,20 @@ function parseSlide(file, source, cover) {
   }
 
   const body = sections.get('Слайд') ?? [];
-  if (!cover && !body.some((token) => token.type !== 'space')) throw new Error(file + ': раздел «Слайд» пуст');
   const visuals = sections.get('Визуал') ?? [];
   const figures = visuals.filter(isStandaloneImage);
-  const layout = frontMatter[1].match(/^layout: *"(emblems|sequence|comparison)" *$/m)?.[1];
+  const layout = frontMatter[1].match(/^layout: *"(emblems|sequence|comparison|statement|agent-reveal|question|logo-reveal|annotated-code|byte-buddy|agent-modules)" *$/m)?.[1];
+  const titleOnly = ['statement', 'agent-reveal', 'question'].includes(layout);
+  if (!cover && !titleOnly && !figures.length && !body.some((token) => token.type !== 'space')) {
+    throw new Error(file + ': раздел «Слайд» пуст');
+  }
   return {
     file,
     output: file.replace(/\.md$/, '.html'),
     title,
     section,
     layout,
+    showSection: !/^show_section: false\s*$/m.test(frontMatter[1]),
     duration,
     body,
     figures,
@@ -167,7 +171,7 @@ function renderPage(slide, index, slides) {
   const previous = slides[index - 1];
   const next = slides[index + 1];
   const cover = index === 0;
-  const title = markdown.parser([slide.title]);
+  const title = slide.layout === 'logo-reveal' ? '' : markdown.parser([slide.title]);
   const body = markdown.parser(slide.body);
   const figures = slide.figures.map((figure) => '<figure>' + markdown.parser([figure]) + '</figure>').join('\n');
   const slideBody = body || figures ? '      <div class="slide-body' + (figures ? ' with-figure' : '') + '">\n'
@@ -179,7 +183,8 @@ function renderPage(slide, index, slides) {
   const contents = cover ? '<section id="contents" class="contents" aria-labelledby="contents-title">\n'
     + '  <h2 id="contents-title">Содержание</h2>\n  <ol>\n'
     + slides.map((entry) => '    <li><a href="' + entry.output + '">' + escapeHtml(entry.title.text)
-      + '</a><span> ' + clock(entry.start) + '–' + clock(entry.start + entry.duration) + '</span></li>').join('\n')
+      + '</a>' + (entry.duration ? '<span> ' + clock(entry.start) + '–'
+        + clock(entry.start + entry.duration) + '</span>' : '') + '</li>').join('\n')
     + '\n  </ol>\n</section>\n' : '';
   const navigation = active ? '  <nav class="navigation" aria-label="Навигация по слайдам">\n    ' + [
     '<a href="' + slides[0].output + '#contents">Содержание</a>',
@@ -187,7 +192,7 @@ function renderPage(slide, index, slides) {
     next ? '<a rel="next" href="' + next.output + '">Далее →</a>' : '',
   ].filter(Boolean).join('\n    ')
     + '\n    <span class="position">' + (index + 1) + ' / ' + slides.length + '</span>\n  </nav>\n' : '';
-  const speakerTime = active ? ' <span>' + clock(slide.start) + '–'
+  const speakerTime = active && slide.duration ? ' <span>' + clock(slide.start) + '–'
     + clock(slide.start + slide.duration) + '</span>' : '';
   const css = relativeHref(new URL(slide.output, sourceDirectory), stylesheet);
 
@@ -201,9 +206,10 @@ function renderPage(slide, index, slides) {
     + '</head>\n<body>\n<main class="page">\n'
     + navigation
     + '  <div class="frame">\n    <article class="slide' + (cover ? ' cover' : '')
-    + (slide.layout ? ' ' + slide.layout : '') + '">\n'
+    + (slide.layout ? ' ' + slide.layout : '')
+    + (!slide.showSection && !cover ? ' section-hidden' : '') + '" data-section="' + escapeHtml(slide.section) + '">\n'
     + '      <header class="slide-header">\n'
-    + (cover ? '' : '        <p class="section">' + escapeHtml(slide.section) + '</p>\n')
+    + (cover || !slide.showSection ? '' : '        <p class="section">' + escapeHtml(slide.section) + '</p>\n')
     + title + '      </header>\n'
     + slideBody + '    </article>\n  </div>\n'
     + (details ? '  <details class="speaker">\n    <summary>Материалы докладчика'

@@ -14,7 +14,7 @@ Byte Buddy встраивает код двух методов Advice в бай�
 
 ## Слайд
 
-![Слева код onEnter и stopSpan с аннотациями Byte Buddy. Стрелки ведут от AdviceScope.start и state.end к сокращённой логике помощников справа. На входе вызываются instrumenter.shouldStart, instrumenter.start и makeCurrent. На выходе вызываются scope.close и instrumenter.end.](./03-http-sequences-with-bytecode.drawio.png)
+![Слева код onEnter и stopSpan с аннотациями Byte Buddy. Стрелки ведут от AdviceScope.start и state.end к сокращённой логике помощников справа. На входе вызываются instrumenter.shouldStart, instrumenter.start и makeCurrent. На выходе вызываются scope.close и instrumenter.end.](03-http-sequences-with-bytecode.drawio.png)
 
 ## Заметки докладчика
 
@@ -24,7 +24,7 @@ Byte Buddy встраивает код двух методов Advice в бай�
 
 При выходе `stopSpan()` проверяет сохранённое состояние. Если оно есть, `state.end()` через помощник закрывает область действия и передаёт в `instrumenter.end()` контекст, запрос, ответ и исключение. Для асинхронного запроса завершение может быть отложено.
 
-Дальше посмотрим, где создаётся спан для запроса к базе данных. [Где обернуть вызов JDBC](03-jdbc-instrumentation.md)
+Дальше посмотрим, где создаётся спан для запроса к базе данных. [Где обернуть вызов JDBC](../03-jdbc-instrumentation.md)
 
 ## Источники
 

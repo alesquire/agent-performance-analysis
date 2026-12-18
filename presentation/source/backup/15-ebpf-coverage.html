@@ -1,23 +1,17 @@
 <!doctype html>
-<!-- Сгенерировано из 15-ebpf-coverage.md -->
+<!-- Сгенерировано из backup/15-ebpf-coverage.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Что Beyla увидела в PetClinic</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="14-metrics-cost.html">← Назад</a>
-    <a rel="next" href="16-custom.html">Далее →</a>
-    <span class="position">43 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Замеры">
       <header class="slide-header">
         <p class="section">Замеры</p>
 <h1>Что Beyla увидела в PetClinic</h1>
@@ -31,22 +25,22 @@
 </ul>
         </div>
         <div class="figures">
-<figure><p><img src="./15-ebpf-coverage.drawio.png" alt="Наборы измеренных метрик: Beyla показывает сообщения HTTP и процесс, Java Agent показывает JVM и пул. Общая метрика — HTTP-гистограмма."></p>
+<figure><p><img src="15-ebpf-coverage.drawio.png" alt="Наборы измеренных метрик: Beyla показывает сообщения HTTP и процесс, Java Agent показывает JVM и пул. Общая метрика — HTTP-гистограмма."></p>
 </figure>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>28:37–30:17</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>В Java-замере Beyla дала сетевые и процессные метрики. Набор метрик JVM дал Java Agent.</p>
     <h2>Заметки докладчика</h2>
 <p>Спросить зал, можно ли по HTTP-гистограмме узнать, когда выросло время GC. На примере PetClinic объяснить, как выбрать источник под диагностический вопрос. Уточнить, что это сравнение метрик Java в конкретной конфигурации. Чтобы оценить цену и полноту трейсов Beyla, запланирована отдельная серия на PetClinic.</p>
     <h2>Источники</h2>
 <ul>
-<li><a href="../../results/09-metrics-capturing/results.md#22-what-the-agent-and-ebpf-capture-only-the-agent-only-ebpf-both">Пересечение метрик Java, §2.2</a></li>
-<li><a href="../../results/12-presentation/tests.md#%D0%BF%D0%BB%D0%B0%D0%BD-%D0%B4%D0%BE%D0%B7%D0%B0%D0%BC%D0%B5%D1%80%D0%BE%D0%B2-java">План дозамеров Java</a></li>
+<li><a href="../../../results/09-metrics-capturing/results.md#22-what-the-agent-and-ebpf-capture-only-the-agent-only-ebpf-both">Пересечение метрик Java, §2.2</a></li>
+<li><a href="../../../results/12-presentation/tests.md#%D0%BF%D0%BB%D0%B0%D0%BD-%D0%B4%D0%BE%D0%B7%D0%B0%D0%BC%D0%B5%D1%80%D0%BE%D0%B2-java">План дозамеров Java</a></li>
 </ul>
   </details>
 </main>

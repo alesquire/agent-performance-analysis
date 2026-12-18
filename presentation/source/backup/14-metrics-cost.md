@@ -14,7 +14,7 @@ message: "При отправке метрик по OTLP в Collector агент
 
 ## Слайд
 
-![PetClinic при 3 440 запросах в секунду и экспорте раз в 30 секунд. Добавка CPU всей цепочки на запрос 35,4 микросекунды у OpenTelemetry Agent и 37,4 у Beyla. Оба источника используют OTLP и OpenTelemetry Collector.](./14-metrics-cost.drawio.png)
+![PetClinic при 3 440 запросах в секунду и экспорте раз в 30 секунд. Добавка CPU всей цепочки на запрос 35,4 микросекунды у OpenTelemetry Agent и 37,4 у Beyla. Оба источника используют OTLP и OpenTelemetry Collector.](14-metrics-cost.drawio.png)
 
 ## Заметки докладчика
 
@@ -22,4 +22,4 @@ message: "При отправке метрик по OTLP в Collector агент
 
 ## Источники
 
-- [Сбор метрик Java, раздел 2.4. Строки Collector, push](../../results/09-metrics-capturing/results.md#24-push-against-pull-of-the-collector-taskmd-item-5-java-metrics-only)
+- [Сбор метрик Java, раздел 2.4. Строки Collector, push](../../../results/09-metrics-capturing/results.md#24-push-against-pull-of-the-collector-taskmd-item-5-java-metrics-only)

@@ -12,14 +12,13 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequences-via-byte-buddy.html">← Назад</a>
+    <a rel="prev" href="03-http-sequences-via-instrumentation-modules.html">← Назад</a>
     <a rel="next" href="03-http-sequences-with-bindings.html">Далее →</a>
-    <span class="position">16 / 46</span>
+    <span class="position">19 / 44</span>
   </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide section-hidden" data-section="Сигналы">
       <header class="slide-header">
-        <p class="section">Сигналы</p>
 <h1>Как трансформер меняет CoyoteAdapter.service()</h1>
       </header>
       <div class="slide-body">
@@ -30,7 +29,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>6:24–6:42</span></summary>
+    <summary>Материалы докладчика <span>6:06–6:24</span></summary>
     <h2>Резюме</h2>
 <p>Рассмотрим три части правила из предыдущего слайда. В модуле Tomcat 10 указаны класс <code>CoyoteAdapter</code>, метод <code>service(Request, Response)</code> и класс обработчиков <code>Tomcat10ServerHandlerAdvice</code>. Код <code>onEnter()</code> и <code>stopSpan()</code> переносится в метод при загрузке класса и выполняется при обработке HTTP-запроса.</p>
     <h2>Заметки докладчика</h2>

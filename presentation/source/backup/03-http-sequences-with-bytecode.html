@@ -1,43 +1,37 @@
 <!doctype html>
-<!-- Сгенерировано из 03-http-sequences-with-bytecode.md -->
+<!-- Сгенерировано из backup/03-http-sequences-with-bytecode.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Как Advice открывает и завершает HTTP-спан</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequences-with-bindings.html">← Назад</a>
-    <a rel="next" href="03-jdbc-instrumentation.html">Далее →</a>
-    <span class="position">18 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Сигналы">
       <header class="slide-header">
         <p class="section">Сигналы</p>
 <h1>Как Advice открывает и завершает HTTP-спан</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-sequences-with-bytecode.drawio.png" alt="Слева код onEnter и stopSpan с аннотациями Byte Buddy. Стрелки ведут от AdviceScope.start и state.end к сокращённой логике помощников справа. На входе вызываются instrumenter.shouldStart, instrumenter.start и makeCurrent. На выходе вызываются scope.close и instrumenter.end."></p>
+<p><img src="03-http-sequences-with-bytecode.drawio.png" alt="Слева код onEnter и stopSpan с аннотациями Byte Buddy. Стрелки ведут от AdviceScope.start и state.end к сокращённой логике помощников справа. На входе вызываются instrumenter.shouldStart, instrumenter.start и makeCurrent. На выходе вызываются scope.close и instrumenter.end."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>7:00–7:18</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Byte Buddy встраивает код двух методов Advice в байткод <code>service()</code>. На входе агент начинает спан и делает контекст текущим. На выходе агент восстанавливает прежний контекст и завершает спан с данными ответа и возможной ошибкой. Показан синхронный запрос.</p>
     <h2>Заметки докладчика</h2>
 <p>Класс <code>Tomcat10ServerHandlerAdvice</code> связывает аргументы Tomcat с вызовами OpenTelemetry. Методы <code>onEnter()</code> и <code>stopSpan()</code> передают работу вложенному классу <code>AdviceScope</code>. При изменении байткода Byte Buddy читает аннотации. Первые два аргумента <code>service()</code> поступают в них через <code>@Advice.Argument(0)</code> и <code>@Advice.Argument(1)</code>. Результат <code>onEnter()</code> сохраняется для <code>@Advice.Enter</code>. При исключении Byte Buddy передаёт его в <code>@Advice.Thrown</code> и выполняет код выхода благодаря <code>onThrowable = Throwable.class</code>.</p>
 <p>Внутри <code>AdviceScope.start()</code> агент берёт текущий контекст через <code>Context.current()</code> и обращается к <code>TomcatHelper</code>. Именно в <code>TomcatHelper</code> хранится объект OpenTelemetry <code>Instrumenter&lt;Request, Response&gt;</code> с именем <code>instrumenter</code>. Он отвечает за создание и завершение спана и сбор HTTP-атрибутов. На входе <code>shouldStart()</code> проверяет, нужен ли новый спан. Если да, <code>start()</code> возвращает контекст со спаном. Вызов <code>makeCurrent()</code> делает его доступным внутри обработки запроса. Объект <code>AdviceScope</code> хранит этот контекст и область его действия.</p>
 <p>При выходе <code>stopSpan()</code> проверяет сохранённое состояние. Если оно есть, <code>state.end()</code> через помощник закрывает область действия и передаёт в <code>instrumenter.end()</code> контекст, запрос, ответ и исключение. Для асинхронного запроса завершение может быть отложено.</p>
-<p>Дальше посмотрим, где создаётся спан для запроса к базе данных. <a href="03-jdbc-instrumentation.html">Где обернуть вызов JDBC</a></p>
+<p>Дальше посмотрим, где создаётся спан для запроса к базе данных. <a href="../03-jdbc-instrumentation.html">Где обернуть вызов JDBC</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/v2.31.1/instrumentation/tomcat/tomcat-10.0/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/tomcat/v10_0/Tomcat10InstrumentationModule.java#L65-L117">OpenTelemetry 2.31.1. Tomcat10ServerHandlerAdvice и AdviceScope</a></li>

@@ -14,12 +14,11 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="05-metric-model.html">← Назад</a>
     <a rel="next" href="06-metrics-pool.html">Далее →</a>
-    <span class="position">25 / 46</span>
+    <span class="position">25 / 44</span>
   </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide section-hidden" data-section="Сигналы">
       <header class="slide-header">
-        <p class="section">Сигналы</p>
 <h1>Как Java SDK записывает и читает метрики</h1>
       </header>
       <div class="slide-body">
@@ -30,7 +29,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>9:43–10:01</span></summary>
+    <summary>Материалы докладчика <span>7:54–8:12</span></summary>
     <h2>Резюме</h2>
 <p>Через <code>Meter</code> создаём счётчик запросов и наблюдатели для JVM и HikariCP. Счётчик получает приращение после каждого запроса. Наблюдатели получают значения при сборе. SDK читает данные из хранилищ <code>MetricStorage</code> и передаёт их экспортёру.</p>
     <h2>Заметки докладчика</h2>
@@ -42,7 +41,7 @@
 </ul>
 <p><strong>3. Приложение записывает измерение по событию.</strong> После каждого HTTP-запроса приложение вызывает <code>requests.add(1, attrs)</code>. В <code>attrs</code> входят метод и маршрут. SDK сразу обновляет сумму для этого набора атрибутов. После одного запроса к <code>GET /pets/visits</code> было 12 000, стало 12 001. После 600 запросов получим 12 600, как на <a href="05-metric-model.html">предыдущем слайде</a>. Такие записи повторяются независимо от таймера.</p>
 <p><strong>4. Срабатывает таймер.</strong> В примере <code>OTEL_METRIC_EXPORT_INTERVAL=30000</code> задаёт интервал в миллисекундах. Раз в 30 секунд <code>PeriodicMetricReader</code> запускает сбор. SDK определяет время точек. Для каждого <code>SdkMeter</code> выполняются шаги 5 и 6.</p>
-<p><strong>5. SDK вызывает функции опроса.</strong> Пунктирная стрелка показывает вызов функций агента, зарегистрированных при создании инструментов. Агент получает загрузку CPU через JMX и читает состояние HikariCP. Внутри этих функций <code>record()</code> передаёт текущие значения в SDK. Для CPU это 0,25, то есть 25 %. Для пула <code>visits</code> получаем два ряда по атрибуту состояния — 8 занятых и 2 свободных соединения.</p>
+<p><strong>5. SDK вызывает функции опроса.</strong> Пунктирная стрелка показывает вызов функций агента, зарегистрированных при создании инструментов. Агент получает загрузку CPU через JMX и читает состояние HikariCP. Внутри этих функций <code>record()</code> передаёт текущие значения в SDK. Для CPU это 0,25, то есть 25 %. Для пула <code>visits</code> получаем два ряда по атрибуту состояния — 10 занятых и 0 свободных соединения.</p>
 <p><strong>6. SDK читает хранилища.</strong> Стрелка <code>collect()</code> направлена от сборщика к <code>MetricStorage</code> и показывает направление вызова. Внутри SDK метод <code>SdkMeter.collectAll()</code> вызывает <code>collect()</code> у каждого хранилища после возврата функций опроса. Хранилище возвращает данные сборщику. В них уже учтены накопленные приращения HTTP-счётчика и свежие наблюдения JVM и пула.</p>
 <p><strong>7. Экспортёр отправляет точки.</strong> <code>PeriodicMetricReader</code> передаёт собранные данные экспортёру. Тот отправляет их в OpenTelemetry Collector по OTLP/HTTP.</p>
 <p>Для сравнения CPU и пула на слайде показан общий вариант Java API с <code>buildObserver()</code> и <code>batchCallback()</code>. Модуль CPU в Java Agent 2.31.1 объединяет создание инструмента и регистрацию функции в одном вызове <code>buildWithCallback()</code>. Загрузку процесса он получает через <code>OperatingSystemMXBean.getProcessCpuLoad()</code>.</p>

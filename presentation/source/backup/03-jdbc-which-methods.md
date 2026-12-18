@@ -14,7 +14,7 @@ message: "Выполнение SQL и пакетов даёт спаны. Под
 
 ## Слайд
 
-![Методы JDBC сгруппированы по результату. executeQuery и executeUpdate создают спан запроса, executeBatch и executeLargeBatch создают спан пакета. prepareStatement, addBatch и похожие методы меняют состояние. commit, rollback и getConnection дают опциональные спаны. Методы ResultSet вне показанных правил.](./03-jdbc-which-methods.drawio.png)
+![Методы JDBC сгруппированы по результату. executeQuery и executeUpdate создают спан запроса, executeBatch и executeLargeBatch создают спан пакета. prepareStatement, addBatch и похожие методы меняют состояние. commit, rollback и getConnection дают опциональные спаны. Методы ResultSet вне показанных правил.](03-jdbc-which-methods.drawio.png)
 
 ## Заметки докладчика
 

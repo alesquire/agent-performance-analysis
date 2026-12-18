@@ -23,7 +23,7 @@ task: 12-presentation
 - [x] Показать подключение трассировки средствами Spring Boot 4 через OpenTelemetry. На [слайде](../../presentation/source/03-http-sequences-00-spring-otel.html) указать Maven-зависимость, настройки OTLP, шаг пересборки и отдельную интеграцию для JDBC.
 - [x] После настройки Spring Boot показать [диаграмму запроса с добавленными вызовами фильтра и JDBC-прокси](../../presentation/source/03-http-sequences-00-spring-tracing-flow.html).
 - [x] После примера Spring добавить [переход к автоинструментации](../../presentation/source/03-http-sequences-00-zero-code.html) с эмблемами и секретным гостем.
-- [x] Показать [конкретные вызовы библиотек](../../presentation/source/03-http-sequences-01-agent-library-calls.html), которые видит агент при прямом создании клиента вне автоконфигурации Spring. В таблице оставить сценарии, где дополнительные спаны даёт агент.
+- [x] Показать [конкретные вызовы библиотек](../../presentation/source/19-agent-library-calls.html), которые видит агент при прямом создании клиента вне автоконфигурации Spring. В таблице оставить сценарии, где дополнительные спаны даёт агент.
 - [x] Зафиксировать формат схем доклада по примерам из `D:\Puzzle\rca-engine\article\assets`. Каждый файл `.drawio.png` содержит векторную схему для редактирования и PNG для слайда. [Экспорт схем](../../presentation/renderer/README.md#векторные-схемы)
 - [x] Увеличить площадь под контент в кадре 16:9 и дополнить слайд 02 полями спанов и общим ресурсом экземпляра, процесса и JVM. [Слайд 02](../../presentation/source/02-span.html)
 - [x] Добавить редактируемые иллюстрации ко всем 23 слайдам и проверить XML внутри каждого файла `.drawio.png`.
@@ -35,7 +35,7 @@ task: 12-presentation
 - [x] Перенести [слайд об OTLP JSON](../../presentation/source/backup/02-trace-otlp.html) в архив и обновить нумерацию и навигацию активных слайдов.
 - [x] Добавить перед блоком про Java-агент слайд с вопросом об автоматической обёртке вызовов. [Переходный слайд](../../presentation/source/03-http-sequences-auto-instrumentation.html)
 - [x] Сопоставить ручную обёртку, прокси Spring Boot и Advice агента для JDBC-вызова PetClinic. [Инструментация JDBC](../../presentation/source/03-jdbc-instrumentation.html)
-- [x] Отдельно разобрать общее правило для JDBC-драйверов, передачу SQL между обработчиками и покрытие методов агентом. [Правило JDBC](../../presentation/source/03-jdbc-rules.html) · [Покрытие методов](../../presentation/source/03-jdbc-which-methods.html)
+- [x] Отдельно разобрать общее правило для JDBC-драйверов, передачу SQL между обработчиками и покрытие методов агентом. [Правило JDBC](../../presentation/source/03-jdbc-rules.html) · [Покрытие методов](../../presentation/source/backup/03-jdbc-which-methods.html)
 - [x] Показать [метрики HTTP и пула JDBC](../../presentation/source/05-metric-model.html) в текстовом формате Prometheus. Сохранить отправку по OTLP в OpenTelemetry Collector. По просьбе автора убрать прежние слайды 24–26. После схемы SDK перейти к [инструментации HikariCP](../../presentation/source/06-metrics-pool.html).
 - [x] На слайде [Физика метрики](../../presentation/source/05-metric-model.html) сопоставить HTTP и JDBC в таблице и показать один пример строки Prometheus для HTTP-счётчика. Связать поля с вызовами на [схеме Java SDK](../../presentation/source/05-metrics-architecture.html).
 - [x] Сохранить расположение и связи блоков [слайда 23](../../presentation/source/05-metrics-architecture.html). Слева три источника, в центре `MetricStorage`, справа сбор и экспорт. Править структуру блоков только по указанию автора. В тексте различить создание инструмента, запись по событию и опрос при сборе.
@@ -60,3 +60,8 @@ task: 12-presentation
 Концы стрелок привязываем к фигурам, а подписи внутри блоков храним вместе с блоками. Проверяем это перемещением фигуры в Draw.io перед экспортом. [Правила редактирования схем](../../presentation/renderer/README.md#векторные-схемы)
 
 Тайминг и ссылки собраны в [сценарии](../../results/12-presentation/results.md). Редактируемые слайды находятся в [presentation/source](../../presentation/source).
+
+### Синхронизация после ручной правки PowerPoint
+
+- [x] Перенести новую последовательность из 44 слайдов в Markdown и HTML. Семь новых слайдов добавлены, девять отсутствующих сохранены в архиве, таблица вызовов библиотек перенесена в конец.
+- [x] Синхронизировать правки подписей и фигур с редактируемыми диаграммами Draw.io.

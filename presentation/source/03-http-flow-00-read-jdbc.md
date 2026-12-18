@@ -2,6 +2,7 @@
 role: "Редактируемый Java-пример HTTP-метода read() с прямым вызовом JDBC"
 slide: "03-read-jdbc"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "В методе read() отдельно видны получение соединения, выполнение SQL и обработка результата."
 ---

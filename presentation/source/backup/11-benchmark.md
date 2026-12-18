@@ -25,9 +25,9 @@ message: "Цена инструментации сравнивается с base
 
 ## Визуал
 
-![k6 подаёт одинаковый поток на два варианта PetClinic. CPU приложения, RSS и p99 измеряются отдельно.](./11-benchmark.drawio.png)
+![k6 подаёт одинаковый поток на два варианта PetClinic. CPU приложения, RSS и p99 измеряются отдельно.](11-benchmark.drawio.png)
 
 ## Источники
 
-- [Методика замера](../../results/01-java-agent/tests.md)
-- [Параметры серии](../../results/01-java-agent/results.md#2-what-was-measured)
+- [Методика замера](../../../results/01-java-agent/tests.md)
+- [Параметры серии](../../../results/01-java-agent/results.md#2-what-was-measured)

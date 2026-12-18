@@ -1,43 +1,37 @@
 <!doctype html>
-<!-- Сгенерировано из 14-metrics-cost.md -->
+<!-- Сгенерировано из backup/14-metrics-cost.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Сколько CPU стоит сбор метрик через Collector</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="13-cost-breakdown.html">← Назад</a>
-    <a rel="next" href="15-ebpf-coverage.html">Далее →</a>
-    <span class="position">42 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Замеры">
       <header class="slide-header">
         <p class="section">Замеры</p>
 <h1>Сколько CPU стоит сбор метрик через Collector</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./14-metrics-cost.drawio.png" alt="PetClinic при 3 440 запросах в секунду и экспорте раз в 30 секунд. Добавка CPU всей цепочки на запрос 35,4 микросекунды у OpenTelemetry Agent и 37,4 у Beyla. Оба источника используют OTLP и OpenTelemetry Collector."></p>
+<p><img src="14-metrics-cost.drawio.png" alt="PetClinic при 3 440 запросах в секунду и экспорте раз в 30 секунд. Добавка CPU всей цепочки на запрос 35,4 микросекунды у OpenTelemetry Agent и 37,4 у Beyla. Оба источника используют OTLP и OpenTelemetry Collector."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>26:57–28:37</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>В опыте с PetClinic при 3 440 запросах в секунду OpenTelemetry Java Agent и Beyla отправляли метрики по OTLP/HTTP в Collector раз в 30 секунд. Добавка CPU по всей цепочке составила 35,4 мкс на запрос у агента и 37,4 мкс у Beyla.</p>
     <h2>Заметки докладчика</h2>
 <p>Средние по трём прогонам, добавка относительно запуска Java-сервиса без инструментации из той же серии. У Java Agent основная добавка приходится на процесс сервиса. В варианте с Beyla она распределяется между сервисом и процессом Beyla. Цифры относятся только к метрикам и к указанной нагрузке.</p>
     <h2>Источники</h2>
 <ul>
-<li><a href="../../results/09-metrics-capturing/results.md#24-push-against-pull-of-the-collector-taskmd-item-5-java-metrics-only">Сбор метрик Java, раздел 2.4. Строки Collector, push</a></li>
+<li><a href="../../../results/09-metrics-capturing/results.md#24-push-against-pull-of-the-collector-taskmd-item-5-java-metrics-only">Сбор метрик Java, раздел 2.4. Строки Collector, push</a></li>
 </ul>
   </details>
 </main>

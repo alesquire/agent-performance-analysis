@@ -2,6 +2,7 @@
 role: "Взаимодействие JVM, Java-агента, Instrumentation и трансформера"
 slide: "03c.1"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "Агент регистрирует трансформер через Instrumentation. После выхода из premain() ссылка на трансформер остаётся в списке. При первичной загрузке каждого класса, переданного на обработку, механизм Instrumentation вызывает transform() у всех объектов в списке."
 ---
@@ -14,7 +15,7 @@ JVM передаёт агенту объект `Instrumentation`. Агент в�
 
 ## Слайд
 
-![JVM вызывает premain(args, inst). Агент регистрирует объект через inst.addTransformer(transformer). После выхода из premain() механизм Instrumentation передаёт в transform() имя класса и байткод. Результат может полностью заменить исходный байткод. Стоимость вызовов влияет на запуск приложения.](./03-http-sequences-to-agent.drawio.png)
+![JVM передаёт агенту объект Instrumentation в premain(args, inst). Он хранит зарегистрированные объекты ClassFileTransformer. При загрузке класса механизм Instrumentation передаёт в transform() имя класса и байткод. Результат может полностью заменить исходный байткод. Стоимость вызовов влияет на запуск приложения.](./03-http-sequences-to-agent.drawio.png)
 
 ## Заметки докладчика
 

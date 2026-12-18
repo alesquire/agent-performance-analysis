@@ -26,7 +26,7 @@ message: "Трансформер связывает service() с Tomcat10ServerH
 
 Один вызов `service()` хранит своё состояние `state`. Byte Buddy сохраняет результат кода входа в локальной переменной и подставляет его вместо аргумента `@Advice.Enter` в код выхода. `@Advice.Thrown` даёт коду выхода исключение. `AdviceScope.start()` и `state.end()` передают работу с HTTP-спаном в OpenTelemetry через `TomcatHelper`.
 
-Какие методы OpenTelemetry вызываются при входе и выходе? [Как Advice открывает и завершает HTTP-спан](03-http-sequences-with-bytecode.md)
+Какие методы OpenTelemetry вызываются при входе и выходе? [Как Advice открывает и завершает HTTP-спан](backup/03-http-sequences-with-bytecode.md)
 
 ## Источники
 

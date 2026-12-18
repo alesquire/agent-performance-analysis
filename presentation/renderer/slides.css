@@ -67,6 +67,8 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
   letter-spacing: .055em;
 }
 
+.section-hidden { padding-top: 3.65cqw; }
+
 .slide-body {
   flex: 1;
   min-height: 0;
@@ -187,6 +189,85 @@ th, td { border-bottom: 1px solid #72909d; padding: .35em .55em; text-align: lef
   font-weight: 700;
 }
 .emblems .copy > ul > li { margin: 0; }
+.emblems .copy > ul + p {
+  margin: 3.6cqw 0 0;
+  text-align: center;
+  font-size: 2.8cqw;
+}
+.emblems .copy > p:first-child:has(> img) { margin: 10cqw 0 0; }
+
+.statement, .agent-reveal, .question, .logo-reveal {
+  position: relative;
+  border-top: 0;
+}
+.statement {
+  justify-content: center;
+  gap: 0;
+}
+.statement h1, .statement .copy {
+  font-size: 4.25cqw;
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: initial;
+}
+.statement .slide-body { flex: none; }
+.agent-reveal .slide-header {
+  position: absolute;
+  inset: 9% 0 auto;
+  text-align: center;
+}
+.agent-reveal h1 { font-size: 36cqw; }
+.question {
+  display: grid;
+  place-items: center;
+}
+.question h1 {
+  display: grid;
+  width: 8.8cqw;
+  aspect-ratio: 1;
+  place-items: center;
+  border: .12cqw dashed #77a6bb;
+  border-radius: 50%;
+  background: #203f54;
+  color: #a6dcfb;
+  font-size: 5.05cqw;
+  text-align: center;
+}
+
+.logo-reveal { overflow: hidden; }
+.logo-reveal .copy > p { position: absolute; margin: 0; }
+.logo-reveal .copy > p:first-child { width: 44.27%; left: 1.7%; top: -5.42%; }
+.logo-reveal .copy > p:nth-child(2) { width: 43.52%; left: 50%; top: 59.1%; }
+.logo-reveal .copy img { display: block; width: 100%; }
+
+.annotated-code { position: relative; }
+.annotated-code .slide-body.with-figure { display: block; }
+.annotated-code .figures {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.annotated-code .figures img { object-fit: fill; }
+.byte-buddy .copy { position: relative; }
+.byte-buddy .copy > p { margin: 0; }
+.byte-buddy .copy > p:first-child {
+  position: absolute;
+  top: 4.25cqw;
+  left: .3cqw;
+  width: 36cqw;
+  font-size: 2.15cqw;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.byte-buddy img { display: block; }
+.agent-modules .slide-body.with-figure {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: 5cqw;
+  padding: 1.5cqw 5cqw 0 0;
+}
+.agent-modules .copy > p:last-child { margin-top: 4cqw; }
+.agent-modules .copy strong { color: inherit; }
+
 .figures img {
   display: block;
   width: 100%;

@@ -1,23 +1,17 @@
 <!doctype html>
-<!-- Сгенерировано из 07-async-jobs.md -->
+<!-- Сгенерировано из backup/07-async-jobs.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Что связывает Kafka, RabbitMQ и фоновые задачи</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="06-metrics-to-collector.html">← Назад</a>
-    <a rel="next" href="08-ebpf-mechanics.html">Далее →</a>
-    <span class="position">28 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Автоинструментация">
       <header class="slide-header">
         <p class="section">Автоинструментация</p>
 <h1>Что связывает Kafka, RabbitMQ и фоновые задачи</h1>
@@ -31,14 +25,14 @@
 </ul>
         </div>
         <div class="figures">
-<figure><p><img src="./07-async-jobs.drawio.png" alt="Три границы контекста: executor переносит его между потоками, брокер через заголовки, Scheduler может начать новый трейс."></p>
+<figure><p><img src="07-async-jobs.drawio.png" alt="Три границы контекста: executor переносит его между потоками, брокер через заголовки, Scheduler может начать новый трейс."></p>
 </figure>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>10:37–12:22</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Для продолжения трейса контекст переносится через поток или сообщение. Планировщик может начать собственный трейс.</p>
     <h2>Заметки докладчика</h2>

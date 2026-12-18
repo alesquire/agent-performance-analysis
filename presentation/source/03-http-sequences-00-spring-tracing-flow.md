@@ -2,6 +2,7 @@
 role: "HTTP- и JDBC-инструментация Spring Boot на диаграмме вызовов visits-service"
 slide: "03c-spring-flow"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "Spring Boot регистрирует HTTP-фильтр, а Datasource Micrometer добавляет JDBC-прокси. Рамки показывают вызовы, которые открывают и завершают спаны."
 ---

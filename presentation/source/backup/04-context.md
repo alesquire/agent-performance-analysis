@@ -24,7 +24,7 @@ message: "Контекст нужно перенести через границ
 
 ## Визуал
 
-![Gateway передаёт traceparent. В Visits новый span ID, общий trace ID и запись в MDC.](./04-context.drawio.png)
+![Gateway передаёт traceparent. В Visits новый span ID, общий trace ID и запись в MDC.](04-context.drawio.png)
 
 ## Источники
 

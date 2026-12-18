@@ -1,23 +1,17 @@
 <!doctype html>
-<!-- Сгенерировано из 11-benchmark.md -->
+<!-- Сгенерировано из backup/11-benchmark.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Как мы измерили цену трейсов PetClinic</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="10-operator.html">← Назад</a>
-    <a rel="next" href="12-java-cost.html">Далее →</a>
-    <span class="position">39 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Замеры">
       <header class="slide-header">
         <p class="section">Замеры</p>
 <h1>Как мы измерили цену трейсов PetClinic</h1>
@@ -32,22 +26,22 @@
 </ul>
         </div>
         <div class="figures">
-<figure><p><img src="./11-benchmark.drawio.png" alt="k6 подаёт одинаковый поток на два варианта PetClinic. CPU приложения, RSS и p99 измеряются отдельно."></p>
+<figure><p><img src="11-benchmark.drawio.png" alt="k6 подаёт одинаковый поток на два варианта PetClinic. CPU приложения, RSS и p99 измеряются отдельно."></p>
 </figure>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>21:32–23:07</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Цена инструментации сравнивается с baseline при одинаковом потоке запросов и известном объёме экспорта.</p>
     <h2>Заметки докладчика</h2>
 <p>Показать границу cgroup. На запрос приходилось в среднем 6,15 спана. У результатов здесь нет цены хранения. Пояснить, почему при разном количестве запросов одинаковый CPU в процентах не даёт честного сравнения.</p>
     <h2>Источники</h2>
 <ul>
-<li><a href="../../results/01-java-agent/tests.md">Методика замера</a></li>
-<li><a href="../../results/01-java-agent/results.md#2-what-was-measured">Параметры серии</a></li>
+<li><a href="../../../results/01-java-agent/tests.md">Методика замера</a></li>
+<li><a href="../../../results/01-java-agent/results.md#2-what-was-measured">Параметры серии</a></li>
 </ul>
   </details>
 </main>

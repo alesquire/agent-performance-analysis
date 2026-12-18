@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Сгенерировано из 03-http-sequences-via-instrumentation-modules.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Что содержит агент?</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-http-sequences-via-byte-buddy.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-with-agent.html">Далее →</a>
+    <span class="position">18 / 44</span>
+  </nav>
+  <div class="frame">
+    <article class="slide agent-modules section-hidden" data-section="Сигналы">
+      <header class="slide-header">
+<h1>Что содержит агент?</h1>
+      </header>
+      <div class="slide-body with-figure">
+        <div class="copy">
+<p>Основная идея агента- библиотека Трансформеров для известных классов и методов.</p>
+<p>Transformer содержит:</p>
+<ul>
+<li><strong>Matcher.</strong> Задает условия, к какому классу и методу transformer относится</li>
+<li><strong>Advice.</strong> Код, которым нужно обернуть найденный метод: <code>OnMethodEnter</code>, <code>OnMethodExit</code>.</li>
+<li>Код, анализирующий входные и выходные параметры обернутого метода и создающие спаны</li>
+</ul>
+<p><strong>Java агент OpenTelemetry содержит тысячи трансформеров для известных классов</strong></p>
+        </div>
+        <div class="figures">
+<figure><p><img src="./03-http-sequences-agent-modules.png" alt="Фрагмент дерева модулей OpenTelemetry Java Agent с веткой Tomcat."></p>
+</figure>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика</summary>
+    <h2>Резюме</h2>
+<p>Агент содержит правила выбора классов и методов. Advice оборачивает вызов и может использовать его параметры для создания спана.</p>
+  </details>
+</main>
+</body>
+</html>

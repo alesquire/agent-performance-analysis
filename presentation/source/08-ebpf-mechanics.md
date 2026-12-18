@@ -3,6 +3,7 @@ role: "Последовательность HTTP-запроса PetClinic и в�
 slide: "08"
 layout: "sequence"
 section: "Автоинструментация"
+show_section: false
 duration_seconds: 30
 message: "Linux обслуживает два TCP-соединения visits-service. Пока поток ждёт свободное соединение HikariCP, запрос к MySQL ещё не отправлен."
 ---
@@ -14,8 +15,6 @@ message: "Linux обслуживает два TCP-соединения visits-se
 Tomcat читает HTTP-запрос из TCP-сокета. Обработчик `VisitResource.read()` ждёт соединение из HikariCP, затем JDBC-драйвер отправляет запрос к MySQL через другой сокет. Ответы MySQL и Tomcat проходят через тот же сетевой интерфейс.
 
 ## Слайд
-
-Обработка `GET /pets/visits?petId=8` использует два TCP-соединения.
 
 ![Gateway → сетевой интерфейс → ядро Linux → Tomcat → Spring MVC. Обработчик получает соединение у HikariCP. Connector/J отправляет SQL через ядро и сетевой интерфейс в MySQL. Строки идут обратно в JDBC, после чего Tomcat отправляет Gateway HTTP 200.](./08-ebpf-mechanics.drawio.png)
 

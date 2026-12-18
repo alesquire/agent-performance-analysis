@@ -1,23 +1,17 @@
 <!doctype html>
-<!-- Сгенерировано из 17-pitfalls.md -->
+<!-- Сгенерировано из backup/17-pitfalls.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Что проверить перед включением на всех pod</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="16-custom.html">← Назад</a>
-    <a rel="next" href="18-closing.html">Далее →</a>
-    <span class="position">45 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Доработка">
       <header class="slide-header">
         <p class="section">Доработка</p>
 <h1>Что проверить перед включением на всех pod</h1>
@@ -32,22 +26,22 @@
 </ul>
         </div>
         <div class="figures">
-<figure><p><img src="./17-pitfalls.drawio.png" alt="Четыре проверки перед rollout: потери спанов, дубли рядов, разрывы трейсов и несовпадение контракта сигналов."></p>
+<figure><p><img src="17-pitfalls.drawio.png" alt="Четыре проверки перед rollout: потери спанов, дубли рядов, разрывы трейсов и несовпадение контракта сигналов."></p>
 </figure>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>32:17–34:17</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Перед rollout нужно сверить качество сигналов и нагрузку цепочки экспорта.</p>
     <h2>Заметки докладчика</h2>
 <p>Разобрать случай из PetClinic: на стенде с дефолтным BatchSpanProcessor потери начались выше примерно 12 300 спанов/с. Увеличение batch и очереди устранило потери в финальной серии. Размер очереди настраивается по бюджету памяти и проверяется при отказе приёмника. Для eBPF отдельно проверить эвристики HTTP/SQL, фоновые задачи, <code>Exception</code>, MDC и бизнес-контекст. При пробеле покрыть операцию в JVM.</p>
     <h2>Источники</h2>
 <ul>
-<li><a href="../../results/01-java-agent/results.md#7-trace-export-the-agents-default-exporter-limit">Очередь и экспорт в PetClinic</a></li>
-<li><a href="../../results/09-metrics-capturing/contracts.md">Контракты метрик</a></li>
+<li><a href="../../../results/01-java-agent/results.md#7-trace-export-the-agents-default-exporter-limit">Очередь и экспорт в PetClinic</a></li>
+<li><a href="../../../results/09-metrics-capturing/contracts.md">Контракты метрик</a></li>
 </ul>
   </details>
 </main>

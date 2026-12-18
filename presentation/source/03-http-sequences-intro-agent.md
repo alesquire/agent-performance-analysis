@@ -1,17 +1,15 @@
 ---
-role: "Черновик слайда перед разбором Java-агента"
+role: "Ответ на вопрос перед разбором Java-агента"
 slide: "03c-agent-intro"
 section: "Сигналы"
+show_section: false
+layout: "agent-reveal"
 duration_seconds: 18
-message: ""
+message: "Агент."
 ---
 
 # Агент
 
 ## Резюме
 
-## Слайд
-
-Название для этой технологии- Агент
-
-
+Переходим к механизму Java-агента.

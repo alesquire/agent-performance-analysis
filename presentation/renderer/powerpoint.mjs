@@ -188,15 +188,15 @@ function formattedRun(run, scale = 1) {
   return run.break ? `<a:br>${properties}</a:br>` : `<a:r>${properties}<a:t>${esc(run.text)}</a:t></a:r>`;
 }
 
-function textBody(content, wrap, insets = {}, tag = 'p:txBody') {
+function textBody(content, wrap, insets = {}, tag = 'p:txBody', anchor = 't') {
   const {left=0,right=0,top=0,bottom=0} = insets;
-  return `<${tag}><a:bodyPr wrap="${wrap}" lIns="${emu(left)}" rIns="${emu(right)}" tIns="${emu(top)}" bIns="${emu(bottom)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${content}</${tag}>`;
+  return `<${tag}><a:bodyPr wrap="${wrap}" lIns="${emu(left)}" rIns="${emu(right)}" tIns="${emu(top)}" bIns="${emu(bottom)}" anchor="${anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${content}</${tag}>`;
 }
 
 function textBox(box, id, name, content, wrap) {
   const fill = solid(box.fill);
-  const border = box.border ? `<a:ln w="${emu(box.border.width)}">${solid(box.border.color)}</a:ln>` : '<a:ln><a:noFill/></a:ln>';
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(name.trim().slice(0,100))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(box)}${preset('rect')}${fill}${border}</p:spPr>${textBody(content,wrap,box.insets)}</p:sp>`;
+  const border = box.border ? `<a:ln w="${emu(box.border.width)}">${solid(box.border.color)}${box.border.dashed?'<a:prstDash val="dash"/>':''}</a:ln>` : '<a:ln><a:noFill/></a:ln>';
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(name.trim().slice(0,100))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${transform(box)}${preset(box.ellipse?'ellipse':'rect')}${fill}${border}</p:spPr>${textBody(content,wrap,box.insets,'p:txBody',box.ellipse?'ctr':'t')}</p:sp>`;
 }
 
 function paragraphs(items) {
@@ -218,7 +218,7 @@ function paragraphs(items) {
 
 function slideText(box, nextId) {
   const name = box.items[0].runs.map(run => run.text ?? ' ').join('');
-  return textBox({...box, h:box.h + (box.preserve ? 0 : 12)}, nextId(), name, paragraphs(box.items), box.preserve?'none':'square');
+  return textBox({...box, h:box.h + (box.preserve || box.ellipse ? 0 : 12)}, nextId(), name, paragraphs(box.items), box.preserve?'none':'square');
 }
 
 function slideTable(table, id) {
@@ -311,7 +311,8 @@ async function assembleSlide(layout,zip,sharp,diagramFor,number){
 
   async function diagram(image,sourceBytes){
     const d=await diagramFor(image,sourceBytes);
-    const scale=Math.min(image.w/d.width,image.h/d.height,(layout.frame.h-image.y-14)/d.height);
+    const scale=Math.min(image.w/d.width,image.h/d.height,
+      image.overlay?Infinity:(layout.frame.h-image.y-14)/d.height);
     const x0=image.x+(image.w-scale*d.width)*.5,y0=image.y;
     const map=(x,y)=>[x0+x*scale,y0+y*scale];
     const diagramBox={x:x0,y:y0,w:d.width*scale,h:d.height*scale};
@@ -426,14 +427,16 @@ async function assembleSlide(layout,zip,sharp,diagramFor,number){
       +picture({x:x0,y:y0,w:1,h:1},sourceBytes,'Исходник Draw.io — '+original,image.description,original);
   }
 
-  let shapes=rect({x:0,y:0,w:layout.frame.w,h:3.84},'#89E2CE','Верхняя граница');
-  for(const image of layout.images){
+  let shapes=layout.topBorder.width>0?rect({x:0,y:0,w:layout.frame.w,h:layout.topBorder.width},layout.topBorder.color,'Верхняя граница'):'';
+  async function renderImage(image){
     const file=fileURLToPath(image.path);
     const bytes=await readFile(file);
-    shapes+=file.endsWith('.drawio.png')?await diagram(image,bytes):picture(image,await sharp(bytes).png().toBuffer(),basename(file),image.description);
+    return file.endsWith('.drawio.png')?await diagram(image,bytes):picture(image,await sharp(bytes).png().toBuffer(),basename(file),image.description);
   }
+  for(const image of layout.images.filter(image=>!image.overlay))shapes+=await renderImage(image);
   shapes+=layout.textBoxes.map(box=>slideText(box,nextId)).join('');
   for(const table of layout.tables)shapes+=slideTable(table,nextId());
+  for(const image of layout.images.filter(image=>image.overlay))shapes+=await renderImage(image);
   return {shapes,relations};
 }
 

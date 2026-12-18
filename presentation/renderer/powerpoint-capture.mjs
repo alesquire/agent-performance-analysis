@@ -112,8 +112,9 @@ export async function captureSlide() {
     const inset = side => parseFloat(style['padding' + side]) + parseFloat(style['border' + side + 'Width']);
     const insets = {left:inset('Left'), top:inset('Top'), right:inset('Right'), bottom:inset('Bottom')};
     const width = parseFloat(style.borderTopWidth);
-    const border = width > 0 ? {width, color:style.borderTopColor} : undefined;
-    return {x,y,w,h,insets,border,fill:style.backgroundColor,preserve,items:[paragraph(node, preserve)]};
+    const border = width > 0 ? {width, color:style.borderTopColor, dashed:style.borderTopStyle === 'dashed'} : undefined;
+    const ellipse = node.matches('.question h1');
+    return {x,y,w,h,insets,border,ellipse,fill:style.backgroundColor,preserve,items:[paragraph(node, preserve)]};
   }
   function textBox(node, preserve = false) {
     const block = textBlock(node, preserve);
@@ -177,7 +178,8 @@ export async function captureSlide() {
       box.w=w;
       box.h=h;
     }
-    return {...box, path:node.src, description:node.alt, width:node.naturalWidth, height:node.naturalHeight};
+    return {...box, path:node.src, description:node.alt, width:node.naturalWidth, height:node.naturalHeight,
+      overlay:!!node.closest('.annotated-code .figures')};
   }));
   const notes=document.querySelector('details.speaker');
   let speaker='';
@@ -187,7 +189,9 @@ export async function captureSlide() {
     for(const a of notes.querySelectorAll('a[href^="http"]'))a.append(' ('+a.href+')');
     speaker=notes.innerText.trim();
   }
-  return {title:slide.querySelector('h1').innerText,section:slide.querySelector('.section')?.innerText??'Введение',
+  const style=getComputedStyle(slide);
+  return {title:slide.querySelector('h1')?.innerText??document.title,section:slide.dataset.section??'Введение',
+    topBorder:{width:parseFloat(style.borderTopWidth),color:style.borderTopColor},
     frame:{w:frame.width,h:frame.height}, textBoxes, tables, images, speaker, cover:slide.classList.contains('cover')};
 }
 

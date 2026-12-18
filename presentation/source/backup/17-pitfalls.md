@@ -25,9 +25,9 @@ message: "Перед rollout нужно сверить качество сигн
 
 ## Визуал
 
-![Четыре проверки перед rollout: потери спанов, дубли рядов, разрывы трейсов и несовпадение контракта сигналов.](./17-pitfalls.drawio.png)
+![Четыре проверки перед rollout: потери спанов, дубли рядов, разрывы трейсов и несовпадение контракта сигналов.](17-pitfalls.drawio.png)
 
 ## Источники
 
-- [Очередь и экспорт в PetClinic](../../results/01-java-agent/results.md#7-trace-export-the-agents-default-exporter-limit)
-- [Контракты метрик](../../results/09-metrics-capturing/contracts.md)
+- [Очередь и экспорт в PetClinic](../../../results/01-java-agent/results.md#7-trace-export-the-agents-default-exporter-limit)
+- [Контракты метрик](../../../results/09-metrics-capturing/contracts.md)

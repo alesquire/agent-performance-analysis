@@ -12,26 +12,25 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="08-ebpf-mechanics.html">← Назад</a>
+    <a rel="prev" href="08-ebpf-network-01-beyla-reveal.html">← Назад</a>
     <a rel="next" href="08-ebpf-network-watch.html">Далее →</a>
-    <span class="position">30 / 46</span>
+    <span class="position">31 / 44</span>
   </nav>
   <div class="frame">
-    <article class="slide sequence">
+    <article class="slide sequence section-hidden" data-section="Автоинструментация">
       <header class="slide-header">
-        <p class="section">Автоинструментация</p>
 <h1>Что такое eBPF</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p>К входу в функцию можно привязать обработчик eBPF.</p>
+<p>Возможность обернуть вызов функции приложения или ядра</p>
 <p><img src="./08-ebpf-network-runtime.drawio.png" alt="Две точки наблюдения на пути отправки данных. 1. Uprobe на входе в sendmsg в libc. 2. Kprobe на входе в tcp_sendmsg в сетевом стеке Linux. Обе пробы вызывают обработчики eBPF в ядре. BPF map позволяет одному обработчику сохранить данные для другого."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>12:52–13:22</span></summary>
+    <summary>Материалы докладчика <span>9:00–9:30</span></summary>
     <h2>Резюме</h2>
 <p>При отправке данных через TCP сначала срабатывает <code>uprobe</code> на входе в <code>sendmsg()</code> в библиотеке процесса. Затем системный вызов доходит до <code>tcp_sendmsg()</code> в сетевом стеке, где срабатывает <code>kprobe</code>. Обработчики обеих проб выполняются в ядре Linux и могут обмениваться данными через BPF map.</p>
     <h2>Заметки докладчика</h2>

@@ -12,26 +12,24 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="07-async-jobs.html">← Назад</a>
-    <a rel="next" href="08-ebpf-network-runtime.html">Далее →</a>
-    <span class="position">29 / 46</span>
+    <a rel="prev" href="07-00-secret-player.html">← Назад</a>
+    <a rel="next" href="08-ebpf-network-00-teaser.html">Далее →</a>
+    <span class="position">28 / 44</span>
   </nav>
   <div class="frame">
-    <article class="slide sequence">
+    <article class="slide sequence section-hidden" data-section="Автоинструментация">
       <header class="slide-header">
-        <p class="section">Автоинструментация</p>
 <h1>Как запрос проходит через Linux до MySQL</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p>Обработка <code>GET /pets/visits?petId=8</code> использует два TCP-соединения.</p>
 <p><img src="./08-ebpf-mechanics.drawio.png" alt="Gateway → сетевой интерфейс → ядро Linux → Tomcat → Spring MVC. Обработчик получает соединение у HikariCP. Connector/J отправляет SQL через ядро и сетевой интерфейс в MySQL. Строки идут обратно в JDBC, после чего Tomcat отправляет Gateway HTTP 200."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>12:22–12:52</span></summary>
+    <summary>Материалы докладчика <span>8:30–9:00</span></summary>
     <h2>Резюме</h2>
 <p>Tomcat читает HTTP-запрос из TCP-сокета. Обработчик <code>VisitResource.read()</code> ждёт соединение из HikariCP, затем JDBC-драйвер отправляет запрос к MySQL через другой сокет. Ответы MySQL и Tomcat проходят через тот же сетевой интерфейс.</p>
     <h2>Заметки докладчика</h2>

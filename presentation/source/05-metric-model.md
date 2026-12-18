@@ -2,6 +2,7 @@
 role: "Текстовая запись метрик Prometheus на примере HTTP-запросов и соединений HikariCP"
 slide: "05-model"
 section: "Сигналы"
+show_section: false
 duration_seconds: 18
 message: "Для RPS сравниваем два значения счётчика во времени. Для размера пула складываем два состояния в момент сбора."
 ---

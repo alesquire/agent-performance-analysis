@@ -14,7 +14,7 @@ Java SDK периодически отправляет агрегированн�
 
 ## Слайд
 
-![Java SDK раз в 30 секунд отправляет HTTP POST на /v1/metrics. Показаны переменные приложения и путь через otlp receiver, batch и debug exporter Collector.](./06-metrics-to-collector.drawio.png)
+![Java SDK раз в 30 секунд отправляет HTTP POST на /v1/metrics. Показаны переменные приложения и путь через otlp receiver, batch и debug exporter Collector.](06-metrics-to-collector.drawio.png)
 
 ## Заметки докладчика
 
@@ -44,7 +44,7 @@ service:
       exporters: [debug]
 ```
 
-[Как внедрить Java Agent в Kubernetes](10-operator.md)
+[Как внедрить Java Agent в Kubernetes](../10-operator.md)
 
 ## Источники
 

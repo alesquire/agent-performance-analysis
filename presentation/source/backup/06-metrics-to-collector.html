@@ -1,36 +1,30 @@
 <!doctype html>
-<!-- Сгенерировано из 06-metrics-to-collector.md -->
+<!-- Сгенерировано из backup/06-metrics-to-collector.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Как отправить метрики в OpenTelemetry Collector</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="06-metrics-pool.html">← Назад</a>
-    <a rel="next" href="07-async-jobs.html">Далее →</a>
-    <span class="position">27 / 46</span>
-  </nav>
   <div class="frame">
-    <article class="slide">
+    <article class="slide" data-section="Автоинструментация">
       <header class="slide-header">
         <p class="section">Автоинструментация</p>
 <h1>Как отправить метрики в OpenTelemetry Collector</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./06-metrics-to-collector.drawio.png" alt="Java SDK раз в 30 секунд отправляет HTTP POST на /v1/metrics. Показаны переменные приложения и путь через otlp receiver, batch и debug exporter Collector."></p>
+<p><img src="06-metrics-to-collector.drawio.png" alt="Java SDK раз в 30 секунд отправляет HTTP POST на /v1/metrics. Показаны переменные приложения и путь через otlp receiver, batch и debug exporter Collector."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>10:19–10:37</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Java SDK периодически отправляет агрегированные метрики по OTLP/HTTP. Collector принимает их в отдельном конвейере <code>metrics</code> и отдаёт настроенному экспортёру.</p>
     <h2>Заметки докладчика</h2>
@@ -56,7 +50,7 @@ service:
       processors: [batch]
       exporters: [debug]
 </code></pre>
-<p><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a></p>
+<p><a href="../10-operator.html">Как внедрить Java Agent в Kubernetes</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://opentelemetry.io/docs/languages/java/configuration/">OpenTelemetry Java. Настройки экспортёра и интервала метрик</a></li>
