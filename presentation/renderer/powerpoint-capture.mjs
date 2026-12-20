@@ -62,6 +62,7 @@ export async function captureSlide() {
       bold: Number(style.fontWeight) >= 600,
       italic: style.fontStyle === 'italic',
       underline: style.textDecorationLine.includes('underline'),
+      strike: style.textDecorationLine.includes('line-through'),
       charSpacing: parseFloat(style.letterSpacing) || 0,
     };
   }

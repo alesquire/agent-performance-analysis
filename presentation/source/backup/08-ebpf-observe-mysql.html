@@ -1,21 +1,15 @@
 <!doctype html>
-<!-- Сгенерировано из 08-ebpf-observe-mysql.md -->
+<!-- Сгенерировано из backup/08-ebpf-observe-mysql.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Где Beyla видит запрос к MySQL</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="08-ebpf-observe-http.html">← Назад</a>
-    <a rel="next" href="09-ebpf-java.html">Далее →</a>
-    <span class="position">34 / 44</span>
-  </nav>
   <div class="frame">
     <article class="slide sequence" data-section="Автоинструментация">
       <header class="slide-header">
@@ -25,13 +19,13 @@
       <div class="slide-body">
         <div class="copy">
 <p>MySQL без TLS. Отправка SQL начинается после получения соединения.</p>
-<p><img src="./08-ebpf-observe-mysql.drawio.png" alt="Полная цепочка Gateway, eth0, ядро Linux, Tomcat, Spring MVC, HikariCP, JDBC и MySQL. На сокете Connector/J выделены отправка команды COM_QUERY и чтение ответа MySQL. Beyla экспортирует клиентский SQL-спан и метрики по OTLP."></p>
+<p><img src="08-ebpf-observe-mysql.drawio.png" alt="Полная цепочка Gateway, eth0, ядро Linux, Tomcat, Spring MVC, HikariCP, JDBC и MySQL. На сокете Connector/J выделены отправка команды COM_QUERY и чтение ответа MySQL. Beyla экспортирует клиентский SQL-спан и метрики по OTLP."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>10:35–11:10</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>На стороне <code>visits-service</code> Beyla наблюдает исходящую команду MySQL и входящий ответ. Они образуют клиентскую SQL-операцию. Ожидание свободного соединения находится перед отправкой команды.</p>
     <h2>Заметки докладчика</h2>

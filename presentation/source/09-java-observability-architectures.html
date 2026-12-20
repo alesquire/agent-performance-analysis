@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как агент и eBPF собирают телеметрию</title>
+  <title>Сравним варианты</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
@@ -13,32 +13,30 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="09-java-beyla-tls.html">← Назад</a>
-    <a rel="next" href="10-operator.html">Далее →</a>
-    <span class="position">38 / 44</span>
+    <a rel="next" href="09-java-z-agent-vs-ebpf.html">Далее →</a>
+    <span class="position">36 / 43</span>
   </nav>
   <div class="frame">
-    <article class="slide sequence" data-section="Автоинструментация">
+    <article class="slide sequence section-hidden" data-section="Автоинструментация">
       <header class="slide-header">
-        <p class="section">Автоинструментация</p>
-<h1>Как агент и eBPF собирают телеметрию</h1>
+<h1>Сравним варианты</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p>В обоих случаях спаны и метрики формируются локально и уходят по OTLP.</p>
 <p><img src="./09-java-observability-architectures.drawio.png" alt="Две схемы одного сервиса. Слева вызовы Java перехватывает Advice, Java SDK собирает телеметрию в JVM, ядро обслуживает сокеты. Справа ввод-вывод приложения наблюдают пробы eBPF в ядре, события через кольцевой буфер читает процесс Beyla. В обоих вариантах OpenTelemetry Collector направляет трейсы в Jaeger, метрики в VictoriaMetrics."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>15:10–15:55</span></summary>
+    <summary>Материалы докладчика <span>11:20–12:05</span></summary>
     <h2>Резюме</h2>
 <p>Обе архитектуры используют один путь доставки. Инструментация наблюдает события, локальный компонент формирует спаны и метрики, а OpenTelemetry Collector направляет сигналы в Jaeger и VictoriaMetrics. У Java Agent наблюдение и сбор происходят в JVM. У Beyla сетевые события наблюдают программы eBPF в ядре, а спаны и метрики формирует отдельный процесс на том же узле.</p>
     <h2>Заметки докладчика</h2>
 <ul>
 <li><strong>Java Agent.</strong> Advice на входе и выходе из выбранных методов Tomcat и JDBC передаёт контекст и атрибуты в инструментацию. Java SDK внутри JVM обрабатывает спаны, агрегирует метрики и экспортирует сигналы по OTLP. Ядро Linux выполняет обычный ввод-вывод через сокеты.</li>
 <li><strong>Beyla.</strong> Для рассмотренного HTTP без TLS пробы eBPF срабатывают на путях чтения и записи сокета. Они передают записи о сетевом обмене через кольцевой буфер. Процесс Beyla на том же узле формирует спаны и метрики и отправляет их по OTLP. <a href="09-java-beyla-tls.html">Для TLS внутри JVM</a> открытые байты в этот тракт может передавать языковой агент Beyla.</li>
-<li><strong>Доставка.</strong> Collector принимает оба сигнала по OTLP. Конвейер <code>traces</code> экспортирует трейсы в Jaeger, конвейер <code>metrics</code> отправляет метрики в VictoriaMetrics. Оба варианта могут использовать один экземпляр Collector. Точки наблюдения и наборы атрибутов разобраны на <a href="09-java-agent-vs-ebpf.html">слайде сравнения</a>.</li>
+<li><strong>Доставка.</strong> Collector принимает оба сигнала по OTLP. Конвейер <code>traces</code> экспортирует трейсы в Jaeger, конвейер <code>metrics</code> отправляет метрики в VictoriaMetrics. Оба варианта могут использовать один экземпляр Collector. Точки наблюдения и наборы атрибутов разобраны на <a href="09-java-z-agent-vs-ebpf.html">слайде сравнения</a>.</li>
 </ul>
     <h2>Источники</h2>
 <ul>

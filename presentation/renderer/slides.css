@@ -236,7 +236,7 @@ th, td { border-bottom: 1px solid #72909d; padding: .35em .55em; text-align: lef
 
 .logo-reveal { overflow: hidden; }
 .logo-reveal .copy > p { position: absolute; margin: 0; }
-.logo-reveal .copy > p:first-child { width: 44.27%; left: 1.7%; top: -5.42%; }
+.logo-reveal .copy > p:first-child { width: 44.27%; left: 3.45%; top: -5.42%; }
 .logo-reveal .copy > p:nth-child(2) { width: 43.52%; left: 50%; top: 59.1%; }
 .logo-reveal .copy img { display: block; width: 100%; }
 
@@ -252,9 +252,9 @@ th, td { border-bottom: 1px solid #72909d; padding: .35em .55em; text-align: lef
 .byte-buddy .copy > p { margin: 0; }
 .byte-buddy .copy > p:first-child {
   position: absolute;
-  top: 4.25cqw;
-  left: .3cqw;
-  width: 36cqw;
+  top: 1.7cqw;
+  left: -.65cqw;
+  width: 42.7cqw;
   font-size: 2.15cqw;
   font-weight: 700;
   line-height: 1.1;

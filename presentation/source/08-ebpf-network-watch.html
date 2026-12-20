@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="08-ebpf-network-runtime.html">← Назад</a>
     <a rel="next" href="08-ebpf-observe-http.html">Далее →</a>
-    <span class="position">32 / 44</span>
+    <span class="position">33 / 43</span>
   </nav>
   <div class="frame">
     <article class="slide sequence section-hidden" data-section="Автоинструментация">
@@ -24,7 +24,7 @@
       <div class="slide-body">
         <div class="copy">
 <p>На примере HTTP без TLS проследим путь от сокета Tomcat до Collector.</p>
-<p><img src="./08-ebpf-network-watch.drawio.png" alt="Пять этапов сбора HTTP-телеметрии. 1. Beyla подключает программы. 2. Срабатывают пробы при чтении или записи сокета. 3. Программы eBPF сопоставляют запрос и ответ через BPF map. 4. Запись об обмене попадает в кольцевой буфер. 5. Beyla читает записи и отправляет спаны и метрики в OpenTelemetry Collector по OTLP."></p>
+<p><img src="./08-ebpf-network-watch.drawio.png" alt="Пять этапов сбора HTTP-телеметрии. 1. Beyla подключает программы. 2. Срабатывают отдельные вызовы проб при чтении и записи сокета. 3. Программы eBPF сопоставляют запрос и ответ через BPF map. 4. Запись об обмене попадает в кольцевой буфер. 5. Beyla читает записи и отправляет спаны и метрики в OpenTelemetry Collector по OTLP."></p>
         </div>
       </div>
     </article>

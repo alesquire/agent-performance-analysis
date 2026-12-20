@@ -17,7 +17,7 @@ message: "Beyla видит команду и ответ протокола MySQL
 
 MySQL без TLS. Отправка SQL начинается после получения соединения.
 
-![Полная цепочка Gateway, eth0, ядро Linux, Tomcat, Spring MVC, HikariCP, JDBC и MySQL. На сокете Connector/J выделены отправка команды COM_QUERY и чтение ответа MySQL. Beyla экспортирует клиентский SQL-спан и метрики по OTLP.](./08-ebpf-observe-mysql.drawio.png)
+![Полная цепочка Gateway, eth0, ядро Linux, Tomcat, Spring MVC, HikariCP, JDBC и MySQL. На сокете Connector/J выделены отправка команды COM_QUERY и чтение ответа MySQL. Beyla экспортирует клиентский SQL-спан и метрики по OTLP.](08-ebpf-observe-mysql.drawio.png)
 
 ## Заметки докладчика
 

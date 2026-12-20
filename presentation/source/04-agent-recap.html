@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Сгенерировано из 04-agent-recap.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Повторяем, закрепляем!</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="03-jdbc-span-lifecycle.html">← Назад</a>
+    <a rel="next" href="05-metric-model.html">Далее →</a>
+    <span class="position">24 / 43</span>
+  </nav>
+  <div class="frame">
+    <article class="slide section-hidden" data-section="Автоинструментация">
+      <header class="slide-header">
+<h1>Повторяем, закрепляем!</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ul>
+<li>Агент<ul>
+<li>содержит полный код OpenTelemetry по работе с трейсами и метриками</li>
+<li>знает обо всех ваших <del>грехах</del> методах и классах</li>
+<li>содержит код, который нужно встроить в ваши методы</li>
+</ul>
+</li>
+<li>JVM<ul>
+<li>загружает агент,</li>
+<li>вызывает premain, загружает трансформеры</li>
+<li>прогоняет все загружаемые классы через трансформеры</li>
+</ul>
+</li>
+</ul>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика</summary>
+    <h2>Резюме</h2>
+<p>Повторяем, что содержит агент и как JVM использует его трансформеры.</p>
+  </details>
+</main>
+</body>
+</html>

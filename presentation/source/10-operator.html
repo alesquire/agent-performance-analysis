@@ -12,40 +12,41 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="09-java-observability-architectures.html">← Назад</a>
+    <a rel="prev" href="09-java-z-agent-vs-ebpf.html">← Назад</a>
     <a rel="next" href="12-java-cost.html">Далее →</a>
-    <span class="position">39 / 44</span>
+    <span class="position">38 / 43</span>
   </nav>
   <div class="frame">
-    <article class="slide" data-section="Подключение">
+    <article class="slide section-hidden" data-section="Подключение">
       <header class="slide-header">
-        <p class="section">Подключение</p>
 <h1>Как внедрить Java Agent в Kubernetes</h1>
       </header>
-      <div class="slide-body with-figure">
+      <div class="slide-body">
         <div class="copy">
-<ul>
-<li>Задать CR <code>Instrumentation</code> с образом агента, OTLP endpoint и sampling.</li>
-<li>Добавить <code>instrumentation.opentelemetry.io/inject-java: &quot;true&quot;</code> в шаблон pod.</li>
-<li>Выпустить новые pod и проверить инъекцию, OTLP и появление сервиса в Jaeger и метрик в Grafana.</li>
-</ul>
-        </div>
-        <div class="figures">
-<figure><p><img src="./10-operator.drawio.png" alt="Ресурс Instrumentation и аннотация шаблона pod передаются Operator. После rollout Java Agent отправляет OTLP в Collector."></p>
-</figure>
+<p><img src="./10-operator.drawio.png" alt="Слева шаблон Pod и OpenTelemetry Operator. Пунктирные стрелки показывают изменения PodSpec через admission webhook. Справа структура созданного Pod: init-контейнер, общий том, контейнер приложения с параметрами запуска и Java Agent внутри JVM, Collector sidecar. Сплошные стрелки показывают доставку JAR, запуск JVM и отправку OTLP."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>15:55–17:40</span></summary>
+    <summary>Материалы докладчика <span>13:35–15:20</span></summary>
     <h2>Резюме</h2>
-<p>Operator внедряет Java Agent при создании pod. Collector принимает и направляет сигналы.</p>
+<p>OpenTelemetry Operator изменяет конфигурацию Pod до его запуска. Init-контейнер записывает JAR агента в общий том. JVM загружает агент из этого тома благодаря <code>JAVA_TOOL_OPTIONS</code>. Operator передаёт настройки OpenTelemetry через переменные окружения контейнера приложения и может добавить Collector sidecar.</p>
     <h2>Заметки докладчика</h2>
-<p>В примере Operator меняет pod при создании, доставляет агент через init container и добавляет параметры JVM. Для локального объяснения показать эквивалент <code>-javaagent</code>. Collector принимает данные и маршрутизирует их в отдельные хранилища трейсов и метрик.</p>
+<ol>
+<li>В шаблоне Pod Deployment указываем две аннотации. <code>instrumentation.opentelemetry.io/inject-java: &quot;true&quot;</code> включает автоинструментацию Java, <code>sidecar.opentelemetry.io/inject: &quot;true&quot;</code> включает отдельный контейнер Collector. В примере в namespace создан по одному ресурсу <code>Instrumentation</code> и <code>OpenTelemetryCollector</code> с <code>spec.mode: sidecar</code>. Можно указать имя конкретного CR в аннотации.</li>
+<li>При создании Pod Kubernetes API server передаёт его описание в mutating admission webhook OpenTelemetry Operator. Webhook читает конфигурацию из CR и возвращает JSON Patch. API server применяет patch до сохранения PodSpec.</li>
+<li>Operator добавляет <code>initContainers</code>, том <code>emptyDir</code> и <code>volumeMounts</code> приложения. Init-контейнер из образа Java-инструментации копирует <code>/javaagent.jar</code> в общий том и завершается. Контейнер приложения монтирует этот том по пути <code>/otel-auto-instrumentation-java</code>.</li>
+<li>Operator добавляет в <code>containers[].env</code> переменную <code>JAVA_TOOL_OPTIONS=-javaagent:/otel-auto-instrumentation-java/javaagent.jar</code>. JVM считывает её при запуске. Настройки <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, <code>OTEL_EXPORTER_OTLP_PROTOCOL</code>, <code>OTEL_SERVICE_NAME</code>, <code>OTEL_RESOURCE_ATTRIBUTES</code> определяют экспорт, имя сервиса и ресурсные атрибуты. Атрибуты Kubernetes могут рассчитываться из метаданных Pod, дополнительные атрибуты задаются в Instrumentation CR или аннотациях.</li>
+<li>Operator добавляет контейнер Collector sidecar на основании отдельной аннотации и CR. В этом варианте агент отправляет OTLP/HTTP на <code>http://localhost:4318</code>, указанный в Instrumentation CR. Collector принимает сигналы через OTLP HTTP receiver на порту 4318 и далее экспортирует их в настроенные получатели. Контейнеры одного Pod используют общее сетевое пространство имён.</li>
+</ol>
+<p>Для примера используется стандартный общий том emptyDir. Init-контейнер запускается до приложения. Collector sidecar работает рядом с приложением в течение жизни Pod. При добавлении аннотаций к Deployment потребуется создание новых Pod. Если Collector уже развёрнут отдельным сервисом, можно направить экспорт агента в его адрес и использовать только инъекцию Java.</p>
     <h2>Источники</h2>
 <ul>
-<li><a href="https://opentelemetry.io/docs/platforms/kubernetes/operator/automatic/">OpenTelemetry Operator</a></li>
+<li><a href="https://opentelemetry.io/docs/platforms/kubernetes/operator/automatic/">OpenTelemetry Operator. Инъекция автоинструментации и ресурсные атрибуты</a></li>
+<li><a href="https://github.com/open-telemetry/opentelemetry-operator/blob/main/docs/collector/sidecar-injection.md">OpenTelemetry Operator. Подключение Collector sidecar</a></li>
+<li><a href="https://opentelemetry.io/docs/platforms/kubernetes/operator/troubleshooting/automatic/">OpenTelemetry Operator. Диагностика автоинструментации</a></li>
+<li><a href="https://grafana.com/blog/demystifying-the-opentelemetry-operator-observing-kubernetes-applications-without-writing-code/">Grafana Labs. Доставка Java Agent через init container и JAVA_TOOL_OPTIONS</a></li>
 </ul>
   </details>
 </main>

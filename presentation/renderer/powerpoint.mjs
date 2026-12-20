@@ -180,7 +180,7 @@ function textProperties(run, scale = 1) {
   if (/^(Helvetica|sans-serif|system-ui)$/i.test(font)) font = 'Arial';
   const size = Math.max(100, Math.round(run.size * scale * 75));
   const spacing = run.charSpacing ? ` spc="${Math.round(run.charSpacing * scale * 75)}"` : '';
-  return `lang="ru-RU" sz="${size}" b="${run.bold?1:0}" i="${run.italic?1:0}" u="${run.underline?'sng':'none'}"${spacing}>${solid(run.color ?? '#F3F7F8')}<a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/>`;
+  return `lang="ru-RU" sz="${size}" b="${run.bold?1:0}" i="${run.italic?1:0}" u="${run.underline?'sng':'none'}"${run.strike?' strike="sngStrike"':''}${spacing}>${solid(run.color ?? '#F3F7F8')}<a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/>`;
 }
 
 function formattedRun(run, scale = 1) {

@@ -42,10 +42,10 @@ task: 12-presentation
 - [x] Собрать и проверить [PowerPoint](../../presentation/distribution/java-observability.pptx) с редактируемыми объектами диаграмм и встроенными исходниками Draw.io.
 - [x] Экспортировать подписи фигур в собственные текстовые поля PowerPoint. Сохранить форматирование строк и привязки соединителей. Проверить рендер всех 39 слайдов.
 - [x] Показать [последовательность HTTP-запроса через TCP/IP Linux и пробы Beyla](../../presentation/source/08-ebpf-mechanics.html).
-- [x] Разделить последовательность на три слайда с полным обменом Gateway → visits-service → MySQL. Выделить [путь через ядро Linux](../../presentation/source/08-ebpf-mechanics.html), [наблюдение HTTP](../../presentation/source/08-ebpf-observe-http.html) и [наблюдение MySQL](../../presentation/source/08-ebpf-observe-mysql.html).
+- [x] Разделить последовательность на три слайда с полным обменом Gateway → visits-service → MySQL. Выделить [путь через ядро Linux](../../presentation/source/08-ebpf-mechanics.html), [наблюдение HTTP](../../presentation/source/08-ebpf-observe-http.html) и [наблюдение MySQL](../../presentation/source/backup/08-ebpf-observe-mysql.html).
 - [x] После пути через ядро Linux сначала показать [компоненты eBPF](../../presentation/source/08-ebpf-network-runtime.html), затем [путь события от сокета до Beyla и Collector](../../presentation/source/08-ebpf-network-watch.html). Пронумеровать этапы на обеих схемах. [Слайд про gRPC в архиве](../../presentation/source/backup/08-ebpf-network-grpc.html).
 - [x] На [схеме eBPF](../../presentation/source/08-ebpf-network-runtime.html) показать отправку TCP через границу процесса и ядра Linux, точки `uprobe` и `kprobe` и запуск обработчиков.
-- [x] Поставить после слайда про Beyla на Java [функциональное сравнение Java Agent и Beyla](../../presentation/source/09-java-agent-vs-ebpf.html) с границами измерения, TLS и отдельными показателями JVM и TCP.
+- [x] Поставить после слайда про Beyla на Java [функциональное сравнение Java Agent и Beyla](../../presentation/source/09-java-z-agent-vs-ebpf.html) с границами измерения, TLS и отдельными показателями JVM и TCP.
 - [x] В сравнении показать пределы сетевых проб при TLS. Следом разобрать [подключение Java-агента Beyla и путь открытых TLS-буферов](../../presentation/source/09-java-beyla-tls.html).
 - [x] Сопоставить на одном слайде [архитектуры сбора Java Agent и Beyla](../../presentation/source/09-java-observability-architectures.html) от приложения и точки перехвата до Collector, Jaeger и VictoriaMetrics.
 
@@ -65,3 +65,9 @@ task: 12-presentation
 
 - [x] Перенести новую последовательность из 44 слайдов в Markdown и HTML. Семь новых слайдов добавлены, девять отсутствующих сохранены в архиве, таблица вызовов библиотек перенесена в конец.
 - [x] Синхронизировать правки подписей и фигур с редактируемыми диаграммами Draw.io.
+
+### Синхронизация редакции PowerPoint от 20.12.2026
+
+- [x] Синхронизировать порядок 43 слайдов, дополнения в тексте и диаграммах. Два слайда перенесены в backup, добавлен слайд-закрепление.
+- [x] На [слайде 38](../../presentation/source/10-operator.html) раскрыть изменение PodSpec через admission webhook, доставку Java Agent, переменные окружения и инъекцию Collector sidecar.
+- [x] Упростить схему слайда 38, выделить структуру Pod и три изменения Operator. Подробные значения параметров перенести в заметки докладчика.

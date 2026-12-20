@@ -12,9 +12,9 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequences-to-agent.html">← Назад</a>
-    <a rel="next" href="03-http-sequences-via-instrumentation-modules.html">Далее →</a>
-    <span class="position">17 / 44</span>
+    <a rel="prev" href="03-http-sequences-via-00-instrumentation-modules.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-with-agent.html">Далее →</a>
+    <span class="position">18 / 43</span>
   </nav>
   <div class="frame">
     <article class="slide byte-buddy section-hidden" data-section="Сигналы">
@@ -23,7 +23,7 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p>Transformer получает байткод и должен его изменить.<br>Byte Buddy позволяет это сделать</p>
+<p>Transformer получает байткод и должен его изменить.<br>Byte Buddy встраивает методы в байт-код</p>
 <p><img src="./03-http-sequences-via-byte-buddy.drawio.png" alt="Внутри transform() Byte Buddy проверяет полное имя класса, затем имя метода, типы и порядок параметров. Если оба условия выполнены, библиотека встраивает код Advice. Он открывает и завершает HTTP-спан при вызове инструментированного метода."></p>
         </div>
       </div>

@@ -2,6 +2,7 @@
 role: "Функциональное сравнение OpenTelemetry Java Agent и сетевой инструментации Grafana Beyla для Java HTTP и JDBC"
 slide: "09-agent-vs-ebpf"
 section: "Автоинструментация"
+show_section: false
 layout: "comparison"
 duration_seconds: 90
 message: "Java Agent измеряет вызовы внутри JVM, Beyla реконструирует обмен по наблюдаемым событиям. Границы измерения определяют доступные атрибуты и задержки."
