@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-sequences-java-agent.html">← Назад</a>
     <a rel="next" href="03-http-sequences-via-00-instrumentation-modules.html">Далее →</a>
-    <span class="position">16 / 43</span>
+    <span class="position">15 / 45</span>
   </nav>
   <div class="frame">
     <article class="slide section-hidden" data-section="Сигналы">
@@ -29,7 +29,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>5:30–5:48</span></summary>
+    <summary>Материалы докладчика <span>4:54–5:12</span></summary>
     <h2>Резюме</h2>
 <p>JVM передаёт агенту объект <code>Instrumentation</code>. Агент вызывает у него <code>addTransformer(transformer)</code>. Реализация <code>Instrumentation</code> добавляет ссылку в список без привязки к имени класса. При загрузке класса она по очереди вызывает <code>transform()</code> у зарегистрированных объектов. Каждый сам проверяет свои правила.</p>
     <h2>Заметки докладчика</h2>
@@ -43,7 +43,7 @@
 <p>В <a href="../../results/01-java-agent/raw/final2/comparison.md">серии final2 при 1 720 запросах в секунду</a> время до готовности составило 3 297 мс без агента и 5 012 мс с агентом. Разница 1 715 мс включает все затраты агента. Отдельный вклад трансформеров в этой серии не измерялся.</p>
 <p>В подсчёт входят определения классов после регистрации, которые JVM передала на обработку. Спецификация исключает определения классов, от которых зависят зарегистрированные трансформеры. Один класс может определяться разными загрузчиками. Повторный вызов уже загруженного метода обхода не вызывает. Если состав списка меняется, для каждого события нужно учитывать действующие на этот момент регистрации.</p>
 <p>У перегрузки <code>addTransformer(transformer, canRetransform)</code> второй параметр задаёт участие в повторной трансформации уже загруженных классов. Он не задаёт фильтр по имени класса. На диаграмме показан один шаг обхода. Фиолетовая линия объединяет реализацию <code>Instrumentation</code> и внутренний механизм вызова трансформеров в OpenJDK. Для простоты рассматриваем первичную загрузку и одну группу Java-трансформеров. Внутри группы они вызываются в порядке регистрации.</p>
-<p>Как трансформер узнаёт, какой класс и метод изменить и какой код добавить? <a href="03-http-sequences-via-byte-buddy.html">Три части правила Byte Buddy</a></p>
+<p>Как трансформер узнаёт, какой класс и метод изменить и какой код добавить? <a href="backup/03-http-sequences-via-byte-buddy.html">Три части правила Byte Buddy</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/Instrumentation.html">Java Instrumentation. Регистрация трансформера классов</a></li>

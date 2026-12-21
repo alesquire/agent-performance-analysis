@@ -15,7 +15,7 @@ Gateway отправляет запрос в `visits-service`. Tomcat перед
 
 ## Слайд
 
-![Диаграмма последовательности показывает GET /pets/visits?petId=8, Tomcat CoyoteAdapter.service, Servlet-фильтры, Spring MVC и VisitResource.read. Контроллер получает соединение из HikariCP, готовит SQL и выполняет запрос через JDBC-драйвер MySQL. Строки возвращаются в ResultSet, завершаются JDBC-вызовы, а клиент получает HTTP 200 и JSON.](./03-http-flow.drawio.png)
+![Диаграмма последовательности показывает GET /pets/visits?petId=8, Tomcat CoyoteAdapter.service, Servlet-фильтры, Spring MVC и VisitResource.read. Контроллер получает соединение из HikariCP, готовит SQL и выполняет запрос через JDBC-драйвер MySQL. Строки возвращаются в ResultSet, завершаются JDBC-вызовы, а клиент получает HTTP 200 и JSON.](03-http-flow.drawio.png)
 
 ## Заметки докладчика
 
@@ -25,7 +25,7 @@ Spring MVC берёт `petId=8` из строки запроса и переда
 
 Обрабатываем `ResultSet` и возвращаем соединение в пул вызовом `connection.close()` при выходе из `try`. Spring MVC получает объект `Visits` и записывает JSON в HTTP-ответ. Затем управление возвращается через цепочку фильтров в Tomcat.
 
-Для HTTP-спана оборачиваем `chain.doFilter()`. Эта граница охватывает и получение соединения, и выполнение SQL, и запись HTTP-ответа. [Границы HTTP- и JDBC-спанов](03-http-jdbc-span-boundaries.md)
+Для HTTP-спана оборачиваем `chain.doFilter()`. Эта граница охватывает и получение соединения, и выполнение SQL, и запись HTTP-ответа. [Границы HTTP- и JDBC-спанов](../03-http-jdbc-span-boundaries.md)
 
 ## Источники
 

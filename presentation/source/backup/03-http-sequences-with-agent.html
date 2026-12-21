@@ -1,21 +1,15 @@
 <!doctype html>
-<!-- Сгенерировано из 03-http-sequences-with-agent.md -->
+<!-- Сгенерировано из backup/03-http-sequences-with-agent.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Как трансформер меняет CoyoteAdapter.service()</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequences-via-byte-buddy.html">← Назад</a>
-    <a rel="next" href="03-http-sequences-with-bindings.html">Далее →</a>
-    <span class="position">19 / 43</span>
-  </nav>
   <div class="frame">
     <article class="slide section-hidden" data-section="Сигналы">
       <header class="slide-header">
@@ -23,13 +17,13 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-sequences-with-agent.drawio.png" alt="Слева условия выбора CoyoteAdapter и публичного service с аргументами Request и Response, а также имя класса Tomcat10ServerHandlerAdvice. Справа псевдокод service() после преобразования. На входе AdviceScope.start(req, res) возвращает state. При выходе выполняется state.end(req, res, error)."></p>
+<p><img src="03-http-sequences-with-agent.drawio.png" alt="Слева условия выбора CoyoteAdapter и публичного service с аргументами Request и Response, а также имя класса Tomcat10ServerHandlerAdvice. Справа псевдокод service() после преобразования. На входе AdviceScope.start(req, res) возвращает state. При выходе выполняется state.end(req, res, error)."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>6:06–6:24</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Рассмотрим три части правила из предыдущего слайда. В модуле Tomcat 10 указаны класс <code>CoyoteAdapter</code>, метод <code>service(Request, Response)</code> и класс обработчиков <code>Tomcat10ServerHandlerAdvice</code>. Код <code>onEnter()</code> и <code>stopSpan()</code> переносится в метод при загрузке класса и выполняется при обработке HTTP-запроса.</p>
     <h2>Заметки докладчика</h2>
@@ -37,7 +31,7 @@
 <p>Первое условие, <code>classMatcher</code>, проверяет полное имя класса. Второе, <code>methodMatcher</code>, выбирает публичный метод с именем <code>service</code>, у которого первые два аргумента имеют типы <code>org.apache.coyote.Request</code> и <code>org.apache.coyote.Response</code>. Третья часть правила — обработчики Advice. Они определены во вложенном классе <code>Tomcat10ServerHandlerAdvice</code>. На слайде его имя сокращено.</p>
 <p>Внутри этого класса аннотация <code>@Advice.OnMethodEnter</code> отмечает метод <code>onEnter</code>. Аннотация <code>@Advice.OnMethodExit(onThrowable = Throwable.class)</code> отмечает метод <code>stopSpan</code>. В стандартной конфигурации агента Byte Buddy встраивает тела обоих методов в <code>service()</code>.</p>
 <p>Справа псевдокод. Значение <code>state</code> — результат <code>onEnter</code>, который Byte Buddy передаёт в <code>stopSpan</code> через <code>@Advice.Enter</code>. Значение <code>error</code> поступает через <code>@Advice.Thrown</code>. При обычном возврате оно равно <code>null</code>. Если спан не создавался, <code>state</code> равен <code>null</code>, и <code>stopSpan</code> ничего не завершает.</p>
-<p>Как именно трансформер переносит код этих методов в <code>service()</code>? <a href="03-http-sequences-with-bindings.html">Как трансформер и Advice работают вместе</a></p>
+<p>Как именно трансформер переносит код этих методов в <code>service()</code>? <a href="../03-http-sequences-with-bindings.html">Как трансформер и Advice работают вместе</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://javadoc.io/static/net.bytebuddy/byte-buddy/1.18.12/net/bytebuddy/asm/Advice.html">Byte Buddy. Advice и его аннотации</a></li>

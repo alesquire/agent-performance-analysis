@@ -12,9 +12,9 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-sequences-with-agent.html">← Назад</a>
+    <a rel="prev" href="03-http-sequences-via-00-instrumentation-modules.html">← Назад</a>
     <a rel="next" href="03-jdbc-instrumentation.html">Далее →</a>
-    <span class="position">20 / 43</span>
+    <span class="position">17 / 45</span>
   </nav>
   <div class="frame">
     <article class="slide" data-section="Сигналы">
@@ -30,7 +30,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>6:24–6:42</span></summary>
+    <summary>Материалы докладчика <span>5:12–5:30</span></summary>
     <h2>Резюме</h2>
 <p>Правило связывает метод <code>CoyoteAdapter.service()</code> с классом <code>Tomcat10ServerHandlerAdvice</code>. Трансформер использует Byte Buddy, чтобы разместить код <code>onEnter()</code> до исходного тела <code>service()</code>, а код <code>stopSpan()</code> — при выходе. При HTTP-запросе этот код вызывает OpenTelemetry через <code>AdviceScope</code> и <code>TomcatHelper</code>.</p>
     <h2>Заметки докладчика</h2>

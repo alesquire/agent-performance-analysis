@@ -14,16 +14,16 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="01-signals.html">← Назад</a>
     <a rel="next" href="03-http-00-need-telemetry.html">Далее →</a>
-    <span class="position">3 / 43</span>
+    <span class="position">3 / 45</span>
   </nav>
   <div class="frame">
-    <article class="slide section-hidden" data-section="Сигналы">
+    <article class="slide trace-centered section-hidden" data-section="Сигналы">
       <header class="slide-header">
 <h1>Где может быть проблема?</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./02-petclinic-jaeger.drawio.png" alt="Слева таймлайн Jaeger. Запрос к Gateway занимает 750 мс. Справа HTTP-спан Visits длится 714 мс, а вложенный JDBC-спан занимает 10 мс. Внизу общий ресурс visits-service. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана."></p>
+<p><img src="./02-petclinic-jaeger.drawio.png" alt="Слева таймлайн Jaeger. Запрос к Gateway занимает 750 мс. Справа HTTP-спан Visits длится 714 мс, а вложенный JDBC-спан занимает 10 мс. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана."></p>
         </div>
       </div>
     </article>
@@ -31,7 +31,7 @@
   <details class="speaker">
     <summary>Материалы докладчика <span>2:15–2:48</span></summary>
     <h2>Резюме</h2>
-<p>Запрос к Gateway занимает 750 мс. HTTP-спан <code>GET /pets/visits</code> длится 714 мс, а вложенный JDBC-вызов <code>SELECT visits</code> занимает 10 мс. HTTP- и JDBC-спаны Visits имеют общий ресурс с экземпляром сервиса, PID и параметрами JVM.</p>
+<p>Запрос к Gateway занимает 750 мс. HTTP-спан <code>GET /pets/visits</code> длится 714 мс, а вложенный JDBC-вызов <code>SELECT visits</code> занимает 10 мс.</p>
     <h2>Заметки докладчика</h2>
 <p>Показать тот же запрос, что и на <a href="01-signals.html">схеме PetClinic</a>. На левой панели ноль соответствует входу запроса в Gateway. Для разбора выбираем две последние строки. <code>GET /pets/visits</code> обрабатывается методом <code>VisitResource.read()</code>. Внутри него есть вызов <code>visitRepository.findByPetIdIn(petIds)</code>. Spring Data JPA и Hibernate доводят его до JDBC, где записывается клиентский спан SQL-запроса.</p>
 <p>Gateway завершил запрос на 750-й мс. Обработка в Visits с 30-й до 744-й мс завершилась HTTP-кодом <code>200</code>. JDBC-вызов <code>SELECT visits</code> занял 10 мс, с 727-й до 737-й мс. Попросить зал найти, где прошла основная часть времени. В сценарии задержку даёт ожидание свободного соединения, а на таймлайне видим короткий SQL-спан в конце HTTP-запроса. В карточках <code>parentSpanId</code> JDBC-спана заканчивается на <code>0005</code>, как и <code>spanId</code> HTTP-спана.</p>

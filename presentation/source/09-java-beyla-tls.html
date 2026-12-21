@@ -5,26 +5,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Как Beyla наблюдает HTTPS в Java</title>
+  <title>Трюк для проблемы TLS</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="08-ebpf-observe-http.html">← Назад</a>
-    <a rel="next" href="09-java-observability-architectures.html">Далее →</a>
-    <span class="position">35 / 43</span>
+    <a rel="prev" href="08-ebpf-z-problems.html">← Назад</a>
+    <a rel="next" href="09-java-problem-00-second.html">Далее →</a>
+    <span class="position">32 / 45</span>
   </nav>
   <div class="frame">
-    <article class="slide sequence" data-section="Автоинструментация">
+    <article class="slide sequence section-hidden" data-section="Автоинструментация">
       <header class="slide-header">
-        <p class="section">Автоинструментация</p>
-<h1>Как Beyla наблюдает HTTPS в Java</h1>
+<h1>Трюк для проблемы TLS</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><strong>При запуске JVM</strong> · <code>-javaagent</code> → <code>premain()</code> → <code>main()</code></p>
+<p><strong>Внедряем JVM агента, который будет расшифровывать TLS</strong></p>
 <p><strong>Beyla находит работающую JVM</strong> · Dynamic Attach → <code>agentmain()</code></p>
 <p><img src="./09-java-beyla-tls.drawio.png" alt="Beyla загружает Java-агент в JVM. Агент с Byte Buddy перехватывает открытые данные на входе wrap и на выходе unwrap в SSLEngine. Шифрованные TLS-записи по-прежнему идут через TCP-сокет. Открытые байты и адреса соединения передаются через ioctl в пробу eBPF. Beyla читает события и строит телеметрию."></p>
         </div>
@@ -32,7 +31,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>10:35–11:20</span></summary>
+    <summary>Материалы докладчика <span>8:48–9:33</span></summary>
     <h2>Резюме</h2>
 <p>У Beyla есть Java-агент, который можно динамически подключить к работающей JVM. Агент получает открытые байты на границе TLS в JVM, связывает их с TCP-соединением и передаёт в тракт eBPF. Beyla обрабатывает события и экспортирует телеметрию.</p>
     <h2>Заметки докладчика</h2>

@@ -13,7 +13,7 @@
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="next" href="01-signals.html">Далее →</a>
-    <span class="position">1 / 43</span>
+    <span class="position">1 / 45</span>
   </nav>
   <div class="frame">
     <article class="slide cover" data-section="Открытие">
@@ -28,46 +28,48 @@
     <li><a href="00-cover.html">Как бесплатно подключить наблюдаемость в Java-микросервисе и сколько это стоит?</a><span> 0:00–0:55</span></li>
     <li><a href="01-signals.html">Почему тормозит фронтенд?</a><span> 0:55–2:15</span></li>
     <li><a href="02-span.html">Где может быть проблема?</a><span> 2:15–2:48</span></li>
-    <li><a href="03-http-00-need-telemetry.html">Нужна телеметрия: трейсы и метрики.</a></li>
+    <li><a href="03-http-00-need-telemetry.html">телеметрия</a></li>
     <li><a href="03-http-flow-00-read-jdbc.html">(почти) весь код сервиса</a><span> 2:48–3:06</span></li>
     <li><a href="03-http-flow-01-read-jdbc-spans.html">(почти) весь код сервиса</a></li>
-    <li><a href="03-http-flow.html">Нужно измерить длительность методов и получить параметры</a><span> 3:06–3:24</span></li>
-    <li><a href="03-http-jdbc-span-boundaries.html">Нужно измерить длительность методов и получить параметры</a><span> 3:24–3:42</span></li>
-    <li><a href="03-http-sequences-00-spring-otel.html">В Spring это сделать проще простого!</a><span> 3:42–4:00</span></li>
-    <li><a href="03-http-sequences-00-spring-tracing-flow.html">Что Spring добавляет в цепочку вызовов</a><span> 4:00–4:18</span></li>
-    <li><a href="03-http-sequences-00-zero-code.html">А если код менять нельзя или не хочется?</a><span> 4:18–4:36</span></li>
-    <li><a href="03-http-sequences-auto-instrumentation.html">Нужно обернуть вызовы выбранных методов</a><span> 4:36–4:54</span></li>
+    <li><a href="03-http-jdbc-span-boundaries.html">Нужно измерить длительность методов и получить параметры</a><span> 3:06–3:24</span></li>
+    <li><a href="03-http-sequences-00-otel-api.html">OpenTelemerty API для трейсинга, нужно только вызвать</a></li>
+    <li><a href="03-http-sequences-00-spring-otel.html">В Spring это сделать проще простого!</a><span> 3:24–3:42</span></li>
+    <li><a href="03-http-sequences-00-spring-tracing-flow.html">Что Spring добавляет в цепочку вызовов</a><span> 3:42–4:00</span></li>
+    <li><a href="03-http-sequences-00-zero-code.html">А если код менять нельзя или не хочется?</a><span> 4:00–4:18</span></li>
     <li><a href="03-http-sequences-intro-00-question.html">Какое слово самое популярное в 2026 году?</a></li>
-    <li><a href="03-http-sequences-intro-agent.html">Агент</a><span> 4:54–5:12</span></li>
-    <li><a href="03-http-sequences-java-agent.html">Как работает Java-агент</a><span> 5:12–5:30</span></li>
-    <li><a href="03-http-sequences-to-agent.html">Что остаётся после выхода из premain()?</a><span> 5:30–5:48</span></li>
+    <li><a href="03-http-sequences-intro-agent.html">Агент</a><span> 4:18–4:36</span></li>
+    <li><a href="03-http-sequences-java-agent.html">Как работает Java-агент</a><span> 4:36–4:54</span></li>
+    <li><a href="03-http-sequences-to-agent.html">Что остаётся после выхода из premain()?</a><span> 4:54–5:12</span></li>
     <li><a href="03-http-sequences-via-00-instrumentation-modules.html">Что содержит агент?</a></li>
-    <li><a href="03-http-sequences-via-byte-buddy.html">Три части правила Byte Buddy</a><span> 5:48–6:06</span></li>
-    <li><a href="03-http-sequences-with-agent.html">Как трансформер меняет CoyoteAdapter.service()</a><span> 6:06–6:24</span></li>
-    <li><a href="03-http-sequences-with-bindings.html">Как трансформер и Advice работают вместе</a><span> 6:24–6:42</span></li>
-    <li><a href="03-jdbc-instrumentation.html">Где обернуть вызов JDBC</a><span> 6:42–7:00</span></li>
-    <li><a href="03-jdbc-rules.html">Одно правило для разных JDBC-драйверов</a><span> 7:00–7:18</span></li>
-    <li><a href="03-jdbc-span-lifecycle.html">Как JDBC Advice получает SQL и создаёт спан</a><span> 7:18–7:36</span></li>
-    <li><a href="04-agent-recap.html">Повторяем, закрепляем!</a></li>
-    <li><a href="05-metric-model.html">Физика метрики</a><span> 7:36–7:54</span></li>
-    <li><a href="05-metrics-architecture.html">Как Java SDK записывает и читает метрики</a><span> 7:54–8:12</span></li>
-    <li><a href="06-metrics-pool.html">Два способа записывать метрики</a><span> 8:12–8:30</span></li>
+    <li><a href="03-http-sequences-with-bindings.html">Как трансформер и Advice работают вместе</a><span> 5:12–5:30</span></li>
+    <li><a href="03-jdbc-instrumentation.html">Где обернуть вызов JDBC</a><span> 5:30–5:48</span></li>
+    <li><a href="03-jdbc-rules.html">Одно правило для разных JDBC-драйверов</a><span> 5:48–6:06</span></li>
+    <li><a href="03-jdbc-span-lifecycle.html">Как JDBC Advice получает SQL и создаёт спан</a><span> 6:06–6:24</span></li>
+    <li><a href="05-metric-model.html">Физика метрики</a><span> 6:24–6:42</span></li>
+    <li><a href="05-metrics-architecture.html">Как Java SDK записывает и читает метрики</a><span> 6:42–7:00</span></li>
+    <li><a href="06-metrics-pool.html">Два способа записывать метрики</a><span> 7:00–7:18</span></li>
+    <li><a href="06-metrics-z-limitations.html">Где подвох?</a></li>
     <li><a href="07-00-secret-player.html">Помните, что у нас есть Секретный Игрок?</a></li>
-    <li><a href="08-ebpf-mechanics.html">Как запрос проходит через Linux до MySQL</a><span> 8:30–9:00</span></li>
+    <li><a href="08-ebpf-mechanics.html">Как запрос проходит через Linux до MySQL</a><span> 7:18–7:48</span></li>
     <li><a href="08-ebpf-network-00-teaser.html">?</a></li>
     <li><a href="08-ebpf-network-01-beyla-reveal.html">eBPF и Beyla</a></li>
-    <li><a href="08-ebpf-network-runtime.html">Что такое eBPF</a><span> 9:00–9:30</span></li>
-    <li><a href="08-ebpf-network-watch.html">Как Beyla использует eBPF</a><span> 9:30–10:00</span></li>
-    <li><a href="08-ebpf-observe-http.html">Где Beyla видит входящий HTTP</a><span> 10:00–10:35</span></li>
-    <li><a href="09-java-beyla-tls.html">Как Beyla наблюдает HTTPS в Java</a><span> 10:35–11:20</span></li>
-    <li><a href="09-java-observability-architectures.html">Сравним варианты</a><span> 11:20–12:05</span></li>
-    <li><a href="09-java-z-agent-vs-ebpf.html">Что видят Java Agent и Beyla</a><span> 12:05–13:35</span></li>
-    <li><a href="10-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 13:35–15:20</span></li>
-    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 15:20–17:10</span></li>
-    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 17:10–19:10</span></li>
-    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 19:10–21:10</span></li>
-    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 21:10–22:17</span></li>
-    <li><a href="19-agent-library-calls.html">Какие вызовы видит агент</a><span> 22:17–22:35</span></li>
+    <li><a href="08-ebpf-network-runtime.html">Что такое eBPF</a><span> 7:48–8:18</span></li>
+    <li><a href="08-ebpf-network-watch.html">Как Beyla использует eBPF</a><span> 8:18–8:48</span></li>
+    <li><a href="08-ebpf-z-problems.html">Две проблемы</a></li>
+    <li><a href="09-java-beyla-tls.html">Трюк для проблемы TLS</a><span> 8:48–9:33</span></li>
+    <li><a href="09-java-problem-00-second.html">Как будем решать проблему 2?</a></li>
+    <li><a href="09-java-problem-01-second-answer.html">Как будем решать проблему 2?</a></li>
+    <li><a href="09-java-problem-02-use-cases.html">Где использовать</a></li>
+    <li><a href="09-java-z-agent-vs-ebpf.html">Что видят Java Agent и Beyla</a><span> 9:33–11:03</span></li>
+    <li><a href="12-java-cost.html">В PetClinic Java Agent добавил около 10% CPU</a><span> 11:03–12:53</span></li>
+    <li><a href="13-cost-breakdown.html">Куда уходят CPU и память Java Agent</a><span> 12:53–14:53</span></li>
+    <li><a href="14-operator.html">Как внедрить Java Agent в Kubernetes</a><span> 14:53–16:38</span></li>
+    <li><a href="16-custom.html">Как добавить бизнес-метрику и собственный span</a><span> 16:38–18:38</span></li>
+    <li><a href="18-closing.html">С чего начать и какой бюджет посчитать</a><span> 18:38–19:45</span></li>
+    <li><a href="19-agent-library-calls.html">Какие вызовы видит агент</a><span> 19:45–20:03</span></li>
+    <li><a href="20-ebpf-observe-http.html">Где Beyla видит входящий HTTP</a><span> 20:03–20:38</span></li>
+    <li><a href="21-java-observability-architectures.html">Сравним архитектуры вариантов</a><span> 20:38–21:23</span></li>
+    <li><a href="22-agent-recap.html">Повторяем, закрепляем!</a></li>
   </ol>
 </section>
 </main>

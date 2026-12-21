@@ -3,19 +3,20 @@ role: "Черновик слайда доклада о наблюдаемост�
 slide: "02"
 section: "Сигналы"
 show_section: false
+layout: "trace-centered"
 duration_seconds: 33
-message: "Два спана описывают разные операции одного процесса visits-service. Ресурс обозначает экземпляр сервиса, процесс и JVM. Поля спана показывают связь, время, статус и атрибуты вызова."
+message: "Два спана описывают разные операции visits-service. Поля спана показывают связь, длительность и атрибуты вызова."
 ---
 
 # Где может быть проблема?
 
 ## Резюме
 
-Запрос к Gateway занимает 750 мс. HTTP-спан `GET /pets/visits` длится 714 мс, а вложенный JDBC-вызов `SELECT visits` занимает 10 мс. HTTP- и JDBC-спаны Visits имеют общий ресурс с экземпляром сервиса, PID и параметрами JVM.
+Запрос к Gateway занимает 750 мс. HTTP-спан `GET /pets/visits` длится 714 мс, а вложенный JDBC-вызов `SELECT visits` занимает 10 мс.
 
 ## Слайд
 
-![Слева таймлайн Jaeger. Запрос к Gateway занимает 750 мс. Справа HTTP-спан Visits длится 714 мс, а вложенный JDBC-спан занимает 10 мс. Внизу общий ресурс visits-service. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана.](./02-petclinic-jaeger.drawio.png)
+![Слева таймлайн Jaeger. Запрос к Gateway занимает 750 мс. Справа HTTP-спан Visits длится 714 мс, а вложенный JDBC-спан занимает 10 мс. У JDBC-спана parentSpanId совпадает со spanId HTTP-спана.](./02-petclinic-jaeger.drawio.png)
 
 ## Заметки докладчика
 

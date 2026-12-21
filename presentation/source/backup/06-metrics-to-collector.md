@@ -44,7 +44,7 @@ service:
       exporters: [debug]
 ```
 
-[Как внедрить Java Agent в Kubernetes](../10-operator.md)
+[Как внедрить Java Agent в Kubernetes](../14-operator.md)
 
 ## Источники
 

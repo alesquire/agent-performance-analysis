@@ -12,9 +12,9 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-flow.html">← Назад</a>
-    <a rel="next" href="03-http-sequences-00-spring-otel.html">Далее →</a>
-    <span class="position">8 / 43</span>
+    <a rel="prev" href="03-http-flow-01-read-jdbc-spans.html">← Назад</a>
+    <a rel="next" href="03-http-sequences-00-otel-api.html">Далее →</a>
+    <span class="position">7 / 45</span>
   </nav>
   <div class="frame">
     <article class="slide section-hidden" data-section="Сигналы">
@@ -29,7 +29,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>3:24–3:42</span></summary>
+    <summary>Материалы докладчика <span>3:06–3:24</span></summary>
     <h2>Резюме</h2>
 <p>Рамки показывают обработку <code>GET /pets/visits</code> и выполнение <code>PreparedStatement.executeQuery()</code>. Отдельная выноска указывает на метрику свободных соединений. В обоих вариантах JDBC-спан возникает внутри HTTP-спана. Ожидание соединения в <code>getConnection()</code> приходится на HTTP-спан и происходит до начала JDBC-спана запроса.</p>
     <h2>Заметки докладчика</h2>

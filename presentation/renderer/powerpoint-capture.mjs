@@ -63,6 +63,8 @@ export async function captureSlide() {
       italic: style.fontStyle === 'italic',
       underline: style.textDecorationLine.includes('underline'),
       strike: style.textDecorationLine.includes('line-through'),
+      strokeWidth: parseFloat(style.webkitTextStrokeWidth) || 0,
+      strokeColor: style.webkitTextStrokeColor,
       charSpacing: parseFloat(style.letterSpacing) || 0,
     };
   }
@@ -108,14 +110,25 @@ export async function captureSlide() {
     };
   }
   function textBlock(node, preserve = false) {
-    const {x,y,w,h} = area(node);
+    let {x,y,w,h} = area(node);
     const style = getComputedStyle(node);
+    let rotation = 0;
+    if (style.transform !== 'none') {
+      const matrix = new DOMMatrix(style.transform);
+      rotation = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+      if (rotation) {
+        x += (w - node.offsetWidth) / 2;
+        y += (h - node.offsetHeight) / 2;
+        w = node.offsetWidth;
+        h = node.offsetHeight;
+      }
+    }
     const inset = side => parseFloat(style['padding' + side]) + parseFloat(style['border' + side + 'Width']);
     const insets = {left:inset('Left'), top:inset('Top'), right:inset('Right'), bottom:inset('Bottom')};
     const width = parseFloat(style.borderTopWidth);
     const border = width > 0 ? {width, color:style.borderTopColor, dashed:style.borderTopStyle === 'dashed'} : undefined;
     const ellipse = node.matches('.question h1');
-    return {x,y,w,h,insets,border,ellipse,fill:style.backgroundColor,preserve,items:[paragraph(node, preserve)]};
+    return {x,y,w,h,rotation,insets,border,ellipse,fill:style.backgroundColor,preserve,items:[paragraph(node, preserve)]};
   }
   function textBox(node, preserve = false) {
     const block = textBlock(node, preserve);

@@ -15,7 +15,7 @@ OpenTelemetry Operator изменяет конфигурацию Pod до его
 
 ## Слайд
 
-![Слева шаблон Pod и OpenTelemetry Operator. Пунктирные стрелки показывают изменения PodSpec через admission webhook. Справа структура созданного Pod: init-контейнер, общий том, контейнер приложения с параметрами запуска и Java Agent внутри JVM, Collector sidecar. Сплошные стрелки показывают доставку JAR, запуск JVM и отправку OTLP.](./10-operator.drawio.png)
+![Deployment задаёт аннотации инструментации. Kubernetes API server вызывает OpenTelemetry Operator через admission webhook и применяет JSON Patch. В Pod init-контейнер копирует JAR агента в общий том, который монтируется в контейнер приложения. Показаны JAVA_TOOL_OPTIONS, имя сервиса и ресурсные атрибуты. Контейнер приложения отправляет телеметрию в OpenTelemetry Collector.](./10-operator.drawio.png)
 
 ## Заметки докладчика
 

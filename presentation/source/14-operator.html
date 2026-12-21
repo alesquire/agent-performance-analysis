@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Сгенерировано из 10-operator.md -->
+<!-- Сгенерировано из 14-operator.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -12,9 +12,9 @@
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="09-java-z-agent-vs-ebpf.html">← Назад</a>
-    <a rel="next" href="12-java-cost.html">Далее →</a>
-    <span class="position">38 / 43</span>
+    <a rel="prev" href="13-cost-breakdown.html">← Назад</a>
+    <a rel="next" href="16-custom.html">Далее →</a>
+    <span class="position">39 / 45</span>
   </nav>
   <div class="frame">
     <article class="slide section-hidden" data-section="Подключение">
@@ -23,13 +23,13 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./10-operator.drawio.png" alt="Слева шаблон Pod и OpenTelemetry Operator. Пунктирные стрелки показывают изменения PodSpec через admission webhook. Справа структура созданного Pod: init-контейнер, общий том, контейнер приложения с параметрами запуска и Java Agent внутри JVM, Collector sidecar. Сплошные стрелки показывают доставку JAR, запуск JVM и отправку OTLP."></p>
+<p><img src="./10-operator.drawio.png" alt="Deployment задаёт аннотации инструментации. Kubernetes API server вызывает OpenTelemetry Operator через admission webhook и применяет JSON Patch. В Pod init-контейнер копирует JAR агента в общий том, который монтируется в контейнер приложения. Показаны JAVA_TOOL_OPTIONS, имя сервиса и ресурсные атрибуты. Контейнер приложения отправляет телеметрию в OpenTelemetry Collector."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>13:35–15:20</span></summary>
+    <summary>Материалы докладчика <span>14:53–16:38</span></summary>
     <h2>Резюме</h2>
 <p>OpenTelemetry Operator изменяет конфигурацию Pod до его запуска. Init-контейнер записывает JAR агента в общий том. JVM загружает агент из этого тома благодаря <code>JAVA_TOOL_OPTIONS</code>. Operator передаёт настройки OpenTelemetry через переменные окружения контейнера приложения и может добавить Collector sidecar.</p>
     <h2>Заметки докладчика</h2>

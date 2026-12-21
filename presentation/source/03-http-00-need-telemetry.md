@@ -3,10 +3,10 @@ role: "Постановка задачи по сбору телеметрии"
 slide: "03-http-00-need-telemetry"
 section: "Сигналы"
 show_section: false
-layout: "statement"
+layout: "meme"
 ---
 
-# Нужна телеметрия: трейсы и метрики.
+# телеметрия
 
 ## Резюме
 
@@ -14,4 +14,4 @@ layout: "statement"
 
 ## Слайд
 
-Но их нет.
+![Стикер «Где карта, Билли?» на прозрачном фоне с зачёркнутым словом «карта».](./03-http-00-telemetry-meme.drawio.png)

@@ -1,25 +1,25 @@
 <!doctype html>
-<!-- Сгенерировано из 09-java-observability-architectures.md -->
+<!-- Сгенерировано из 21-java-observability-architectures.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
-  <title>Сравним варианты</title>
+  <title>Сравним архитектуры вариантов</title>
   <link rel="stylesheet" href="../renderer/slides.css">
 </head>
 <body>
 <main class="page">
   <nav class="navigation" aria-label="Навигация по слайдам">
     <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="09-java-beyla-tls.html">← Назад</a>
-    <a rel="next" href="09-java-z-agent-vs-ebpf.html">Далее →</a>
-    <span class="position">36 / 43</span>
+    <a rel="prev" href="20-ebpf-observe-http.html">← Назад</a>
+    <a rel="next" href="22-agent-recap.html">Далее →</a>
+    <span class="position">44 / 45</span>
   </nav>
   <div class="frame">
     <article class="slide sequence section-hidden" data-section="Автоинструментация">
       <header class="slide-header">
-<h1>Сравним варианты</h1>
+<h1>Сравним архитектуры вариантов</h1>
       </header>
       <div class="slide-body">
         <div class="copy">
@@ -29,7 +29,7 @@
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>11:20–12:05</span></summary>
+    <summary>Материалы докладчика <span>20:38–21:23</span></summary>
     <h2>Резюме</h2>
 <p>Обе архитектуры используют один путь доставки. Инструментация наблюдает события, локальный компонент формирует спаны и метрики, а OpenTelemetry Collector направляет сигналы в Jaeger и VictoriaMetrics. У Java Agent наблюдение и сбор происходят в JVM. У Beyla сетевые события наблюдают программы eBPF в ядре, а спаны и метрики формирует отдельный процесс на том же узле.</p>
     <h2>Заметки докладчика</h2>

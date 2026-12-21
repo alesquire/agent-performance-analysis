@@ -17,8 +17,8 @@ task: 12-presentation
 - [x] Собрать HTML-слайды 16:9 и проверить навигацию, графики и вёрстку. [Открыть обложку](../../presentation/source/00-cover.html).
 - [x] Показать на слайде 01 медленное открытие карточки и путь запроса до БД. На слайде 02 разместить таймлайн Jaeger слева и две карточки `visits-service` справа для `GET /pets/visits` и JDBC-вызова из `findByPetIdIn(petIds)`. [Слайд 01](../../presentation/source/01-signals.html) · [Слайд 02](../../presentation/source/02-span.html).
 - [x] Показать исходный обработчик PetClinic слева и отдельные фрагменты создания и завершения спана справа. [Слайд в архиве](../../presentation/source/backup/03-http-code.html)
-- [x] Сопоставить HTTP-последовательности и код на четырёх слайдах. [Без трассировки](../../presentation/source/03-http-flow.html) · [Ручной фильтр в архиве](../../presentation/source/backup/03-http-manual-sequence.html) · [Spring Boot в архиве](../../presentation/source/backup/03-http-sequence.html) · [Java Agent и Byte Buddy в архиве](../../presentation/source/backup/03-http-server-agent.html).
-- [x] Продолжить [диаграмму без трассировки](../../presentation/source/03-http-flow.html) до получения соединения и выполнения JDBC-запроса по примеру `read()` с предыдущего слайда.
+- [x] Сопоставить HTTP-последовательности и код на четырёх слайдах. [Без трассировки](../../presentation/source/backup/03-http-flow.html) · [Ручной фильтр в архиве](../../presentation/source/backup/03-http-manual-sequence.html) · [Spring Boot в архиве](../../presentation/source/backup/03-http-sequence.html) · [Java Agent и Byte Buddy в архиве](../../presentation/source/backup/03-http-server-agent.html).
+- [x] Продолжить [диаграмму без трассировки](../../presentation/source/backup/03-http-flow.html) до получения соединения и выполнения JDBC-запроса по примеру `read()` с предыдущего слайда.
 - [x] На копии диаграммы выделить [операции для HTTP- и JDBC-спанов](../../presentation/source/03-http-jdbc-span-boundaries.html), общие для Spring и Java-агента.
 - [x] Показать подключение трассировки средствами Spring Boot 4 через OpenTelemetry. На [слайде](../../presentation/source/03-http-sequences-00-spring-otel.html) указать Maven-зависимость, настройки OTLP, шаг пересборки и отдельную интеграцию для JDBC.
 - [x] После настройки Spring Boot показать [диаграмму запроса с добавленными вызовами фильтра и JDBC-прокси](../../presentation/source/03-http-sequences-00-spring-tracing-flow.html).
@@ -33,7 +33,7 @@ task: 12-presentation
 - [x] Перестроить начало разбора на одном HTTP-спане. На слайде 02 показать его в OTLP JSON и связать стрелками поля с источниками. На слайде 03 показать сбор тех же данных в Java и перейти к способам инструментации.
 - [x] Восстановить слайд 02 со структурой трейса и вынести OTLP JSON на отдельный слайд 02a.
 - [x] Перенести [слайд об OTLP JSON](../../presentation/source/backup/02-trace-otlp.html) в архив и обновить нумерацию и навигацию активных слайдов.
-- [x] Добавить перед блоком про Java-агент слайд с вопросом об автоматической обёртке вызовов. [Переходный слайд](../../presentation/source/03-http-sequences-auto-instrumentation.html)
+- [x] Добавить перед блоком про Java-агент слайд с вопросом об автоматической обёртке вызовов. [Переходный слайд](../../presentation/source/backup/03-http-sequences-auto-instrumentation.html)
 - [x] Сопоставить ручную обёртку, прокси Spring Boot и Advice агента для JDBC-вызова PetClinic. [Инструментация JDBC](../../presentation/source/03-jdbc-instrumentation.html)
 - [x] Отдельно разобрать общее правило для JDBC-драйверов, передачу SQL между обработчиками и покрытие методов агентом. [Правило JDBC](../../presentation/source/03-jdbc-rules.html) · [Покрытие методов](../../presentation/source/backup/03-jdbc-which-methods.html)
 - [x] Показать [метрики HTTP и пула JDBC](../../presentation/source/05-metric-model.html) в текстовом формате Prometheus. Сохранить отправку по OTLP в OpenTelemetry Collector. По просьбе автора убрать прежние слайды 24–26. После схемы SDK перейти к [инструментации HikariCP](../../presentation/source/06-metrics-pool.html).
@@ -42,12 +42,12 @@ task: 12-presentation
 - [x] Собрать и проверить [PowerPoint](../../presentation/distribution/java-observability.pptx) с редактируемыми объектами диаграмм и встроенными исходниками Draw.io.
 - [x] Экспортировать подписи фигур в собственные текстовые поля PowerPoint. Сохранить форматирование строк и привязки соединителей. Проверить рендер всех 39 слайдов.
 - [x] Показать [последовательность HTTP-запроса через TCP/IP Linux и пробы Beyla](../../presentation/source/08-ebpf-mechanics.html).
-- [x] Разделить последовательность на три слайда с полным обменом Gateway → visits-service → MySQL. Выделить [путь через ядро Linux](../../presentation/source/08-ebpf-mechanics.html), [наблюдение HTTP](../../presentation/source/08-ebpf-observe-http.html) и [наблюдение MySQL](../../presentation/source/backup/08-ebpf-observe-mysql.html).
+- [x] Разделить последовательность на три слайда с полным обменом Gateway → visits-service → MySQL. Выделить [путь через ядро Linux](../../presentation/source/08-ebpf-mechanics.html), [наблюдение HTTP](../../presentation/source/20-ebpf-observe-http.html) и [наблюдение MySQL](../../presentation/source/backup/08-ebpf-observe-mysql.html).
 - [x] После пути через ядро Linux сначала показать [компоненты eBPF](../../presentation/source/08-ebpf-network-runtime.html), затем [путь события от сокета до Beyla и Collector](../../presentation/source/08-ebpf-network-watch.html). Пронумеровать этапы на обеих схемах. [Слайд про gRPC в архиве](../../presentation/source/backup/08-ebpf-network-grpc.html).
 - [x] На [схеме eBPF](../../presentation/source/08-ebpf-network-runtime.html) показать отправку TCP через границу процесса и ядра Linux, точки `uprobe` и `kprobe` и запуск обработчиков.
 - [x] Поставить после слайда про Beyla на Java [функциональное сравнение Java Agent и Beyla](../../presentation/source/09-java-z-agent-vs-ebpf.html) с границами измерения, TLS и отдельными показателями JVM и TCP.
 - [x] В сравнении показать пределы сетевых проб при TLS. Следом разобрать [подключение Java-агента Beyla и путь открытых TLS-буферов](../../presentation/source/09-java-beyla-tls.html).
-- [x] Сопоставить на одном слайде [архитектуры сбора Java Agent и Beyla](../../presentation/source/09-java-observability-architectures.html) от приложения и точки перехвата до Collector, Jaeger и VictoriaMetrics.
+- [x] Сопоставить на одном слайде [архитектуры сбора Java Agent и Beyla](../../presentation/source/21-java-observability-architectures.html) от приложения и точки перехвата до Collector, Jaeger и VictoriaMetrics.
 
 Слайды удаляем только по прямому распоряжению автора.
 
@@ -69,5 +69,10 @@ task: 12-presentation
 ### Синхронизация редакции PowerPoint от 20.12.2026
 
 - [x] Синхронизировать порядок 43 слайдов, дополнения в тексте и диаграммах. Два слайда перенесены в backup, добавлен слайд-закрепление.
-- [x] На [слайде 38](../../presentation/source/10-operator.html) раскрыть изменение PodSpec через admission webhook, доставку Java Agent, переменные окружения и инъекцию Collector sidecar.
+- [x] На [слайде 38](../../presentation/source/14-operator.html) раскрыть изменение PodSpec через admission webhook, доставку Java Agent, переменные окружения и инъекцию Collector sidecar.
 - [x] Упростить схему слайда 38, выделить структуру Pod и три изменения Operator. Подробные значения параметров перенести в заметки докладчика.
+
+### Синхронизация редакции PowerPoint от 20.12.2026 (вечер)
+
+- [x] Синхронизировать 45 слайдов с ручной редакцией, архивировать четыре отсутствующих, добавить шесть новых и обновить порядок.
+- [x] Перенести изменённые схемы и авторские формулировки в исходники.

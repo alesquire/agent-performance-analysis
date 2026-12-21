@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Сгенерировано из 06-metrics-z-limitations.md -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слайд доклада о наблюдаемости Java">
+  <title>Где подвох?</title>
+  <link rel="stylesheet" href="../renderer/slides.css">
+</head>
+<body>
+<main class="page">
+  <nav class="navigation" aria-label="Навигация по слайдам">
+    <a href="00-cover.html#contents">Содержание</a>
+    <a rel="prev" href="06-metrics-pool.html">← Назад</a>
+    <a rel="next" href="07-00-secret-player.html">Далее →</a>
+    <span class="position">24 / 45</span>
+  </nav>
+  <div class="frame">
+    <article class="slide compact-list section-hidden" data-section="Автоинструментация">
+      <header class="slide-header">
+<h1>Где подвох?</h1>
+      </header>
+      <div class="slide-body">
+        <div class="copy">
+<ol>
+<li>Работает только для методов и классов, которые есть в библиотеке</li>
+<li>«Угадывает» имя операции-  парсит запросы и URL<br><code>SELECT * FROM visits WHERE pet_id IN (?) -&gt; SELECT visits.</code></li>
+<li>Не связывает запрос и ответ, если они в разных тредах.</li>
+<li>Для метрик- открывает свой эндпоинт (порт) даже если приложение уже отдаёт метрики</li>
+</ol>
+        </div>
+      </div>
+    </article>
+  </div>
+  <details class="speaker">
+    <summary>Материалы докладчика</summary>
+    <h2>Резюме</h2>
+<p>Обсуждаем ограничения, возникающие при автоматическом сборе сигналов.</p>
+  </details>
+</main>
+</body>
+</html>

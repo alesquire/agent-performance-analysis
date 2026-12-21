@@ -3,6 +3,7 @@ role: "Наблюдение входящего HTTP-запроса PetClinic с 
 slide: "08-http"
 layout: "sequence"
 section: "Автоинструментация"
+show_section: false
 duration_seconds: 35
 message: "Beyla выделяет входящий HTTP-обмен по чтению запроса и записи ответа на сокете Tomcat. Ожидание HikariCP входит в этот интервал."
 ---

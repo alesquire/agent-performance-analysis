@@ -14,7 +14,7 @@
     <a href="00-cover.html#contents">Содержание</a>
     <a rel="prev" href="03-http-00-need-telemetry.html">← Назад</a>
     <a rel="next" href="03-http-flow-01-read-jdbc-spans.html">Далее →</a>
-    <span class="position">5 / 43</span>
+    <span class="position">5 / 45</span>
   </nav>
   <div class="frame">
     <article class="slide section-hidden" data-section="Сигналы">
@@ -48,7 +48,7 @@
 <p>HTTP-обработчик получает идентификатор питомца, берёт соединение из пула, выполняет параметризованный SQL-запрос и возвращает список визитов.</p>
     <h2>Заметки докладчика</h2>
 <p>Маршрут и имя метода взяты из PetClinic. В этом примере обрабатываем один <code>petId</code> и обращаемся к JDBC из контроллера. <code>dataSource</code> предоставляет соединения из пула, а <code>mapVisit()</code> преобразует строку результата в объект <code>Visit</code>. Ожидание соединения приходится на <code>getConnection()</code>, а выполнение SQL начинается в <code>executeQuery()</code>.</p>
-<p><a href="03-http-flow.html">Диаграмма последовательности от HTTP до JDBC</a></p>
+<p><a href="backup/03-http-flow.html">Диаграмма последовательности от HTTP до JDBC</a></p>
   </details>
 </main>
 </body>

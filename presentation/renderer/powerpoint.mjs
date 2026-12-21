@@ -52,9 +52,10 @@ function bounds(points){
   return {x,y,w:Math.max(Math.max(...xs)-x,.02),h:Math.max(Math.max(...ys)-y,.02)};
 }
 
-function transform({x,y,w,h},group=false){
+function transform({x,y,w,h,rotation=0},group=false){
   const off=`<a:off x="${emu(x)}" y="${emu(y)}"/>`,ext=`<a:ext cx="${Math.max(1,emu(w))}" cy="${Math.max(1,emu(h))}"/>`;
-  return `<a:xfrm>${off}${ext}${group?off.replace('a:off','a:chOff')+ext.replace('a:ext','a:chExt'):''}</a:xfrm>`;
+  const rot = rotation ? ` rot="${Math.round(((rotation % 360 + 360) % 360) * 60000)}"` : '';
+  return `<a:xfrm${rot}>${off}${ext}${group?off.replace('a:off','a:chOff')+ext.replace('a:ext','a:chExt'):''}</a:xfrm>`;
 }
 
 function preset(name){return `<a:prstGeom prst="${name}"><a:avLst/></a:prstGeom>`;}
@@ -180,7 +181,8 @@ function textProperties(run, scale = 1) {
   if (/^(Helvetica|sans-serif|system-ui)$/i.test(font)) font = 'Arial';
   const size = Math.max(100, Math.round(run.size * scale * 75));
   const spacing = run.charSpacing ? ` spc="${Math.round(run.charSpacing * scale * 75)}"` : '';
-  return `lang="ru-RU" sz="${size}" b="${run.bold?1:0}" i="${run.italic?1:0}" u="${run.underline?'sng':'none'}"${run.strike?' strike="sngStrike"':''}${spacing}>${solid(run.color ?? '#F3F7F8')}<a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/>`;
+  const outline = run.strokeWidth ? `<a:ln w="${emu(run.strokeWidth * scale)}">${solid(run.strokeColor)}</a:ln>` : '';
+  return `lang="ru-RU" sz="${size}" b="${run.bold?1:0}" i="${run.italic?1:0}" u="${run.underline?'sng':'none'}"${run.strike?' strike="sngStrike"':''}${spacing}>${outline}${solid(run.color ?? '#F3F7F8')}<a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/>`;
 }
 
 function formattedRun(run, scale = 1) {
@@ -218,7 +220,7 @@ function paragraphs(items) {
 
 function slideText(box, nextId) {
   const name = box.items[0].runs.map(run => run.text ?? ' ').join('');
-  return textBox({...box, h:box.h + (box.preserve || box.ellipse ? 0 : 12)}, nextId(), name, paragraphs(box.items), box.preserve?'none':'square');
+  return textBox({...box, h:box.h + (box.preserve || box.ellipse || box.rotation ? 0 : 12)}, nextId(), name, paragraphs(box.items), box.preserve?'none':'square');
 }
 
 function slideTable(table, id) {

@@ -101,7 +101,7 @@ function parseSlide(file, source, cover) {
   const body = sections.get('Слайд') ?? [];
   const visuals = sections.get('Визуал') ?? [];
   const figures = visuals.filter(isStandaloneImage);
-  const layout = frontMatter[1].match(/^layout: *"(emblems|sequence|comparison|statement|agent-reveal|question|logo-reveal|annotated-code|byte-buddy|agent-modules)" *$/m)?.[1];
+  const layout = frontMatter[1].match(/^layout: *"(emblems|sequence|comparison|statement|agent-reveal|question|logo-reveal|annotated-code|byte-buddy|agent-modules|meme|trace-centered|compact-list|numbered-list|problem-answer|compact-table)" *$/m)?.[1];
   const titleOnly = ['statement', 'agent-reveal', 'question'].includes(layout);
   if (!cover && !titleOnly && !figures.length && !body.some((token) => token.type !== 'space')) {
     throw new Error(file + ': раздел «Слайд» пуст');

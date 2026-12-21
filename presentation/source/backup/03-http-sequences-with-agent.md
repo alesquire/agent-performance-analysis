@@ -15,7 +15,7 @@ message: "Правило Tomcat выбирает CoyoteAdapter.service(Request, 
 
 ## Слайд
 
-![Слева условия выбора CoyoteAdapter и публичного service с аргументами Request и Response, а также имя класса Tomcat10ServerHandlerAdvice. Справа псевдокод service() после преобразования. На входе AdviceScope.start(req, res) возвращает state. При выходе выполняется state.end(req, res, error).](./03-http-sequences-with-agent.drawio.png)
+![Слева условия выбора CoyoteAdapter и публичного service с аргументами Request и Response, а также имя класса Tomcat10ServerHandlerAdvice. Справа псевдокод service() после преобразования. На входе AdviceScope.start(req, res) возвращает state. При выходе выполняется state.end(req, res, error).](03-http-sequences-with-agent.drawio.png)
 
 ## Заметки докладчика
 
@@ -27,7 +27,7 @@ message: "Правило Tomcat выбирает CoyoteAdapter.service(Request, 
 
 Справа псевдокод. Значение `state` — результат `onEnter`, который Byte Buddy передаёт в `stopSpan` через `@Advice.Enter`. Значение `error` поступает через `@Advice.Thrown`. При обычном возврате оно равно `null`. Если спан не создавался, `state` равен `null`, и `stopSpan` ничего не завершает.
 
-Как именно трансформер переносит код этих методов в `service()`? [Как трансформер и Advice работают вместе](03-http-sequences-with-bindings.md)
+Как именно трансформер переносит код этих методов в `service()`? [Как трансформер и Advice работают вместе](../03-http-sequences-with-bindings.md)
 
 ## Источники
 

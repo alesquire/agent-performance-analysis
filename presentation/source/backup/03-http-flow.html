@@ -1,21 +1,15 @@
 <!doctype html>
-<!-- Сгенерировано из 03-http-flow.md -->
+<!-- Сгенерировано из backup/03-http-flow.md -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Слайд доклада о наблюдаемости Java">
   <title>Нужно измерить длительность методов и получить параметры</title>
-  <link rel="stylesheet" href="../renderer/slides.css">
+  <link rel="stylesheet" href="../../renderer/slides.css">
 </head>
 <body>
 <main class="page">
-  <nav class="navigation" aria-label="Навигация по слайдам">
-    <a href="00-cover.html#contents">Содержание</a>
-    <a rel="prev" href="03-http-flow-01-read-jdbc-spans.html">← Назад</a>
-    <a rel="next" href="03-http-jdbc-span-boundaries.html">Далее →</a>
-    <span class="position">7 / 43</span>
-  </nav>
   <div class="frame">
     <article class="slide section-hidden" data-section="Сигналы">
       <header class="slide-header">
@@ -23,20 +17,20 @@
       </header>
       <div class="slide-body">
         <div class="copy">
-<p><img src="./03-http-flow.drawio.png" alt="Диаграмма последовательности показывает GET /pets/visits?petId=8, Tomcat CoyoteAdapter.service, Servlet-фильтры, Spring MVC и VisitResource.read. Контроллер получает соединение из HikariCP, готовит SQL и выполняет запрос через JDBC-драйвер MySQL. Строки возвращаются в ResultSet, завершаются JDBC-вызовы, а клиент получает HTTP 200 и JSON."></p>
+<p><img src="03-http-flow.drawio.png" alt="Диаграмма последовательности показывает GET /pets/visits?petId=8, Tomcat CoyoteAdapter.service, Servlet-фильтры, Spring MVC и VisitResource.read. Контроллер получает соединение из HikariCP, готовит SQL и выполняет запрос через JDBC-драйвер MySQL. Строки возвращаются в ResultSet, завершаются JDBC-вызовы, а клиент получает HTTP 200 и JSON."></p>
         </div>
       </div>
     </article>
   </div>
   <details class="speaker">
-    <summary>Материалы докладчика <span>3:06–3:24</span></summary>
+    <summary>Материалы докладчика</summary>
     <h2>Резюме</h2>
 <p>Gateway отправляет запрос в <code>visits-service</code>. Tomcat передаёт его в Servlet-цепочку и Spring MVC. Внутри <code>VisitResource.read(petId)</code> видны отдельные вызовы <code>getConnection()</code> и <code>executeQuery()</code>. Результат возвращается через Spring MVC в HTTP-ответ.</p>
     <h2>Заметки докладчика</h2>
 <p>Идём слева направо по участникам диаграммы. <code>Http11Processor</code> разбирает запрос и вызывает <code>CoyoteAdapter.service(req, res)</code>. Стрелка к фильтрам сворачивает промежуточные вызовы контейнера. Последний вызов в Servlet-цепочке передаёт управление Spring MVC.</p>
 <p>Spring MVC берёт <code>petId=8</code> из строки запроса и передаёт это значение в параметр <code>petId</code> метода <code>read()</code> на предыдущем слайде. Вызов <code>getConnection()</code> ждёт выдачи соединения из HikariCP. После получения соединения метод подготавливает SQL и вызывает <code>executeQuery()</code>. Стрелка к MySQL показывает смысл запроса после подстановки параметра.</p>
 <p>Обрабатываем <code>ResultSet</code> и возвращаем соединение в пул вызовом <code>connection.close()</code> при выходе из <code>try</code>. Spring MVC получает объект <code>Visits</code> и записывает JSON в HTTP-ответ. Затем управление возвращается через цепочку фильтров в Tomcat.</p>
-<p>Для HTTP-спана оборачиваем <code>chain.doFilter()</code>. Эта граница охватывает и получение соединения, и выполнение SQL, и запись HTTP-ответа. <a href="03-http-jdbc-span-boundaries.html">Границы HTTP- и JDBC-спанов</a></p>
+<p>Для HTTP-спана оборачиваем <code>chain.doFilter()</code>. Эта граница охватывает и получение соединения, и выполнение SQL, и запись HTTP-ответа. <a href="../03-http-jdbc-span-boundaries.html">Границы HTTP- и JDBC-спанов</a></p>
     <h2>Источники</h2>
 <ul>
 <li><a href="https://github.com/apache/tomcat/blob/10.1.x/java/org/apache/coyote/http11/Http11Processor.java">Apache Tomcat. Вызов адаптера в Http11Processor</a></li>

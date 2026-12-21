@@ -2,12 +2,13 @@
 role: "Java-агент Beyla для наблюдения HTTPS в JVM и передача открытых TLS-буферов в eBPF"
 slide: "09-beyla-java-tls"
 section: "Автоинструментация"
+show_section: false
 layout: "sequence"
 duration_seconds: 45
 message: "Beyla обнаруживает работающую JVM и загружает свой Java-агент через Dynamic Attach. JVM вызывает agentmain, а агент перехватывает открытые TLS-буферы."
 ---
 
-# Как Beyla наблюдает HTTPS в Java
+# Трюк для проблемы TLS
 
 ## Резюме
 
@@ -15,7 +16,7 @@ message: "Beyla обнаруживает работающую JVM и загру�
 
 ## Слайд
 
-**При запуске JVM** · `-javaagent` → `premain()` → `main()`
+**Внедряем JVM агента, который будет расшифровывать TLS**
 
 **Beyla находит работающую JVM** · Dynamic Attach → `agentmain()`
 
